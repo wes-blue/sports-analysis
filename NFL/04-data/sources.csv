@@ -1,5 +1,5 @@
 season,kind,url,last_modified,size_bytes,sha256,fetched_utc
-,schedules,https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv,2026-11-29T23:36:01Z,2192584,8d8052588aa550573f3e4c45c361e170ed077b3aa4075c4bfe7c732304277030,2026-11-29T23:39:33Z
+,schedules,https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv,2026-12-02T07:16:04Z,2193751,ef227f1fb0f6ab6ee362baad91804a16338db85d6fea924e5c89bb47f097aff2,2026-12-02T09:05:39Z
 2017,pbp,https://github.com/nflverse/nflverse-data/releases/download/pbp/play_by_play_2017.csv.gz,2026-11-28T19:10:07Z,18455773,7e8fd25fff875bfe2712da4d0f8e0d2d23e29ade8ee6fadde65d01faeaa95128,2026-11-29T23:39:39Z
 2017,stats_player,https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_2017.csv,2026-11-28T19:18:32Z,7821820,a836f41ec8afd5255a3b6029bb00e7b39219976509c56356c669bde44ab61df5,2026-11-29T23:39:39Z
 2017,stats_team,https://github.com/nflverse/nflverse-data/releases/download/stats_team/stats_team_week_2017.csv,2026-11-28T19:18:34Z,215680,eced9fc2c1667322b1b486b73012fa71f6d0be8b472c36068cd203d08580175c,2026-11-29T23:39:39Z
@@ -27,6 +27,6 @@ season,kind,url,last_modified,size_bytes,sha256,fetched_utc
 2025,pbp,https://github.com/nflverse/nflverse-data/releases/download/pbp/play_by_play_2025.csv.gz,2026-11-28T19:12:15Z,19582786,c5d8ea60b5b9163a6db133a0a7a868fb4a325cda03a22e9e1cf620a6868ac280,2026-11-29T23:40:13Z
 2025,stats_player,https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_2025.csv,2026-11-28T19:21:12Z,8657057,f7b117394e1435efd368e31ed8a83fe14188c4f96d886b0e8930d986bb75bc1b,2026-11-29T23:40:13Z
 2025,stats_team,https://github.com/nflverse/nflverse-data/releases/download/stats_team/stats_team_week_2025.csv,2026-11-28T19:21:13Z,229658,f27f6ae1d97cd606b34f25e653b3e1f590c61b8c4b3a7b4e120fe51e82467064,2026-11-29T23:40:13Z
-2026,pbp,https://github.com/nflverse/nflverse-data/releases/download/pbp/play_by_play_2026.csv.gz,2026-11-29T22:01:13Z,12202869,00631dfe4f017d5c082aab429d330abc57d752fb0ee736c8acb70510cc104629,2026-11-29T23:40:17Z
-2026,stats_player,https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_2026.csv,2026-11-29T22:02:06Z,5388050,8ede61e41ffaa7145b1065340cb58645d7a5968ee8b53c750c9db71fe95020e0,2026-11-29T23:39:32Z
-2026,stats_team,https://github.com/nflverse/nflverse-data/releases/download/stats_team/stats_team_week_2026.csv,2026-11-29T22:02:08Z,141357,003f1e1f613824cc93ba95fb640c2c6aa8b0bd546432846b5516e3843930ef7f,2026-11-29T23:40:17Z
+2026,pbp,https://github.com/nflverse/nflverse-data/releases/download/pbp/play_by_play_2026.csv.gz,2026-12-02T06:48:15Z,12545278,e68c5f16cd250d14d9bded942b2ba2cf12ae1a5651ff8d280cf228a92aa32c1c,2026-12-02T09:06:12Z
+2026,stats_player,https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_2026.csv,2026-12-02T06:48:55Z,5539988,d39e402fc7d5f2e40538f63d555969882bcdce8d203cb8cf766b1aa197caef35,2026-12-02T09:05:39Z
+2026,stats_team,https://github.com/nflverse/nflverse-data/releases/download/stats_team/stats_team_week_2026.csv,2026-12-02T06:48:57Z,145365,a427dad0dcd444272be1c642b5e2ac1cdac8a6e5ac88c9b9d9b7123d35ade1a0,2026-12-02T09:06:12Z

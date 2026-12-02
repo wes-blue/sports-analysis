@@ -1,6 +1,6 @@
 key,value
-run_id,20261129T233932Z-gh46324486645
-generated_utc,2026-11-29T23:40:22Z
+run_id,20261202T090539Z-gh46847491801
+generated_utc,2026-12-02T09:06:16Z
 pipeline_version,1.2.1
 data_contract_version,1
 outcome,PUBLISH
@@ -10,7 +10,7 @@ season_types,REG+POST
 latest_season,2026
 latest_week,12
 latest_season_type,REG
-upstream_last_modified_max,2026-11-29T23:36:01Z
+upstream_last_modified_max,2026-12-02T07:16:04Z
 config_sha256,620146c2bb5bebb5bb3d230dd820139e1381e23c8508c64b117f4fb52b255a28
 gates_pass,13
 gates_warn,0
