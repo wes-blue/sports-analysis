@@ -11721,7 +11721,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2026,12,REG,00-0033119,Jacoby Brissett,QB,BAL,14.44,14.44,14.44,14.44,14.44,14.44,18.44
 2026,12,REG,00-0033120,Kenny Clark,NT,DAL,0,0,0,0,0,0,4
 2026,12,REG,00-0033131,Maliek Collins,DT,CLE,0,0,0,0,0,0,11
-2026,12,REG,00-0033132,Kevin Byard,FS,NE,0,0,0,0,0,0,19
+2026,12,REG,00-0033132,Kevin Byard,FS,NE,0,0,0,0,0,0,21
 2026,12,REG,00-0033269,Rigoberto Sanchez,P,IND,0,0,0,0,0,0,0
 2026,12,REG,00-0033280,Christian McCaffrey,RB,SF,14.1,19.1,14.1,16.6,19.1,16.6,26.1
 2026,12,REG,00-0033281,Marlon Humphrey,CB,BAL,0,0,0,0,0,0,2
@@ -11904,7 +11904,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2026,12,REG,00-0035942,Christian Rozeboom,LB,TB,0,0,0,0,0,0,6
 2026,12,REG,00-0036020,Salvon Ahmed,RB,CHI,6.7,8.7,6.7,7.7,8.7,7.7,11.7
 2026,12,REG,00-0036036,Terence Steele,OT,DAL,0,0,0,0,0,0,0
-2026,12,REG,00-0036037,Sam Franklin Jr.,SAF,BUF,0,0,0,0,0,0,4
+2026,12,REG,00-0036037,Sam Franklin Jr.,SAF,BUF,0,0,0,0,0,0,6
 2026,12,REG,00-0036081,Broderick Washington,DT,BAL,0,0,0,0,0,0,6
 2026,12,REG,00-0036093,Bill Murray,G,LA,0,0,0,0,0,0,0
 2026,12,REG,00-0036139,Rico Dowdle,RB,PIT,5.4,6.4,5.4,5.9,6.4,5.9,10.4
@@ -12055,7 +12055,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2026,12,REG,00-0037075,Devonte Wyatt,DT,GB,0,0,0,0,0,0,10
 2026,12,REG,00-0037079,Riq Woolen,CB,PHI,0,0,0,0,0,0,10
 2026,12,REG,00-0037082,Dominique Robinson,DE,HOU,0,0,0,0,0,0,8
-2026,12,REG,00-0037083,Kingsley Enagbare,LB,NYJ,0,0,0,0,0,0,6
+2026,12,REG,00-0037083,Kingsley Enagbare,LB,NYJ,0,0,0,0,0,0,4
 2026,12,REG,00-0037085,Tyler Badie,RB,DEN,1.1,1.1,1.1,1.1,1.1,1.1,2.1
 2026,12,REG,00-0037091,Bo Melton,WR,GB,2.3,4.3,2.3,3.3,4.3,3.3,6.3
 2026,12,REG,00-0037093,Dareke Young,WR,LV,0,0,0,0,0,0,0
@@ -12149,7 +12149,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2026,12,REG,00-0037840,Kyren Williams,RB,LA,12.5,16.5,12.5,14.5,16.5,14.5,19.5
 2026,12,REG,00-0037841,Quentin Lake,SAF,LA,0,0,0,0,0,0,12
 2026,12,REG,00-0037843,Daniel Hardy,DE,CHI,0,0,0,0,0,0,6
-2026,12,REG,00-0038038,Kyle Hamilton,SAF,BAL,0,0,0,0,0,0,14
+2026,12,REG,00-0038038,Kyle Hamilton,SAF,BAL,0,0,0,0,0,0,15
 2026,12,REG,00-0038043,Joshua Williams,CB,TEN,0,0,0,0,0,0,7
 2026,12,REG,00-0038046,Charlie Kolar,TE,LAC,0,0,0,0,0,0,0
 2026,12,REG,00-0038090,Skyy Moore,WR,GB,0,0,0,0,0,0,0
@@ -12235,7 +12235,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2026,12,REG,00-0038783,Nate Adkins,TE,DEN,0.6,1.6,0.6,1.1,1.6,1.1,1.6
 2026,12,REG,00-0038791,Thomas Incoom,LB,CAR,0,0,0,0,0,0,2
 2026,12,REG,00-0038801,Andre Carter II,LB,LAC,0,0,0,0,0,0,4
-2026,12,REG,00-0038807,Ivan Pace Jr.,LB,MIN,0,0,0,0,0,0,19
+2026,12,REG,00-0038807,Ivan Pace Jr.,LB,MIN,0,0,0,0,0,0,21
 2026,12,REG,00-0038820,Christian Izien,SAF,DET,0,0,0,0,0,0,8
 2026,12,REG,00-0038823,Kaevon Merriweather,SAF,JAX,0,0,0,0,0,0,2
 2026,12,REG,00-0038840,Brycen Tremayne,WR,CAR,0,0,0,0,0,0,0
@@ -12344,10 +12344,10 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2026,12,REG,00-0039408,Christian Mahogany,G,DET,0,0,0,0,0,0,0
 2026,12,REG,00-0039409,Cam Little,K,JAX,0,0,0,0,0,15,15
 2026,12,REG,00-0039417,Myles Harden,CB,CLE,0,0,0,0,0,0,6
-2026,12,REG,00-0039421,Levi Drake Rodriguez,DL,MIN,0,0,0,0,0,0,6
+2026,12,REG,00-0039421,Levi Drake Rodriguez,DL,MIN,0,0,0,0,0,0,4
 2026,12,REG,00-0039423,Jonah Laulu,DT,TEN,0,0,0,0,0,0,6
 2026,12,REG,00-0039424,Devaughn Vele,WR,NO,8.7,11.7,8.7,10.2,11.7,10.2,13.7
-2026,12,REG,00-0039431,Jowon Briggs,DE,NYJ,0,0,0,0,0,0,4.5
+2026,12,REG,00-0039431,Jowon Briggs,DE,NYJ,0,0,0,0,0,0,6.5
 2026,12,REG,00-0039451,Isaiah Williams,WR,NYJ,0.2,1.2,0.2,0.7,1.2,0.7,1.2
 2026,12,REG,00-0039457,Jacoby Windmon,LB,PIT,0,0,0,0,0,0,4
 2026,12,REG,00-0039477,Jack Browning,P,MIA,0,0,0,0,0,0,0
@@ -12716,7 +12716,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2026,12,REG,00-0041440,Kayden McDonald,DT,HOU,0,0,0,0,0,0,6
 2026,12,REG,00-0041441,Derrick Moore,DE,DET,0,0,0,0,0,0,13
 2026,12,REG,00-0041444,Kaleb Elarms-Orr,LB,BUF,0,0,0,0,0,0,4
-2026,12,REG,00-0041455,Erick Hunter,LB,NE,0,0,0,0,0,0,3
+2026,12,REG,00-0041455,Erick Hunter,LB,NE,0,0,0,0,0,0,5
 2026,12,REG,00-0041458,Anthony Lucas,DE,DET,0,0,0,0,0,0,4
 2026,12,REG,00-0041462,Colton Hood,CB,NYG,0,0,0,0,0,0,2
 2026,12,REG,00-0041464,Tacario Davis,CB,CIN,0,0,0,0,0,0,6
@@ -12761,7 +12761,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2026,12,REG,DST_ARI,ARI D/ST,DST,ARI,,,0,0,0,0,254
 2026,12,REG,DST_ATL,ATL D/ST,DST,ATL,,,0,0,0,0,166
 2026,12,REG,DST_BAL,BAL D/ST,DST,BAL,,,0,0,0,0,306
-2026,12,REG,DST_BUF,BUF D/ST,DST,BUF,,,0,0,0,0,160
+2026,12,REG,DST_BUF,BUF D/ST,DST,BUF,,,0,0,0,0,161
 2026,12,REG,DST_CAR,CAR D/ST,DST,CAR,,,0,0,0,0,194
 2026,12,REG,DST_CHI,CHI D/ST,DST,CHI,,,0,0,0,0,187
 2026,12,REG,DST_CIN,CIN D/ST,DST,CIN,,,0,0,0,0,142
@@ -12779,7 +12779,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2026,12,REG,DST_LV,LV D/ST,DST,LV,,,0,0,0,0,150
 2026,12,REG,DST_MIA,MIA D/ST,DST,MIA,,,0,0,0,0,193
 2026,12,REG,DST_MIN,MIN D/ST,DST,MIN,,,0,0,0,0,206
-2026,12,REG,DST_NE,NE D/ST,DST,NE,,,0,0,0,0,186
+2026,12,REG,DST_NE,NE D/ST,DST,NE,,,0,0,0,0,188
 2026,12,REG,DST_NO,NO D/ST,DST,NO,,,0,0,0,0,219
 2026,12,REG,DST_NYG,NYG D/ST,DST,NYG,,,0,0,0,0,331
 2026,12,REG,DST_NYJ,NYJ D/ST,DST,NYJ,,,0,0,0,0,236
