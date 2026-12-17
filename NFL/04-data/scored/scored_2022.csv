@@ -413,7 +413,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,1,REG,00-0034263,Tarvarius Moore,DB,SF,0,0,0,0,0,0,2
 2022,1,REG,00-0034270,Tyler Conklin,TE,NYJ,7.6,11.6,7.6,9.6,11.6,9.6,12.6
 2022,1,REG,00-0034272,Marquez Valdes-Scantling,WR,KC,4.1,8.1,4.1,6.1,8.1,6.1,11.1
-2022,1,REG,00-0034275,Foley Fatukasi,DT,JAX,0,0,0,0,0,0,7
+2022,1,REG,00-0034275,Folorunso Fatukasi,DT,JAX,0,0,0,0,0,0,7
 2022,1,REG,00-0034277,DeShon Elliott,SAF,DET,0,0,0,0,0,0,10
 2022,1,REG,00-0034278,Tremon Smith,CB,HOU,0,0,0,0,0,0,5
 2022,1,REG,00-0034279,Equanimeous St. Brown,WR,CHI,7.8,8.8,7.8,8.3,8.8,8.3,9.8
@@ -595,7 +595,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,1,REG,00-0035270,Amani Oruwariye,CB,DET,0,0,0,0,0,0,9
 2022,1,REG,00-0035272,Andrew Van Ginkel,OLB,MIA,0,0,0,0,0,0,2
 2022,1,REG,00-0035276,Blake Cashman,LB,HOU,0,0,0,0,0,0,4
-2022,1,REG,00-0035277,Mike Jackson,CB,SEA,0,0,0,0,0,0,14
+2022,1,REG,00-0035277,Michael Jackson,CB,SEA,0,0,0,0,0,0,14
 2022,1,REG,00-0035280,Jake Bailey,P,NE,0,0,0,0,0,0,0
 2022,1,REG,00-0035286,Cole Holcomb,LB,WAS,0,0,0,0,0,0,10
 2022,1,REG,00-0035290,Jaquan Johnson,DB,BUF,0,0,0,0,0,0,2
@@ -889,7 +889,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,1,REG,00-0036917,Zech McPhearson,CB,PHI,0,0,0,0,0,0,4
 2022,1,REG,00-0036919,Kenny Gainwell,RB,PHI,9.2,11.2,9.2,10.2,11.2,10.2,14.2
 2022,1,REG,00-0036920,Marlon Tuipulotu,DT,PHI,0,0,0,0,0,0,2
-2022,1,REG,00-0036922,Patrick Johnson,DE,PHI,0,0,0,0,0,0,2
+2022,1,REG,00-0036922,Patrick Johnson,LB,PHI,0,0,0,0,0,0,2
 2022,1,REG,00-0036924,Michael Carter,RB,NYJ,10,17,10,13.5,17,13.5,22
 2022,1,REG,00-0036926,Payton Turner,DE,NO,0,0,0,0,0,0,2
 2022,1,REG,00-0036927,Pete Werner,LB,NO,0,0,0,0,0,0,28
@@ -1474,7 +1474,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,2,REG,00-0034234,Poona Ford,DT,SEA,0,0,0,0,0,0,4
 2022,2,REG,00-0034270,Tyler Conklin,TE,NYJ,4,10,4,7,10,7,11
 2022,2,REG,00-0034272,Marquez Valdes-Scantling,WR,KC,1.3,3.3,1.3,2.3,3.3,2.3,3.3
-2022,2,REG,00-0034275,Foley Fatukasi,DT,JAX,0,0,0,0,0,0,3
+2022,2,REG,00-0034275,Folorunso Fatukasi,DT,JAX,0,0,0,0,0,0,3
 2022,2,REG,00-0034277,DeShon Elliott,SAF,DET,0,0,0,0,0,0,10
 2022,2,REG,00-0034278,Tremon Smith,CB,HOU,0,0,0,0,0,0,0
 2022,2,REG,00-0034279,Equanimeous St. Brown,WR,CHI,3.9,5.9,3.9,4.9,5.9,4.9,6.9
@@ -1661,7 +1661,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,2,REG,00-0035269,Matt Gay,K,LA,0,0,0,0,0,7,7
 2022,2,REG,00-0035272,Andrew Van Ginkel,OLB,MIA,0,0,0,0,0,0,2
 2022,2,REG,00-0035276,Blake Cashman,LB,HOU,0,0,0,0,0,0,0
-2022,2,REG,00-0035277,Mike Jackson,CB,SEA,6,6,6,6,6,6,18
+2022,2,REG,00-0035277,Michael Jackson,CB,SEA,6,6,6,6,6,6,18
 2022,2,REG,00-0035278,Byron Cowart,DT,IND,0,0,0,0,0,0,3
 2022,2,REG,00-0035279,Charles Omenihu,DE,SF,0,0,0,0,0,0,2
 2022,2,REG,00-0035280,Jake Bailey,P,NE,0,0,0,0,0,0,0
@@ -2739,7 +2739,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,3,REG,00-0035269,Matt Gay,K,LA,0,0,0,0,0,9,9
 2022,3,REG,00-0035270,Amani Oruwariye,CB,DET,0,0,0,0,0,0,14
 2022,3,REG,00-0035272,Andrew Van Ginkel,OLB,MIA,0,0,0,0,0,0,6
-2022,3,REG,00-0035277,Mike Jackson,CB,SEA,0,0,0,0,0,0,7
+2022,3,REG,00-0035277,Michael Jackson,CB,SEA,0,0,0,0,0,0,7
 2022,3,REG,00-0035279,Charles Omenihu,DE,SF,0,0,0,0,0,0,6
 2022,3,REG,00-0035280,Jake Bailey,P,NE,0,0,0,0,0,0,0
 2022,3,REG,00-0035286,Cole Holcomb,LB,WAS,0,0,0,0,0,0,17
@@ -3040,7 +3040,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,3,REG,00-0036918,Jacob Harris,WR,LA,0,0,0,0,0,0,0
 2022,3,REG,00-0036919,Kenny Gainwell,RB,PHI,0.6,0.6,0.6,0.6,0.6,0.6,0.6
 2022,3,REG,00-0036920,Marlon Tuipulotu,DT,PHI,0,0,0,0,0,0,2
-2022,3,REG,00-0036922,Patrick Johnson,DE,PHI,0,0,0,0,0,0,0
+2022,3,REG,00-0036922,Patrick Johnson,LB,PHI,0,0,0,0,0,0,0
 2022,3,REG,00-0036924,Michael Carter,RB,NYJ,4.6,5.6,4.6,5.1,5.6,5.1,7.6
 2022,3,REG,00-0036926,Payton Turner,DE,NO,0,0,0,0,0,0,0
 2022,3,REG,00-0036927,Pete Werner,LB,NO,0,0,0,0,0,0,20
@@ -3621,7 +3621,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,4,REG,00-0034253,Dontrell Hilliard,RB,TEN,1.8,5.8,1.8,3.8,5.8,3.8,5.8
 2022,4,REG,00-0034270,Tyler Conklin,TE,NYJ,5.2,8.2,5.2,6.7,8.2,6.7,11.2
 2022,4,REG,00-0034272,Marquez Valdes-Scantling,WR,KC,6.3,9.3,6.3,7.8,9.3,7.8,11.3
-2022,4,REG,00-0034275,Foley Fatukasi,DT,JAX,0,0,0,0,0,0,0
+2022,4,REG,00-0034275,Folorunso Fatukasi,DT,JAX,0,0,0,0,0,0,0
 2022,4,REG,00-0034277,DeShon Elliott,SAF,DET,0,0,0,0,0,0,20
 2022,4,REG,00-0034278,Tremon Smith,CB,HOU,0,0,0,0,0,0,2
 2022,4,REG,00-0034279,Equanimeous St. Brown,WR,CHI,0.9,0.9,0.9,0.9,0.9,0.9,0.9
@@ -4094,7 +4094,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,4,REG,00-0036916,Milton Williams,DT,PHI,0,0,0,0,0,0,2
 2022,4,REG,00-0036919,Kenny Gainwell,RB,PHI,7.7,8.7,7.7,8.2,8.7,8.2,9.7
 2022,4,REG,00-0036920,Marlon Tuipulotu,DT,PHI,0,0,0,0,0,0,2
-2022,4,REG,00-0036922,Patrick Johnson,DE,PHI,0,0,0,0,0,0,3
+2022,4,REG,00-0036922,Patrick Johnson,LB,PHI,0,0,0,0,0,0,3
 2022,4,REG,00-0036924,Michael Carter,RB,NYJ,2.9,4.9,2.9,3.9,4.9,3.9,4.9
 2022,4,REG,00-0036926,Payton Turner,DE,NO,0,0,0,0,0,0,4
 2022,4,REG,00-0036927,Pete Werner,LB,NO,0,0,0,0,0,0,16
@@ -4870,7 +4870,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,5,REG,00-0035262,Drue Tranquill,LB,LAC,0,0,0,0,0,0,10
 2022,5,REG,00-0035269,Matt Gay,K,LA,0,0,0,0,0,3,3
 2022,5,REG,00-0035272,Andrew Van Ginkel,OLB,MIA,0,0,0,0,0,0,2
-2022,5,REG,00-0035277,Mike Jackson,CB,SEA,0,0,0,0,0,0,7
+2022,5,REG,00-0035277,Michael Jackson,CB,SEA,0,0,0,0,0,0,7
 2022,5,REG,00-0035278,Byron Cowart,DT,IND,0,0,0,0,0,0,2
 2022,5,REG,00-0035279,Charles Omenihu,DE,SF,0,0,0,0,0,0,4
 2022,5,REG,00-0035280,Jake Bailey,P,NE,0,0,0,0,0,0,0
@@ -5907,7 +5907,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,6,REG,00-0035262,Drue Tranquill,LB,LAC,0,0,0,0,0,0,16
 2022,6,REG,00-0035269,Matt Gay,K,LA,0,0,0,0,0,6,6
 2022,6,REG,00-0035272,Andrew Van Ginkel,OLB,MIA,0,0,0,0,0,0,4
-2022,6,REG,00-0035277,Mike Jackson,CB,SEA,0,0,0,0,0,0,11
+2022,6,REG,00-0035277,Michael Jackson,CB,SEA,0,0,0,0,0,0,11
 2022,6,REG,00-0035278,Byron Cowart,DT,IND,0,0,0,0,0,0,4
 2022,6,REG,00-0035279,Charles Omenihu,DE,SF,0,0,0,0,0,0,10
 2022,6,REG,00-0035280,Jake Bailey,P,NE,0,0,0,0,0,0,0
@@ -6178,7 +6178,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,6,REG,00-0036916,Milton Williams,DT,PHI,0,0,0,0,0,0,4
 2022,6,REG,00-0036919,Kenny Gainwell,RB,PHI,2.5,2.5,2.5,2.5,2.5,2.5,3.5
 2022,6,REG,00-0036920,Marlon Tuipulotu,DT,PHI,0,0,0,0,0,0,0
-2022,6,REG,00-0036922,Patrick Johnson,DE,PHI,0,0,0,0,0,0,0
+2022,6,REG,00-0036922,Patrick Johnson,LB,PHI,0,0,0,0,0,0,0
 2022,6,REG,00-0036924,Michael Carter,RB,NYJ,4.7,5.7,4.7,5.2,5.7,5.2,6.7
 2022,6,REG,00-0036927,Pete Werner,LB,NO,0,0,0,0,0,0,12
 2022,6,REG,00-0036932,Micah Parsons,LB,DAL,0,0,0,0,0,0,14
@@ -6723,7 +6723,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,7,REG,00-0034263,Tarvarius Moore,DB,SF,0,0,0,0,0,0,4
 2022,7,REG,00-0034270,Tyler Conklin,TE,NYJ,2.2,6.2,2.2,4.2,6.2,4.2,7.2
 2022,7,REG,00-0034272,Marquez Valdes-Scantling,WR,KC,11.1,14.1,11.1,12.6,14.1,12.6,18.1
-2022,7,REG,00-0034275,Foley Fatukasi,DT,JAX,0,0,0,0,0,0,4
+2022,7,REG,00-0034275,Folorunso Fatukasi,DT,JAX,0,0,0,0,0,0,4
 2022,7,REG,00-0034277,DeShon Elliott,SAF,DET,0,0,0,0,0,0,19
 2022,7,REG,00-0034278,Tremon Smith,CB,HOU,0,0,0,0,0,0,2
 2022,7,REG,00-0034279,Equanimeous St. Brown,WR,CHI,4.8,8.8,4.8,6.8,8.8,6.8,12.8
@@ -6872,7 +6872,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,7,REG,00-0035262,Drue Tranquill,LB,LAC,0,0,0,0,0,0,10
 2022,7,REG,00-0035270,Amani Oruwariye,CB,DET,0,0,0,0,0,0,10
 2022,7,REG,00-0035272,Andrew Van Ginkel,OLB,MIA,0,0,0,0,0,0,20
-2022,7,REG,00-0035277,Mike Jackson,CB,SEA,0,0,0,0,0,0,11
+2022,7,REG,00-0035277,Michael Jackson,CB,SEA,0,0,0,0,0,0,11
 2022,7,REG,00-0035278,Byron Cowart,DT,IND,0,0,0,0,0,0,2
 2022,7,REG,00-0035279,Charles Omenihu,DE,SF,0,0,0,0,0,0,0
 2022,7,REG,00-0035280,Jake Bailey,P,NE,0,0,0,0,0,0,0
@@ -7673,7 +7673,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,8,REG,00-0034261,Austin Corbett,G,CAR,0,0,0,0,0,0,0
 2022,8,REG,00-0034265,Anthony Averett,CB,LV,0,0,0,0,0,0,16
 2022,8,REG,00-0034270,Tyler Conklin,TE,NYJ,19.9,25.9,19.9,22.9,25.9,22.9,30.9
-2022,8,REG,00-0034275,Foley Fatukasi,DT,JAX,0,0,0,0,0,0,11
+2022,8,REG,00-0034275,Folorunso Fatukasi,DT,JAX,0,0,0,0,0,0,11
 2022,8,REG,00-0034278,Tremon Smith,CB,HOU,0,0,0,0,0,0,3
 2022,8,REG,00-0034279,Equanimeous St. Brown,WR,CHI,0.6,1.6,0.6,1.1,1.6,1.1,1.6
 2022,8,REG,00-0034285,Zach Sieler,DE,MIA,0,0,0,0,0,0,12
@@ -7837,7 +7837,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,8,REG,00-0035269,Matt Gay,K,LA,0,0,0,0,0,2,2
 2022,8,REG,00-0035270,Amani Oruwariye,CB,DET,0,0,0,0,0,0,16
 2022,8,REG,00-0035276,Blake Cashman,LB,HOU,0,0,0,0,0,0,4
-2022,8,REG,00-0035277,Mike Jackson,CB,SEA,0,0,0,0,0,0,17
+2022,8,REG,00-0035277,Michael Jackson,CB,SEA,0,0,0,0,0,0,17
 2022,8,REG,00-0035279,Charles Omenihu,DE,SF,0,0,0,0,0,0,4
 2022,8,REG,00-0035280,Jake Bailey,P,NE,0,0,0,0,0,0,0
 2022,8,REG,00-0035289,Gardner Minshew,QB,PHI,0.82,0.82,0.82,0.82,0.82,0.82,0.82
@@ -8657,7 +8657,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,9,REG,00-0034265,Anthony Averett,CB,LV,0,0,0,0,0,0,11
 2022,9,REG,00-0034270,Tyler Conklin,TE,NYJ,0.7,1.7,0.7,1.2,1.7,1.2,2.7
 2022,9,REG,00-0034272,Marquez Valdes-Scantling,WR,KC,1.2,2.2,1.2,1.7,2.2,1.7,3.2
-2022,9,REG,00-0034275,Foley Fatukasi,DT,JAX,0,0,0,0,0,0,6
+2022,9,REG,00-0034275,Folorunso Fatukasi,DT,JAX,0,0,0,0,0,0,6
 2022,9,REG,00-0034277,DeShon Elliott,SAF,DET,0,0,0,0,0,0,13
 2022,9,REG,00-0034279,Equanimeous St. Brown,WR,CHI,0,0,0,0,0,0,0
 2022,9,REG,00-0034285,Zach Sieler,DE,MIA,0,0,0,0,0,0,10
@@ -8791,7 +8791,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,9,REG,00-0035231,Christian Wilkins,DT,MIA,0,0,0,0,0,0,7
 2022,9,REG,00-0035235,Kaleb McGary,OT,ATL,0,0,0,0,0,0,0
 2022,9,REG,00-0035236,Byron Murphy,CB,ARI,0,0,0,0,0,0,7
-2022,9,REG,00-0035238,Cody Ford,G,ARI,0,0,0,0,0,0,0
+2022,9,REG,00-0035238,Cody Ford,OT,ARI,0,0,0,0,0,0,0
 2022,9,REG,00-0035239,Sean Murphy-Bunting,CB,TB,0,0,0,0,0,0,8
 2022,9,REG,00-0035240,Jahlani Tavai,LB,NE,0,0,0,0,0,0,6.5
 2022,9,REG,00-0035243,Miles Sanders,RB,PHI,15.3,15.3,15.3,15.3,15.3,15.3,19.3
@@ -8807,7 +8807,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,9,REG,00-0035269,Matt Gay,K,LA,0,0,0,0,0,7,7
 2022,9,REG,00-0035272,Andrew Van Ginkel,OLB,MIA,6,6,6,6,6,6,6
 2022,9,REG,00-0035276,Blake Cashman,LB,HOU,0,0,0,0,0,0,2
-2022,9,REG,00-0035277,Mike Jackson,CB,SEA,0,0,0,0,0,0,13
+2022,9,REG,00-0035277,Michael Jackson,CB,SEA,0,0,0,0,0,0,13
 2022,9,REG,00-0035280,Jake Bailey,P,NE,0,0,0,0,0,0,0
 2022,9,REG,00-0035290,Jaquan Johnson,DB,BUF,0,0,0,0,0,0,18
 2022,9,REG,00-0035292,David Long Jr.,ILB,TEN,0,0,0,0,0,0,16
@@ -9573,7 +9573,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,10,REG,00-0034253,Dontrell Hilliard,RB,TEN,0.8,1.8,0.8,1.3,1.8,1.3,1.8
 2022,10,REG,00-0034263,Tarvarius Moore,DB,SF,0,0,0,0,0,0,2
 2022,10,REG,00-0034272,Marquez Valdes-Scantling,WR,KC,12,15,12,13.5,15,13.5,17
-2022,10,REG,00-0034275,Foley Fatukasi,DT,JAX,0,0,0,0,0,0,5
+2022,10,REG,00-0034275,Folorunso Fatukasi,DT,JAX,0,0,0,0,0,0,5
 2022,10,REG,00-0034277,DeShon Elliott,SAF,DET,0,0,0,0,0,0,2
 2022,10,REG,00-0034278,Tremon Smith,CB,HOU,0,0,0,0,0,0,0
 2022,10,REG,00-0034279,Equanimeous St. Brown,WR,CHI,0.9,0.9,0.9,0.9,0.9,0.9,1.9
@@ -9740,7 +9740,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,10,REG,00-0035272,Andrew Van Ginkel,OLB,MIA,0,0,0,0,0,0,10
 2022,10,REG,00-0035273,Qadree Ollison,RB,DAL,0,0,0,0,0,0,0
 2022,10,REG,00-0035276,Blake Cashman,LB,HOU,0,0,0,0,0,0,6
-2022,10,REG,00-0035277,Mike Jackson,CB,SEA,0,0,0,0,0,0,9
+2022,10,REG,00-0035277,Michael Jackson,CB,SEA,0,0,0,0,0,0,9
 2022,10,REG,00-0035278,Byron Cowart,DT,IND,0,0,0,0,0,0,2
 2022,10,REG,00-0035279,Charles Omenihu,DE,SF,0,0,0,0,0,0,5
 2022,10,REG,00-0035292,David Long Jr.,ILB,TEN,0,0,0,0,0,0,12
@@ -9999,7 +9999,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,10,REG,00-0036916,Milton Williams,DT,PHI,0,0,0,0,0,0,17
 2022,10,REG,00-0036919,Kenny Gainwell,RB,PHI,1.2,2.2,1.2,1.7,2.2,1.7,2.2
 2022,10,REG,00-0036920,Marlon Tuipulotu,DT,PHI,0,0,0,0,0,0,10
-2022,10,REG,00-0036922,Patrick Johnson,DE,PHI,0,0,0,0,0,0,2
+2022,10,REG,00-0036922,Patrick Johnson,LB,PHI,0,0,0,0,0,0,2
 2022,10,REG,00-0036926,Payton Turner,DE,NO,0,0,0,0,0,0,8
 2022,10,REG,00-0036932,Micah Parsons,LB,DAL,0,0,0,0,0,0,8
 2022,10,REG,00-0036933,Zaven Collins,LB,ARI,0,0,0,0,0,0,5
@@ -11553,7 +11553,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,12,REG,00-0034263,Tarvarius Moore,DB,SF,0,0,0,0,0,0,2
 2022,12,REG,00-0034270,Tyler Conklin,TE,NYJ,5,8,5,6.5,8,6.5,10
 2022,12,REG,00-0034272,Marquez Valdes-Scantling,WR,KC,5.6,9.6,5.6,7.6,9.6,7.6,13.6
-2022,12,REG,00-0034275,Foley Fatukasi,DT,JAX,0,0,0,0,0,0,2
+2022,12,REG,00-0034275,Folorunso Fatukasi,DT,JAX,0,0,0,0,0,0,2
 2022,12,REG,00-0034277,DeShon Elliott,SAF,DET,0,0,0,0,0,0,16
 2022,12,REG,00-0034278,Tremon Smith,CB,HOU,0,0,0,0,0,0,0
 2022,12,REG,00-0034279,Equanimeous St. Brown,WR,CHI,0.7,1.7,0.7,1.2,1.7,1.2,1.7
@@ -11741,7 +11741,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,12,REG,00-0035270,Amani Oruwariye,CB,DET,0,0,0,0,0,0,4
 2022,12,REG,00-0035272,Andrew Van Ginkel,OLB,MIA,0,0,0,0,0,0,11
 2022,12,REG,00-0035276,Blake Cashman,LB,HOU,0,0,0,0,0,0,4
-2022,12,REG,00-0035277,Mike Jackson,CB,SEA,0,0,0,0,0,0,13
+2022,12,REG,00-0035277,Michael Jackson,CB,SEA,0,0,0,0,0,0,13
 2022,12,REG,00-0035278,Byron Cowart,DT,IND,0,0,0,0,0,0,2
 2022,12,REG,00-0035290,Jaquan Johnson,DB,BUF,0,0,0,0,0,0,2
 2022,12,REG,00-0035291,Trayveon Williams,RB,CIN,4.2,5.2,4.2,4.7,5.2,4.7,7.2
@@ -12622,7 +12622,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,13,REG,00-0034263,Tarvarius Moore,DB,SF,0,0,0,0,0,0,0
 2022,13,REG,00-0034270,Tyler Conklin,TE,NYJ,0.9,2.9,0.9,1.9,2.9,1.9,2.9
 2022,13,REG,00-0034272,Marquez Valdes-Scantling,WR,KC,7.1,9.1,7.1,8.1,9.1,8.1,11.1
-2022,13,REG,00-0034275,Foley Fatukasi,DT,JAX,0,0,0,0,0,0,4
+2022,13,REG,00-0034275,Folorunso Fatukasi,DT,JAX,0,0,0,0,0,0,4
 2022,13,REG,00-0034277,DeShon Elliott,SAF,DET,0,0,0,0,0,0,13
 2022,13,REG,00-0034278,Tremon Smith,CB,HOU,0,0,0,0,0,0,0
 2022,13,REG,00-0034279,Equanimeous St. Brown,WR,CHI,8.6,11.6,8.6,10.1,11.6,10.1,13.6
@@ -12796,7 +12796,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,13,REG,00-0035269,Matt Gay,K,LA,0,0,0,0,0,14,14
 2022,13,REG,00-0035272,Andrew Van Ginkel,OLB,MIA,0,0,0,0,0,0,10.5
 2022,13,REG,00-0035276,Blake Cashman,LB,HOU,0,0,0,0,0,0,2
-2022,13,REG,00-0035277,Mike Jackson,CB,SEA,0,0,0,0,0,0,8
+2022,13,REG,00-0035277,Michael Jackson,CB,SEA,0,0,0,0,0,0,8
 2022,13,REG,00-0035278,Byron Cowart,DT,IND,0,0,0,0,0,0,2
 2022,13,REG,00-0035289,Gardner Minshew,QB,PHI,0.44,0.44,0.44,0.44,0.44,0.44,0.44
 2022,13,REG,00-0035290,Jaquan Johnson,DB,BUF,0,0,0,0,0,0,2
@@ -13626,7 +13626,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,14,REG,00-0034261,Austin Corbett,G,CAR,0,0,0,0,0,0,0
 2022,14,REG,00-0034270,Tyler Conklin,TE,NYJ,2.8,7.8,2.8,5.3,7.8,5.3,7.8
 2022,14,REG,00-0034272,Marquez Valdes-Scantling,WR,KC,2,3,2,2.5,3,2.5,4
-2022,14,REG,00-0034275,Foley Fatukasi,DT,JAX,0,0,0,0,0,0,4
+2022,14,REG,00-0034275,Folorunso Fatukasi,DT,JAX,0,0,0,0,0,0,4
 2022,14,REG,00-0034277,DeShon Elliott,SAF,DET,0,0,0,0,0,0,9
 2022,14,REG,00-0034278,Tremon Smith,CB,HOU,0,0,0,0,0,0,10
 2022,14,REG,00-0034285,Zach Sieler,DE,MIA,0,0,0,0,0,0,12
@@ -13771,7 +13771,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,14,REG,00-0035270,Amani Oruwariye,CB,DET,0,0,0,0,0,0,10
 2022,14,REG,00-0035272,Andrew Van Ginkel,OLB,MIA,0,0,0,0,0,0,7
 2022,14,REG,00-0035276,Blake Cashman,LB,HOU,0,0,0,0,0,0,2
-2022,14,REG,00-0035277,Mike Jackson,CB,SEA,0,0,0,0,0,0,4
+2022,14,REG,00-0035277,Michael Jackson,CB,SEA,0,0,0,0,0,0,4
 2022,14,REG,00-0035279,Charles Omenihu,DE,SF,0,0,0,0,0,0,6
 2022,14,REG,00-0035289,Gardner Minshew,QB,PHI,-0.1,-0.1,-0.1,-0.1,-0.1,-0.1,-0.1
 2022,14,REG,00-0035290,Jaquan Johnson,DB,BUF,0,0,0,0,0,0,2
@@ -14012,7 +14012,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,14,REG,00-0036916,Milton Williams,DT,PHI,0,0,0,0,0,0,6
 2022,14,REG,00-0036917,Zech McPhearson,CB,PHI,0,0,0,0,0,0,0
 2022,14,REG,00-0036919,Kenny Gainwell,RB,PHI,0,1,0,0.5,1,0.5,1
-2022,14,REG,00-0036922,Patrick Johnson,DE,PHI,0,0,0,0,0,0,4
+2022,14,REG,00-0036922,Patrick Johnson,LB,PHI,0,0,0,0,0,0,4
 2022,14,REG,00-0036924,Michael Carter,RB,NYJ,0,3,0,1.5,3,1.5,3
 2022,14,REG,00-0036932,Micah Parsons,LB,DAL,0,0,0,0,0,0,8
 2022,14,REG,00-0036933,Zaven Collins,LB,ARI,0,0,0,0,0,0,7
@@ -14583,7 +14583,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,15,REG,00-0034234,Poona Ford,DT,SEA,0,0,0,0,0,0,2
 2022,15,REG,00-0034270,Tyler Conklin,TE,NYJ,0.9,1.9,0.9,1.4,1.9,1.4,3.9
 2022,15,REG,00-0034272,Marquez Valdes-Scantling,WR,KC,8.6,11.6,8.6,10.1,11.6,10.1,13.6
-2022,15,REG,00-0034275,Foley Fatukasi,DT,JAX,0,0,0,0,0,0,2.5
+2022,15,REG,00-0034275,Folorunso Fatukasi,DT,JAX,0,0,0,0,0,0,2.5
 2022,15,REG,00-0034277,DeShon Elliott,SAF,DET,0,0,0,0,0,0,8
 2022,15,REG,00-0034278,Tremon Smith,CB,HOU,0,0,0,0,0,0,21
 2022,15,REG,00-0034279,Equanimeous St. Brown,WR,CHI,2,3,2,2.5,3,2.5,4
@@ -14762,7 +14762,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,15,REG,00-0035269,Matt Gay,K,LA,0,0,0,0,0,7,8
 2022,15,REG,00-0035272,Andrew Van Ginkel,OLB,MIA,0,0,0,0,0,0,6
 2022,15,REG,00-0035276,Blake Cashman,LB,HOU,0,0,0,0,0,0,7
-2022,15,REG,00-0035277,Mike Jackson,CB,SEA,0,0,0,0,0,0,6
+2022,15,REG,00-0035277,Michael Jackson,CB,SEA,0,0,0,0,0,0,6
 2022,15,REG,00-0035278,Byron Cowart,DT,IND,0,0,0,0,0,0,2
 2022,15,REG,00-0035279,Charles Omenihu,DE,SF,0,0,0,0,0,0,0
 2022,15,REG,00-0035291,Trayveon Williams,RB,CIN,0,0,0,0,0,0,0
@@ -15047,7 +15047,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,15,REG,00-0036914,Greg Rousseau,LB,BUF,0,0,0,0,0,0,8
 2022,15,REG,00-0036916,Milton Williams,DT,PHI,0,0,0,0,0,0,2
 2022,15,REG,00-0036919,Kenny Gainwell,RB,PHI,1.4,3.4,1.4,2.4,3.4,2.4,4.4
-2022,15,REG,00-0036922,Patrick Johnson,DE,PHI,0,0,0,0,0,0,4
+2022,15,REG,00-0036922,Patrick Johnson,LB,PHI,0,0,0,0,0,0,4
 2022,15,REG,00-0036924,Michael Carter,RB,NYJ,3.1,4.1,3.1,3.6,4.1,3.6,5.1
 2022,15,REG,00-0036927,Pete Werner,LB,NO,0,0,0,0,0,0,8
 2022,15,REG,00-0036932,Micah Parsons,LB,DAL,0,0,0,0,0,0,8
@@ -15869,7 +15869,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,16,REG,00-0035269,Matt Gay,K,LA,0,0,0,0,0,19,19
 2022,16,REG,00-0035272,Andrew Van Ginkel,OLB,MIA,0,0,0,0,0,0,5
 2022,16,REG,00-0035276,Blake Cashman,LB,HOU,0,0,0,0,0,0,5
-2022,16,REG,00-0035277,Mike Jackson,CB,SEA,0,0,0,0,0,0,7
+2022,16,REG,00-0035277,Michael Jackson,CB,SEA,0,0,0,0,0,0,7
 2022,16,REG,00-0035279,Charles Omenihu,DE,SF,0,0,0,0,0,0,4
 2022,16,REG,00-0035289,Gardner Minshew,QB,PHI,22.7,22.7,22.7,22.7,22.7,22.7,24.7
 2022,16,REG,00-0035290,Jaquan Johnson,DB,BUF,0,0,0,0,0,0,3
@@ -16149,7 +16149,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,16,REG,00-0036914,Greg Rousseau,LB,BUF,0,0,0,0,0,0,0
 2022,16,REG,00-0036916,Milton Williams,DT,PHI,0,0,0,0,0,0,7
 2022,16,REG,00-0036919,Kenny Gainwell,RB,PHI,5.8,9.8,5.8,7.8,9.8,7.8,12.8
-2022,16,REG,00-0036922,Patrick Johnson,DE,PHI,0,0,0,0,0,0,2
+2022,16,REG,00-0036922,Patrick Johnson,LB,PHI,0,0,0,0,0,0,2
 2022,16,REG,00-0036924,Michael Carter,RB,NYJ,5,10,5,7.5,10,7.5,12
 2022,16,REG,00-0036932,Micah Parsons,LB,DAL,0,0,0,0,0,0,6
 2022,16,REG,00-0036933,Zaven Collins,LB,ARI,0,0,0,0,0,0,7
@@ -16743,7 +16743,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,17,REG,00-0034248,Elijah Campbell,DB,MIA,0,0,0,0,0,0,0
 2022,17,REG,00-0034270,Tyler Conklin,TE,NYJ,8,14,8,11,14,11,18
 2022,17,REG,00-0034272,Marquez Valdes-Scantling,WR,KC,2.8,4.8,2.8,3.8,4.8,3.8,5.8
-2022,17,REG,00-0034275,Foley Fatukasi,DT,JAX,0,0,0,0,0,0,0
+2022,17,REG,00-0034275,Folorunso Fatukasi,DT,JAX,0,0,0,0,0,0,0
 2022,17,REG,00-0034278,Tremon Smith,CB,HOU,0,0,0,0,0,0,0
 2022,17,REG,00-0034279,Equanimeous St. Brown,WR,CHI,2,4,2,3,4,3,5
 2022,17,REG,00-0034285,Zach Sieler,DE,MIA,0,0,0,0,0,0,14
@@ -16903,7 +16903,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,17,REG,00-0035272,Andrew Van Ginkel,OLB,MIA,0,0,0,0,0,0,7
 2022,17,REG,00-0035273,Qadree Ollison,RB,DAL,0,0,0,0,0,0,0
 2022,17,REG,00-0035276,Blake Cashman,LB,HOU,0,0,0,0,0,0,8
-2022,17,REG,00-0035277,Mike Jackson,CB,SEA,0,0,0,0,0,0,11
+2022,17,REG,00-0035277,Michael Jackson,CB,SEA,0,0,0,0,0,0,11
 2022,17,REG,00-0035278,Byron Cowart,DT,IND,0,0,0,0,0,0,2
 2022,17,REG,00-0035289,Gardner Minshew,QB,PHI,12.96,12.96,12.96,12.96,12.96,12.96,14.96
 2022,17,REG,00-0035293,Xavier Crawford,DB,SEA,0,0,0,0,0,0,2
@@ -17174,7 +17174,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,17,REG,00-0036916,Milton Williams,DT,PHI,0,0,0,0,0,0,8
 2022,17,REG,00-0036917,Zech McPhearson,CB,PHI,0,0,0,0,0,0,2
 2022,17,REG,00-0036919,Kenny Gainwell,RB,PHI,1.7,3.7,1.7,2.7,3.7,2.7,3.7
-2022,17,REG,00-0036922,Patrick Johnson,DE,PHI,0,0,0,0,0,0,2
+2022,17,REG,00-0036922,Patrick Johnson,LB,PHI,0,0,0,0,0,0,2
 2022,17,REG,00-0036924,Michael Carter,RB,NYJ,0.5,2.5,0.5,1.5,2.5,1.5,3.5
 2022,17,REG,00-0036930,Landon Young,OT,NO,0,0,0,0,0,0,0
 2022,17,REG,00-0036932,Micah Parsons,LB,DAL,0,0,0,0,0,0,4
@@ -17710,7 +17710,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,18,REG,00-0033782,DeMarcus Walker,DE,TEN,0,0,0,0,0,0,0
 2022,18,REG,00-0033787,Jake Elliott,K,PHI,0,0,0,0,0,20,20
 2022,18,REG,00-0033792,Rudy Ford,FS,GB,0,0,0,0,0,0,6
-2022,18,REG,00-0033793,Corey Levin,G,TEN,0,0,0,0,0,0,0
+2022,18,REG,00-0033793,Corey Levin,C,TEN,0,0,0,0,0,0,0
 2022,18,REG,00-0033854,Dare Ogunbowale,RB,HOU,3.8,8.8,3.8,6.3,8.8,6.3,11.8
 2022,18,REG,00-0033856,Leonard Fournette,RB,TB,0.4,1.4,0.4,0.9,1.4,0.9,1.4
 2022,18,REG,00-0033857,JuJu Smith-Schuster,WR,KC,3.5,5.5,3.5,4.5,5.5,4.5,6.5
@@ -17776,7 +17776,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,18,REG,00-0034264,Jalyn Holmes,DT,CHI,0,0,0,0,0,0,4
 2022,18,REG,00-0034270,Tyler Conklin,TE,NYJ,1.3,3.3,1.3,2.3,3.3,2.3,4.3
 2022,18,REG,00-0034272,Marquez Valdes-Scantling,WR,KC,2.7,5.7,2.7,4.2,5.7,4.2,7.7
-2022,18,REG,00-0034275,Foley Fatukasi,DT,JAX,0,0,0,0,0,0,4
+2022,18,REG,00-0034275,Folorunso Fatukasi,DT,JAX,0,0,0,0,0,0,4
 2022,18,REG,00-0034277,DeShon Elliott,SAF,DET,0,0,0,0,0,0,10
 2022,18,REG,00-0034278,Tremon Smith,CB,HOU,0,0,0,0,0,0,3
 2022,18,REG,00-0034279,Equanimeous St. Brown,WR,CHI,0.3,1.3,0.3,0.8,1.3,0.8,1.3
@@ -17955,7 +17955,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,18,REG,00-0035270,Amani Oruwariye,CB,DET,0,0,0,0,0,0,6
 2022,18,REG,00-0035272,Andrew Van Ginkel,OLB,MIA,0,0,0,0,0,0,2
 2022,18,REG,00-0035276,Blake Cashman,LB,HOU,0,0,0,0,0,0,6
-2022,18,REG,00-0035277,Mike Jackson,CB,SEA,0,0,0,0,0,0,11
+2022,18,REG,00-0035277,Michael Jackson,CB,SEA,0,0,0,0,0,0,11
 2022,18,REG,00-0035279,Charles Omenihu,DE,SF,0,0,0,0,0,0,2.5
 2022,18,REG,00-0035290,Jaquan Johnson,DB,BUF,0,0,0,0,0,0,2
 2022,18,REG,00-0035291,Trayveon Williams,RB,CIN,0,0,0,0,0,0,0
@@ -18245,7 +18245,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,18,REG,00-0036916,Milton Williams,DT,PHI,0,0,0,0,0,0,6
 2022,18,REG,00-0036917,Zech McPhearson,CB,PHI,0,0,0,0,0,0,4
 2022,18,REG,00-0036919,Kenny Gainwell,RB,PHI,4.2,5.2,4.2,4.7,5.2,4.7,7.2
-2022,18,REG,00-0036922,Patrick Johnson,DE,PHI,0,0,0,0,0,0,2
+2022,18,REG,00-0036922,Patrick Johnson,LB,PHI,0,0,0,0,0,0,2
 2022,18,REG,00-0036924,Michael Carter,RB,NYJ,0.5,2.5,0.5,1.5,2.5,1.5,2.5
 2022,18,REG,00-0036927,Pete Werner,LB,NO,0,0,0,0,0,0,4
 2022,18,REG,00-0036928,Kyle Trask,QB,TB,0.92,0.92,0.92,0.92,0.92,0.92,0.92
@@ -18643,7 +18643,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,19,POST,00-0034203,Darious Williams,CB,JAX,0,0,0,0,0,0,6
 2022,19,POST,00-0034248,Elijah Campbell,DB,MIA,0,0,0,0,0,0,4.5
 2022,19,POST,00-0034263,Tarvarius Moore,DB,SF,0,0,0,0,0,0,4
-2022,19,POST,00-0034275,Foley Fatukasi,DT,JAX,0,0,0,0,0,0,4.5
+2022,19,POST,00-0034275,Folorunso Fatukasi,DT,JAX,0,0,0,0,0,0,4.5
 2022,19,POST,00-0034285,Zach Sieler,DE,MIA,0,0,0,0,0,0,23
 2022,19,POST,00-0034286,Richie James,WR,NYG,3.1,7.1,3.1,5.1,7.1,5.1,8.1
 2022,19,POST,00-0034350,Uchenna Nwosu,LB,SEA,0,0,0,0,0,0,9
@@ -18715,7 +18715,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,19,POST,00-0035261,Tony Pollard,RB,DAL,8.9,11.9,8.9,10.4,11.9,10.4,15.9
 2022,19,POST,00-0035262,Drue Tranquill,LB,LAC,0,0,0,0,0,0,9
 2022,19,POST,00-0035272,Andrew Van Ginkel,OLB,MIA,0,0,0,0,0,0,2
-2022,19,POST,00-0035277,Mike Jackson,CB,SEA,0,0,0,0,0,0,11
+2022,19,POST,00-0035277,Michael Jackson,CB,SEA,0,0,0,0,0,0,11
 2022,19,POST,00-0035279,Charles Omenihu,DE,SF,0,0,0,0,0,0,10
 2022,19,POST,00-0035291,Trayveon Williams,RB,CIN,0,0,0,0,0,0,0
 2022,19,POST,00-0035301,Donovan Wilson,SAF,DAL,0,0,0,0,0,0,14
@@ -18995,7 +18995,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,20,POST,00-0034145,Chris Lammons,DB,KC,0,0,0,0,0,0,2
 2022,20,POST,00-0034203,Darious Williams,CB,JAX,0,0,0,0,0,0,7
 2022,20,POST,00-0034272,Marquez Valdes-Scantling,WR,KC,6.6,7.6,6.6,7.1,7.6,7.1,8.6
-2022,20,POST,00-0034275,Foley Fatukasi,DT,JAX,0,0,0,0,0,0,6
+2022,20,POST,00-0034275,Folorunso Fatukasi,DT,JAX,0,0,0,0,0,0,6
 2022,20,POST,00-0034286,Richie James,WR,NYG,5.1,12.1,5.1,8.6,12.1,8.6,16.1
 2022,20,POST,00-0034351,Dallas Goedert,TE,PHI,11.8,16.8,11.8,14.3,16.8,14.3,19.8
 2022,20,POST,00-0034361,Justin Reid,S,KC,0,0,0,0,0,0,12
@@ -19285,7 +19285,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2022,21,POST,00-0036916,Milton Williams,DT,PHI,0,0,0,0,0,0,4
 2022,21,POST,00-0036917,Zech McPhearson,CB,PHI,0,0,0,0,0,0,2
 2022,21,POST,00-0036919,Kenny Gainwell,RB,PHI,7.4,9.4,7.4,8.4,9.4,8.4,14.4
-2022,21,POST,00-0036922,Patrick Johnson,DE,PHI,0,0,0,0,0,0,0
+2022,21,POST,00-0036922,Patrick Johnson,LB,PHI,0,0,0,0,0,0,0
 2022,21,POST,00-0037073,Jordan Davis,DT,PHI,0,0,0,0,0,0,4
 2022,21,POST,00-0037130,Reed Blankenship,SAF,PHI,0,0,0,0,0,0,15
 2022,21,POST,00-0037132,Britain Covey,WR,PHI,0,0,0,0,0,0,0

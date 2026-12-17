@@ -6981,7 +6981,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2018,7,REG,00-0033790,Jordan Evans,OLB,CIN,0,0,0,0,0,0,12
 2018,7,REG,00-0033791,Brandon Wilson,DB,CIN,0,0,0,0,0,0,0
 2018,7,REG,00-0033792,Rudy Ford,FS,ARI,0,0,0,0,0,0,6
-2018,7,REG,00-0033793,Corey Levin,G,TEN,0,0,0,0,0,0,0
+2018,7,REG,00-0033793,Corey Levin,C,TEN,0,0,0,0,0,0,0
 2018,7,REG,00-0033839,Dede Westbrook,WR,JAX,1.7,5.7,1.7,3.7,5.7,3.7,7.7
 2018,7,REG,00-0033845,Dominique Hatfield,CB,LA,0,0,0,0,0,0,2
 2018,7,REG,00-0033858,Jonnu Smith,TE,TEN,1.1,3.1,1.1,2.1,3.1,2.1,4.1
@@ -11683,7 +11683,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2018,12,REG,00-0034266,Kenny Young,ILB,BAL,0,0,0,0,0,0,3
 2018,12,REG,00-0034268,J'Mon Moore,WR,GB,0,0,0,0,0,0,0
 2018,12,REG,00-0034272,Marquez Valdes-Scantling,WR,GB,0.3,1.3,0.3,0.8,1.3,0.8,1.3
-2018,12,REG,00-0034275,Foley Fatukasi,DT,NYJ,0,0,0,0,0,0,0
+2018,12,REG,00-0034275,Folorunso Fatukasi,DT,NYJ,0,0,0,0,0,0,0
 2018,12,REG,00-0034279,Equanimeous St. Brown,WR,GB,5.8,8.8,5.8,7.3,8.8,7.3,11.8
 2018,12,REG,00-0034283,Jullian Taylor,DT,SF,0,0,0,0,0,0,4
 2018,12,REG,00-0034286,Richie James,WR,SF,2.7,4.7,2.7,3.7,4.7,3.7,5.7
@@ -16931,7 +16931,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2018,17,REG,00-0033765,Dylan Cole,LB,HOU,0,0,0,0,0,0,4
 2018,17,REG,00-0033770,Justin Hardee,DB,NO,0,0,0,0,0,0,7
 2018,17,REG,00-0033787,Jake Elliott,K,PHI,0,0,0,0,0,6,6
-2018,17,REG,00-0033793,Corey Levin,G,TEN,0,0,0,0,0,0,0
+2018,17,REG,00-0033793,Corey Levin,C,TEN,0,0,0,0,0,0,0
 2018,17,REG,00-0033839,Dede Westbrook,WR,JAX,1,4,1,2.5,4,2.5,2
 2018,17,REG,00-0033841,Blair Brown,LB,JAX,0,0,0,0,0,0,2
 2018,17,REG,00-0033857,JuJu Smith-Schuster,WR,PIT,9.7,14.7,9.7,12.2,14.7,12.2,17.7

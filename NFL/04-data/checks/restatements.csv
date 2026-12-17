@@ -3223,3 +3223,310 @@ detected_utc,season,week,season_type,player_id,column,old_value,new_value
 2026-11-25T19:56:44Z,2025,21,POST,00-0039734,position,DT,DE
 2026-11-25T19:56:44Z,2025,21,POST,00-0039926,position,OT,C
 2026-11-25T19:56:44Z,2025,22,POST,00-0039926,position,OT,C
+2026-12-17T16:30:28Z,2018,7,REG,00-0033793,position,G,C
+2026-12-17T16:30:28Z,2018,12,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2018,17,REG,00-0033793,position,G,C
+2026-12-17T16:30:28Z,2019,2,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2019,2,REG,00-0035238,position,G,OT
+2026-12-17T16:30:28Z,2019,3,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2019,4,REG,00-0035238,position,G,OT
+2026-12-17T16:30:28Z,2019,5,REG,00-0035238,position,G,OT
+2026-12-17T16:30:28Z,2019,6,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2019,7,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2019,7,REG,00-0035238,position,G,OT
+2026-12-17T16:30:28Z,2019,8,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2019,9,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2019,10,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2019,10,REG,00-0035238,position,G,OT
+2026-12-17T16:30:28Z,2019,11,REG,00-0035238,position,G,OT
+2026-12-17T16:30:28Z,2019,12,REG,00-0035238,position,G,OT
+2026-12-17T16:30:28Z,2019,13,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2019,14,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2019,14,REG,00-0035238,position,G,OT
+2026-12-17T16:30:28Z,2019,15,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2019,16,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2019,17,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2019,18,POST,00-0035238,position,G,OT
+2026-12-17T16:30:28Z,2020,1,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2020,1,REG,00-0035238,position,G,OT
+2026-12-17T16:30:28Z,2020,2,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2020,3,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2020,4,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2020,4,REG,00-0035238,position,G,OT
+2026-12-17T16:30:28Z,2020,5,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2020,6,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2020,7,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2020,8,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2020,9,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2020,9,REG,00-0035238,position,G,OT
+2026-12-17T16:30:28Z,2020,11,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2020,12,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2020,13,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2020,14,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2020,16,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2020,17,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2020,17,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2021,1,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2021,1,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2021,1,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2021,2,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2021,2,REG,00-0035238,position,G,OT
+2026-12-17T16:30:28Z,2021,2,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2021,2,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2021,3,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2021,3,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2021,3,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2021,4,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2021,5,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2021,5,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2021,5,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2021,7,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2021,8,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2021,8,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2021,8,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2021,9,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2021,9,REG,00-0035238,position,G,OT
+2026-12-17T16:30:28Z,2021,10,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2021,10,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2021,10,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2021,11,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2021,11,REG,00-0035238,position,G,OT
+2026-12-17T16:30:28Z,2021,11,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2021,11,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2021,12,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2021,13,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2021,14,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2021,17,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2021,17,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2021,17,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2021,17,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2021,18,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2021,18,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2021,18,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2021,18,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2021,19,POST,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2021,19,POST,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2022,1,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2022,1,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2022,1,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2022,1,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2022,2,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2022,2,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2022,3,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2022,3,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2022,3,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2022,4,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2022,4,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2022,4,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2022,5,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2022,6,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2022,6,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2022,6,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2022,7,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2022,7,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2022,8,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2022,8,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2022,9,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2022,9,REG,00-0035238,position,G,OT
+2026-12-17T16:30:28Z,2022,9,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2022,10,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2022,10,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2022,10,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2022,10,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2022,12,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2022,12,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2022,13,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2022,13,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2022,14,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2022,14,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2022,14,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2022,14,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2022,15,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2022,15,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2022,15,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2022,15,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2022,16,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2022,16,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2022,16,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2022,17,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2022,17,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2022,17,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2022,17,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2022,18,REG,00-0033793,position,G,C
+2026-12-17T16:30:28Z,2022,18,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2022,18,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2022,18,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2022,18,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2022,19,POST,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2022,19,POST,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2022,20,POST,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2022,21,POST,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2022,21,POST,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2023,1,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2023,1,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2023,1,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2023,1,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2023,1,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2023,2,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2023,3,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2023,3,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2023,3,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2023,4,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2023,4,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2023,4,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2023,5,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2023,6,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2023,7,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2023,7,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2023,7,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2023,8,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2023,8,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2023,8,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2023,9,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2023,9,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2023,10,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2023,10,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2023,11,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2023,11,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2023,12,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2023,12,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2023,12,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2023,12,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2023,12,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2023,13,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2023,13,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2023,13,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2023,13,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2023,14,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2023,14,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2023,15,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2023,15,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2023,15,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2023,16,REG,00-0033793,position,G,C
+2026-12-17T16:30:28Z,2023,16,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2023,16,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2023,16,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2023,17,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2023,17,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2023,17,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2023,17,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2023,17,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2023,18,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2023,18,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2023,18,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2023,18,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2023,19,POST,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2023,20,POST,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2023,21,POST,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2024,1,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2024,1,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2024,1,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2024,2,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2024,2,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2024,2,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2024,3,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2024,3,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2024,3,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2024,4,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2024,4,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2024,5,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2024,5,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2024,5,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2024,5,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2024,6,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2024,6,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2024,6,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2024,6,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2024,6,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2024,7,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2024,7,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2024,7,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2024,8,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2024,8,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2024,8,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2024,9,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2024,9,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2024,9,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2024,10,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2024,10,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2024,10,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2024,11,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2024,12,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2024,12,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2024,12,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2024,12,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2024,13,REG,00-0035238,position,G,OT
+2026-12-17T16:30:28Z,2024,13,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2024,13,REG,00-0038590,position,TE,WR
+2026-12-17T16:30:28Z,2024,13,REG,00-0038590,position_group,TE,WR
+2026-12-17T16:30:28Z,2024,13,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2024,14,REG,00-0035238,position,G,OT
+2026-12-17T16:30:28Z,2024,14,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2024,14,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2024,14,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2024,14,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2024,15,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2024,15,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2024,15,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2024,16,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2024,16,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2024,17,REG,00-0033793,position,G,C
+2026-12-17T16:30:28Z,2024,17,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2024,17,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2024,18,REG,00-0035238,position,G,OT
+2026-12-17T16:30:28Z,2024,18,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2024,18,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2024,19,POST,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2024,20,POST,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2024,20,POST,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2025,1,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2025,1,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2025,1,REG,00-0038590,position,TE,WR
+2026-12-17T16:30:28Z,2025,1,REG,00-0038590,position_group,TE,WR
+2026-12-17T16:30:28Z,2025,1,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2025,2,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2025,2,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2025,2,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2025,3,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2025,3,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2025,3,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2025,4,REG,00-0034275,player_display_name,Foley Fatukasi,Folorunso Fatukasi
+2026-12-17T16:30:28Z,2025,4,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2025,4,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2025,4,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2025,4,REG,00-0038590,position,TE,WR
+2026-12-17T16:30:28Z,2025,4,REG,00-0038590,position_group,TE,WR
+2026-12-17T16:30:28Z,2025,4,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2025,5,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2025,5,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2025,6,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2025,6,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2025,6,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2025,6,REG,00-0038590,position,TE,WR
+2026-12-17T16:30:28Z,2025,6,REG,00-0038590,position_group,TE,WR
+2026-12-17T16:30:28Z,2025,6,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2025,7,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2025,7,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2025,7,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2025,8,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2025,9,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2025,9,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2025,10,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2025,10,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2025,10,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2025,10,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2025,11,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2025,11,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2025,12,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2025,12,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2025,13,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2025,13,REG,00-0036922,position,DE,LB
+2026-12-17T16:30:28Z,2025,13,REG,00-0036922,position_group,DL,LB
+2026-12-17T16:30:28Z,2025,13,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2025,14,REG,00-0039141,position,CB,SAF
+2026-12-17T16:30:28Z,2025,15,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2025,16,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2025,17,REG,00-0035238,position,G,OT
+2026-12-17T16:30:28Z,2025,17,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2025,18,REG,00-0035277,player_display_name,Mike Jackson,Michael Jackson
+2026-12-17T16:30:28Z,2025,19,POST,00-0035277,player_display_name,Mike Jackson,Michael Jackson
