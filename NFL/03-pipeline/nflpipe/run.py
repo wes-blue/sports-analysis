@@ -5,7 +5,8 @@ Flow of one run
 2. Find the newest published season ("Latest") and resolve the season window.
 3. Decide which seasons to rebuild (``--seasons``; for ``current`` also drifted seasons).
 4. Build the complete candidate 04-data in a staging folder: rebuilt seasons from
-   upstream, the other seasons copied unchanged from 04-data.
+   upstream, the other seasons copied unchanged from 04-data. The matchup tables are then built
+   from the staged season files, with their own advisory checks; a failure there never stops the run.
 5. Run the gates. A blocking failure is a HOLD: exit 4, 04-data untouched.
 6. If no substantive file changed: SKIP, exit 3, 04-data untouched.
 7. Otherwise write status.csv, run_log.csv and manifest.csv and copy the changed files
@@ -17,16 +18,21 @@ Exit codes: 0 PUBLISH, 3 SKIP, 4 HOLD, 1 error.
 from __future__ import annotations
 
 import argparse
+import csv
 import os
 import shutil
 import sys
 import time
+import traceback
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
+from itertools import zip_longest
 from pathlib import Path
+from typing import Iterator
 
-from . import data_contract_version, data_license, data_source, gates, pipeline_version
+from . import data_contract_version, data_license, data_source, gates, matchup, matchup_gates, pipeline_version
 from .config import CONFIG_FILES, Config, ConfigError, load_config, requested_end, resolve_window
 from .derive import DERIVED_SOURCES, DST_COLUMNS, LONG_TD_COLUMNS, scan_pbp, team_dst_rows
 from .http import DownloadError, Fetched, NotPublished, fetch, head_last_modified, BASE_URL
@@ -370,6 +376,114 @@ def write_index_files(state: RunState) -> None:
         stage.write(f"config/{name}", normalized[name])
 
 
+# ---- matchup tables (CONTRACTS.md section 5.6) ---------------------------------------------
+
+def read_player_games(stage: Stage, seasons: list[int]) -> Iterator[matchup.PlayerGame]:
+    """Every staged player_week row of the window joined to its points, season by season.
+
+    The rows come from the staged files, never from memory, so rebuilt and kept seasons are read the
+    same way. The two files of a season hold the same rows in the same order; anything else raises
+    MatchupError. Its messages are published, so they name the season and no path.
+    """
+    key_columns = ("season", "week", "season_type", "player_id")
+    for season in seasons:
+        with open(stage.path(season_file("player_week", season)), "r", encoding="utf-8", newline="") as week_file, \
+                open(stage.path(season_file("scored", season)), "r", encoding="utf-8", newline="") as scored_file:
+            players, scores = csv.reader(week_file), csv.reader(scored_file)
+            player_header, score_header = next(players, []), next(scores, [])
+            try:
+                player_key = [player_header.index(c) for c in key_columns]
+                score_key = [score_header.index(c) for c in key_columns]
+                name, position, group, team, opponent = (player_header.index(c) for c in (
+                    "player_display_name", "position", "position_group", "team", "opponent_team"))
+                points_at = score_header.index(matchup.POINTS_COLUMN)
+            except ValueError:
+                raise matchup.MatchupError(f"a column is missing from the season files of {season}") from None
+            for player, score in zip_longest(players, scores):
+                if player is None or score is None:
+                    raise matchup.MatchupError(f"player_week and scored of {season} differ in length")
+                if len(player) != len(player_header) or len(score) != len(score_header):
+                    raise matchup.MatchupError(f"a row of the season files of {season} has the wrong length")
+                key = [player[i] for i in player_key]
+                if key != [score[i] for i in score_key]:
+                    raise matchup.MatchupError(f"player_week and scored of {season} do not list the same rows")
+                yield matchup.PlayerGame(int(key[0]), int(key[1]), key[2], key[3], player[name], player[position],
+                                         player[group], player[team], player[opponent],
+                                         published_points(score[points_at], season))
+
+
+def published_points(text: str, season: int) -> Decimal:
+    try:
+        points = Decimal(text)
+    except InvalidOperation:
+        points = None
+    if points is None or not points.is_finite():
+        raise matchup.MatchupError(f"a row of scored {season} has no {matchup.POINTS_COLUMN} value")
+    return points
+
+
+def same_matchup_rules(state: RunState, league_active: bool) -> bool:
+    """True when the last publish used the same league rules and season types, so its points still hold."""
+    previous = state.previous_status
+    current = state.config.league_contract_hash(matchup.LEAGUE_NAME) if league_active else None
+    return (previous.get(f"contract_{matchup.LEAGUE_NAME}") == current
+            and previous.get("season_types") == state.config.season_types_text)
+
+
+def keep_matchup(state: RunState, league_active: bool) -> str:
+    """Stage the last published matchup tables after a failed build. Returns kept, emptied or none.
+
+    They must be in the stage, or they would leave manifest.csv. Points made with other scoring rules are
+    not kept: those tables become header-only. A table that was never published is not created.
+    """
+    same_rules = same_matchup_rules(state, league_active)
+    outcome = "none"
+    for name, relative in matchup.FILES.items():
+        published = state.args.data_dir / relative
+        if not published.is_file():
+            continue
+        if same_rules or name == "upcoming":
+            state.stage.copy_in(published, relative)
+            outcome = "kept" if outcome == "none" else outcome
+        else:
+            state.stage.write_table(relative, matchup.HEADERS[name], [])
+            outcome = "emptied"
+    return outcome
+
+
+def stage_matchup(state: RunState) -> None:
+    """Build, stage and check the matchup tables. No failure in here may stop the main data."""
+    stage, config = state.stage, state.config
+    league_active = any(lg.name == matchup.LEAGUE_NAME for lg in config.active_leagues)
+    try:
+        rows = read_player_games(stage, state.seasons) if league_active else None
+        tables = matchup.build_tables(rows, state.games, state.seasons, config.round_decimals)
+        # All four are encoded before the first is written, so a failure cannot leave a mixture.
+        encoded = {relative: csv_bytes(matchup.HEADERS[name], getattr(tables, name))
+                   for name, relative in matchup.FILES.items()}
+    except Exception as exc:
+        traceback.print_exc()
+        # Published text: only our own messages are known to hold no machine path.
+        reason = type(exc).__name__ + (f": {exc}" if isinstance(exc, matchup.MatchupError) else "")
+        results = matchup_gates.not_built(reason, keep_matchup(state, league_active))
+    else:
+        for relative, data in encoded.items():
+            stage.write(relative, data)
+        try:
+            results = matchup_gates.evaluate(matchup_gates.MatchupContext(
+                stage=stage, seasons=list(state.seasons), games=[dict(g) for g in state.games],
+                decimals=config.round_decimals, league_active=league_active))
+        except Exception as exc:
+            traceback.print_exc()
+            results = matchup_gates.not_run(exc)
+    matchup_gates.write(stage, results)
+    for r in results:
+        say(f"  {r.gate_id:<9} {r.result:<4} {r.detail}")
+    findings = [f"{r.gate_id} {r.result}" for r in results if r.result != "PASS"]
+    if findings:
+        state.notes.append(f"matchup tables: {', '.join(findings)}")
+
+
 # ---- step 7: run files ---------------------------------------------------------------------
 
 def latest_week(state: RunState) -> tuple[int, str]:
@@ -428,7 +542,6 @@ def write_manifest(state: RunState, now: str) -> None:
 
 def csv_shape(path: Path) -> tuple[int, int]:
     """(data rows, columns) of a published CSV; counted with the csv module (quoted newlines)."""
-    import csv
     with open(path, "r", encoding="utf-8", newline="") as handle:
         reader = csv.reader(handle)
         header = next(reader, [])
@@ -440,7 +553,7 @@ def manifest_kind(relative: str) -> tuple[str, str]:
     parts = relative.split("/")
     if len(parts) == 2 and parts[0] in ("player_week", "scored", "long_td"):
         return parts[0], parts[1].rsplit("_", 1)[1].split(".")[0]
-    if parts[0] in ("config", "checks"):
+    if parts[0] in ("config", "checks", "matchup"):
         return parts[0], ""
     return relative.rsplit(".", 1)[0], ""
 
@@ -529,6 +642,7 @@ def execute(args: argparse.Namespace) -> int:
         else:
             keep_season(state, season)
     write_index_files(state)
+    stage_matchup(state)                                  # advisory: its results never hold the run
 
     # Hook for G-RESTATE (B2): refreshed seasons that were published as complete are compared
     # inside gates.run_gates via context.refreshed / previous_status / previous().
@@ -583,6 +697,5 @@ def main(argv: list[str]) -> int:
         return EXIT_ERROR
     except Exception as exc:                                   # unexpected: still exit 1, data untouched
         print(f"ERROR (unexpected): {type(exc).__name__}: {exc}", file=sys.stderr)
-        import traceback
         traceback.print_exc()
         return EXIT_ERROR

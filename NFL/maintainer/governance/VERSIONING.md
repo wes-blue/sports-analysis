@@ -71,7 +71,7 @@ For another sport, replace `NFL` and `NFL-Analysis` with its folder and workbook
 
 These are separate from the workbook's version number, and each sport's pipeline has its own.
 
-- `pipeline_version` (in `NFL/03-pipeline/nflpipe/__init__.py`) follows `MAJOR.MINOR.PATCH`. It starts at `1.0.0`. A change to scoring arithmetic or to a derived-metric rule raises MINOR; a breaking change raises MAJOR.
+- `pipeline_version` (in `NFL/03-pipeline/nflpipe/__init__.py`) follows `MAJOR.MINOR.PATCH`. It starts at `1.0.0`. A change to scoring arithmetic or to a derived-metric rule raises MINOR; a breaking change raises MAJOR. A new derived table published by the pipeline also raises MINOR (decision D-063).
 - `data_contract_version` is a whole number, starting at `1`. It rises only when a published file's columns or meaning change (`NFL/CONTRACTS.md` §5). The workbook checks it.
 - Both are written to `NFL/04-data/status.csv` on every publish.
 - Published data is not versioned by file name. Git history and `run_log.csv` are the audit trail.

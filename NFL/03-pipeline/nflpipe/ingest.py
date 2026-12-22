@@ -96,7 +96,8 @@ def read_player_rows(path: Path, season_types: tuple[str, ...], numeric_columns:
 
 def read_games(path: Path) -> list[dict[str, str]]:
     """Schedule rows from games.csv (only the columns the pipeline uses)."""
-    cols = ["game_id", "season", "game_type", "week", "away_team", "away_score", "home_team", "home_score"]
+    cols = ["game_id", "season", "game_type", "week", "away_team", "away_score", "home_team", "home_score",
+            "gameday", "gametime", "location"]
     return list(iter_columns(path, cols))
 
 

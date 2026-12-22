@@ -14,7 +14,7 @@ The NFL pipeline downloads four kinds of file from the nflverse-data releases (t
 |---|---|
 | `stats_player_week_<season>.csv` | Weekly player statistics |
 | `stats_team_week_<season>.csv` | Team defense and special teams (D/ST) statistics |
-| `games.csv` (schedules) | Final scores, season types, the week calendar |
+| `games.csv` (schedules) | Final scores, season types, the week calendar, game dates, kickoff times and venue (home, away or neutral) |
 | `play_by_play_<season>.csv.gz` | Touchdown lengths |
 
 The licence of the nflverse-data repository is its `LICENSE.md`, titled "Attribution 4.0 International". It was checked on 2026-11-20 against the CC BY 4.0 legal code published by Creative Commons (<https://creativecommons.org/licenses/by/4.0/legalcode.txt>): apart from spacing, the two texts are identical. The nflverse-data `LICENSE.md` adds no copyright line or attribution request of its own, so the attribution above names the project and links to its repository.
@@ -27,7 +27,7 @@ The files in [`NFL/04-data/`](NFL/04-data/README.md) are built from the nflverse
 
 - **Selection.** Only the seasons in the configured window and the configured season types are kept. Placeholder rows with an empty `player_id` are dropped. Only the statistic columns that the scoring rules use (plus any extra columns the configuration asks for) are published.
 - **Player values are copied, not edited.** A published player statistic carries the value nflverse published for that player and game.
-- **Derived metrics.** Long-touchdown counts per player-game are derived from play-by-play. One team D/ST row per team-game is built from team statistics and schedules, including the D/ST statistics, points allowed (the opponent's final score), points allowed excluding touchdowns scored by the opponent's defense, and yards allowed. The rules are in [`NFL/CONTRACTS.md`](NFL/CONTRACTS.md) §3.
+- **Derived metrics.** Long-touchdown counts per player-game are derived from play-by-play. One team D/ST row per team-game is built from team statistics and schedules, including the D/ST statistics, points allowed (the opponent's final score), points allowed excluding touchdowns scored by the opponent's defense, and yards allowed. The tables in `matchup/` are also derived: each team's games and season averages, and the top scorers against each opponent, are added up from the player rows, their league scores and the schedule, and the list of upcoming games is selected from the schedule. The rules are in [`NFL/CONTRACTS.md`](NFL/CONTRACTS.md) §3 and §5.6.
 - **League scores.** Fantasy points for each league defined in [`NFL/02-config/`](NFL/02-config/README.md) are calculated from those values (`FF_<League>` columns in `scored/`). They are this repository's calculations, not nflverse figures. nflverse's own `fantasy_points` and `fantasy_points_ppr` are kept for comparison.
 - **Added files.** Check results (`checks/`), an index of seasons, a list of the upstream files used with their fingerprints (`sources.csv`), a manifest, run status and log files, a data dictionary, and copies of the scoring configuration. These describe the pipeline's own work.
 
