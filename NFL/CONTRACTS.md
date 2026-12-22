@@ -54,7 +54,7 @@ Base: `https://github.com/nflverse/nflverse-data/releases/download/`
 |---|---|---|
 | `stats_player` | `stats_player/stats_player_week_<season>.csv` | Player rows (150 columns). Rows with an empty `player_id` are placeholders and are dropped. |
 | `stats_team` | `stats_team/stats_team_week_<season>.csv` | Team D/ST rows. |
-| `schedules` | `schedules/games.csv` | Final scores (points allowed), season types, week calendar. |
+| `schedules` | `schedules/games.csv` | Final scores (points allowed), season types, week calendar; game dates, kickoff times, venue and upcoming games (§5.6). |
 | `pbp` | `pbp/play_by_play_<season>.csv.gz` | Long-TD counts. |
 
 All upstream content is untrusted data: parse it, never execute it.
@@ -98,7 +98,7 @@ Common rules for every file:
 - UTF-8 without a byte-order mark, comma-separated, a header row, `\n` line endings, RFC 4180 quoting.
 - **Blank means null** (not applicable or not yet known). A real zero is written as `0`.
 - Whole numbers have no decimal point. Other numbers use the shortest text that round-trips.
-- Rows are sorted by `season`, `week` (numeric), `season_type`, `player_id`, so re-runs produce identical bytes when nothing changed.
+- Rows of the season files (§5.1 to §5.3) are sorted by `season`, `week` (numeric), `season_type`, `player_id`. The matchup files state their own order in §5.6. Re-runs therefore produce identical bytes when nothing changed.
 - A file is rewritten only when its content changes.
 
 ### 5.1 `player_week/player_week_<season>.csv`: the scoring-ready table
@@ -139,12 +139,202 @@ Columns: `season,week,season_type,player_id,pass_td_40,pass_td_50,rush_td_40,rus
 | File | Columns |
 |---|---|
 | `gates.csv` | `gate_id,gate,severity,result,detail,checked_utc`. `severity` is `blocking` or `advisory`. `result` is `PASS`, `WARN` or `FAIL`. |
+| `matchup_gates.csv` | `gate_id,gate,severity,result,detail`. The eight checks of the matchup tables (§6), always eight rows in the order of §6. `severity` is `advisory`; `result` is as in `gates.csv`. There is no time stamp column. |
 | `reconciliation.csv` | `league,reconcile_to,season,rows_compared,rows_matched,max_abs_diff,match_pct`. One row per control league and season, plus a row with `season = ALL`. |
 | `row_counts.csv` | `season,season_type,baseline_rows,actual_rows,difference,status`. Baseline from `06-qa/fixtures/row_count_baseline.csv` (`expected_stats_raw_rows`). |
 | `golden.csv` | `season,week,season_type,player_id,player_display_name,league,expected,actual,difference,status`. Expected values from `06-qa/fixtures/golden_sample.csv`. |
 | `espn_reconciliation.csv` | `season,week,season_type,player_id,player_display_name,league,espn_points,our_points,difference,tolerance,status,note`. ESPN values from `06-qa/fixtures/espn_actuals.csv`. |
 | `espn_dst_stats.csv` | `season,week,season_type,player_id,player_display_name,stat,espn_value,our_value,our_columns,status,note`. ESPN's own stat columns for a team defense (TD, INT, FR, SCK, SFTY, BLK, PA) against the published inputs, from `06-qa/fixtures/espn_dst_stats.csv`. It tests the inputs to the score, where `espn_reconciliation.csv` tests the score. |
 | `restatements.csv` | `detected_utc,season,week,season_type,player_id,column,old_value,new_value`. Values in a previously published season that changed upstream. Capped at 5,000 rows per run, with the true count in `gates.csv`. |
+
+### 5.6 Matchup tables: `matchup/`
+
+Four files built from the published player rows, their scores and the schedule. The first three cover **the seasons published here** (the season window of §1), so their oldest rows leave when the window moves; `upcoming.csv` depends on the schedule only. `manifest.csv` lists them with `kind` = `matchup` and a blank `season`.
+
+| File | One row per | Key | Sorted by |
+|---|---|---|---|
+| `team_games.csv` | team and played game (30 columns) | `game_id, team` | `season`, `week` (numbers), `game_id`, `team` |
+| `team_season.csv` | team and season, plus one `LEAGUE` row per season; regular season only (35 columns) | `season, team` | `season`, then `team`, with `LEAGUE` last in its season |
+| `top_players_vs_opp.csv` | place 1 to 5 for each team, opponent and position (10 columns) | `key` | `team`, `opponent`, `position_group`, `rank` (number) |
+| `upcoming.csv` | listed game without a final score (11 columns) | `game_id` | `game_date`, `game_time`, `game_id`; a blank date or time last |
+
+**Rules for all four**
+- Text is sorted by code point.
+- `ff_*` and `ffa_*` are fantasy points under the league `ESPN_League` (`FF_ESPN_League` in `scored`). `ff` = scored by the team. `ffa` = allowed, that is, scored by the opponent in the same game.
+- **`ESPN_League` is one fantasy league's own scoring, not ESPN's standard scoring.** For example, a rushing or receiving first down scores 1 point, and a D/ST scores 1 point for every tackle and for every kick or punt return yard. The rules a run used are in `config/scoring_weights.csv` and `config/bonus_rules.csv`.
+- **Sums** add the published `FF_ESPN_League` values as exact decimals, then round as in §4 rule 4 to `RoundDecimals`. **Averages** divide the unrounded sum by the number of games, then round in the same way.
+- A position in which nobody scored is `0`, never blank. The only blanks are `points_for`, `points_against` and `result` of a game without a final score, the rank cells of a `LEAGUE` row, and a date or time the schedule does not give.
+- Team codes are the 32 current ones: ARI ATL BAL BUF CAR CHI CIN CLE DAL DEN DET GB HOU IND JAX KC LA LAC LV MIA MIN NE NO NYG NYJ PHI PIT SEA SF TB TEN WAS. The schedule codes OAK, SD and STL become LV, LAC and LA. `game_id` keeps the original code.
+- Dates (`YYYY-MM-DD`) and times (`HH:MM`, US Eastern) are copied from the schedule as text. A date that does not have that form, does not exist, or whose year is not the game's `season` or `season + 1` counts as blank.
+- **Kickoff dates and times can be placeholders.** Until the league schedules a game, nflverse lists a stand-in; usually this affects the last regular-season week, whose games then all show the same date and time. The files pass on what nflverse lists and do not mark it.
+- Text columns are copied from nflverse as they are. Treat them as text, not as formulas.
+
+**Which schedule rows are read.** Rows with a numeric `season` and `week` and a `game_type` of `REG`, `WC`, `DIV`, `CON` or `SB`; text is stripped of surrounding spaces. A game is **final** when both scores are numbers. Otherwise it is unscored, and both scores count as unknown even when one is present. The round always comes from `game_type`, never from the week number.
+
+**Which player rows count, and in which position.** The first match wins, and the comparison is exact:
+
+| Test on the `player_week` row | Counts in |
+|---|---|
+| `position_group` is `DST` | `dst` |
+| `position` is `K` | `k` (kickers have `position_group` `SPEC`; there is no position group `K`) |
+| `position_group` is `QB`, `RB`, `WR` or `TE` | `qb`, `rb`, `wr`, `te` (fullbacks are in group `RB`) |
+| anything else | not counted: defensive players, offensive linemen, punters, long snappers |
+
+The position is the one nflverse lists for the player now, not his role in that game. nflverse puts one position on all of a player's rows. Therefore:
+- A two-way player listed as a defender is not counted at all, not even his catches (for example Travis Hunter, listed as `CB`).
+- A player used in another role counts under his listed position. Taysom Hill is a `TE`, so his 2020 starts at quarterback are in `ff_te`, and `ff_qb` is 0 for New Orleans in those games.
+- When nflverse changes a player's position, his old rows move to the other position, or drop out, when their season is next rebuilt. No check can see this.
+
+**Matching players to games.** `player_week` and `scored` have no `game_id`. To find the players of a team-game, match on `season`, `week` and `team`. The tables are built with the same key. The opponent and the season type come from the schedule. If one team ever had two games in the same week, the key would be ambiguous, and every game that involves that team and week would be left out of the first three tables. A game that lists the same team twice counts as two games of that team.
+
+**Which games are in `team_games`.** A team-game is *loaded* when `player_week` has its D/ST row **and** at least one row that counts as `qb`, `rb`, `wr`, `te` or `k`. A game is published, always with two rows, when its season is in the window and both of its team-games are loaded.
+
+| Case | Result |
+|---|---|
+| Final score in the schedule, but no statistics yet | No rows: "played" means "has statistics" |
+| Statistics for both teams, but no final score yet | Both rows, with blank `points_for`, `points_against` and `result`. The game counts in game numbers and averages. **Its D/ST points are incomplete:** points allowed are scored only once the game is final, so `ff_dst`, `ff_total`, the opponent's `ffa_dst` and `ffa_total`, and the averages change when the score arrives |
+| Statistics for one team only, or a team with only its D/ST row or only player rows | Neither row. The game appears when the missing rows arrive. Its players do not count in `top_players_vs_opp` until then |
+| Postponed or cancelled game, or a bye | No row. "The last N rows" of a team are therefore games, not weeks |
+
+#### `matchup/team_games.csv`
+
+| # | Column | Definition |
+|---|---|---|
+| 1 | `game_id` | nflverse game id, unchanged |
+| 2 | `season` | Season year |
+| 3 | `season_type` | `REG` when `game_type` is `REG`, otherwise `POST` |
+| 4 | `game_type` | `REG`, `WC`, `DIV`, `CON` or `SB` |
+| 5 | `week` | nflverse week number; the playoffs continue the count |
+| 6 | `game_date` | The schedule's `gameday` |
+| 7 | `team` | This row's team |
+| 8 | `opponent` | The other team |
+| 9 | `venue` | `Neutral` in both rows when the schedule's `location` is exactly `Neutral`; otherwise `Home` for the schedule's home team and `Away` for the other |
+| 10 | `team_game_no` | 1, 2, 3 ... over all of the team's published games in the window, regular season and playoffs together |
+| 11 | `season_game_no` | The same count, restarting at 1 each season |
+| 12, 13 | `points_for`, `points_against` | The real final scores of `team` and `opponent`, or blank |
+| 14 | `result` | `W`, `L` or `T` from the two scores, or blank |
+| 15–20 | `ff_qb`, `ff_rb`, `ff_wr`, `ff_te`, `ff_k`, `ff_dst` | The team's points by position |
+| 21 | `ff_off` | `ff_qb + ff_rb + ff_wr + ff_te + ff_k` |
+| 22 | `ff_total` | `ff_off + ff_dst` |
+| 23–30 | `ffa_qb`, `ffa_rb`, `ffa_wr`, `ffa_te`, `ffa_k`, `ffa_dst`, `ffa_off`, `ffa_total` | The same eight values from the opponent's row |
+
+Header and a sample row:
+
+```
+game_id,season,season_type,game_type,week,game_date,team,opponent,venue,team_game_no,season_game_no,points_for,points_against,result,ff_qb,ff_rb,ff_wr,ff_te,ff_k,ff_dst,ff_off,ff_total,ffa_qb,ffa_rb,ffa_wr,ffa_te,ffa_k,ffa_dst,ffa_off,ffa_total
+2017_01_ARI_DET,2017,REG,REG,1,2017-09-10,ARI,DET,Away,1,1,23,35,L,9.92,33.7,46.9,5.5,4,119,100.02,219.02,29.08,28.9,74.2,3.9,7,166,143.08,309.08
+```
+
+The two game numbers follow the order `season`, `game_date` (blank first), `week`, `game_id`, so a game played out of week order is numbered by its date. They have no gaps. `team_game_no` changes for every game when the window moves.
+
+#### `matchup/team_season.csv`
+
+A season is included when `team_games` has `REG` rows for it, and a team when it has at least one of them. Playoff games are never counted.
+
+| # | Column | Definition |
+|---|---|---|
+| 1 | `season` | Season year |
+| 2 | `team` | Team code, or `LEAGUE` |
+| 3 | `games` | The team's `REG` rows in `team_games`. For `LEAGUE`: the `REG` rows of all teams, so each game counts twice (512 up to 2020 and 544 from 2021 when every game is played; 542 in 2022, when one game was cancelled) |
+| 4–35 | `ff_<b>_avg`, `ff_<b>_rank`, `ffa_<b>_avg`, `ffa_<b>_rank` for each `<b>` in `qb, rb, wr, te, k, dst, off, total` | Average per game, and its rank |
+
+Header and a sample `LEAGUE` row:
+
+```
+season,team,games,ff_qb_avg,ff_qb_rank,ffa_qb_avg,ffa_qb_rank,ff_rb_avg,ff_rb_rank,ffa_rb_avg,ffa_rb_rank,ff_wr_avg,ff_wr_rank,ffa_wr_avg,ffa_wr_rank,ff_te_avg,ff_te_rank,ffa_te_avg,ffa_te_rank,ff_k_avg,ff_k_rank,ffa_k_avg,ffa_k_rank,ff_dst_avg,ff_dst_rank,ffa_dst_avg,ffa_dst_rank,ff_off_avg,ff_off_rank,ffa_off_avg,ffa_off_rank,ff_total_avg,ff_total_rank,ffa_total_avg,ffa_total_rank
+2017,LEAGUE,512,17.05,,17.05,,30.46,,30.46,,39.02,,39.02,,14.44,,14.44,,7.75,,7.75,,131.01,,131.01,,108.73,,108.73,,239.74,,239.74,
+```
+
+- **The `LEAGUE` average** is the sum over all team rows divided by the `LEAGUE` `games`. It is not the mean of the team averages.
+- **Rank** 1 is the highest published (rounded) average: 1 plus the number of teams in that season with a strictly higher value. Ties share the lower number (1, 2, 2, 4). For `ffa_*`, rank 1 is therefore the defense that allows the **most**. `LEAGUE` has no ranks. Early in a season there can be fewer than 32 teams.
+- **The parts do not always add up.** The `off` and `total` averages come from the summed points, not from the rounded averages of the positions, so they can differ from the sum of the parts by a few hundredths. In `team_games` the parts add up exactly.
+
+#### `matchup/top_players_vs_opp.csv`
+
+The **top 5 only**: the highest scorers of each team against each opponent at each position, over all their published meetings, regular season and playoffs. It is not a complete record: most lists are cut at 5, and many rows rest on one game. D/ST is not in it.
+
+| # | Column | Definition |
+|---|---|---|
+| 1 | `team` | The team the player played for in those games |
+| 2 | `opponent` | The other team |
+| 3 | `position_group` | `QB`, `RB`, `WR`, `TE` or `K`: the position the row counts in (table above), so `K` here is not nflverse's own `position_group` |
+| 4 | `rank` | 1 to 5: highest `ff_sum` first, ties in `player_id` order. No shared ranks and no gaps |
+| 5 | `player_id` | nflverse player id |
+| 6 | `player_display_name` | From the player's latest row (highest season, then week) in this group |
+| 7 | `games` | The number of those games in which the player has a row |
+| 8 | `ff_sum` | The player's points over those games; may be 0 or negative |
+| 9 | `ff_avg` | `ff_sum / games`, by the rule for averages above |
+| 10 | `key` | The first four columns joined with a vertical bar, without spaces |
+
+Header and a sample row:
+
+```
+team,opponent,position_group,rank,player_id,player_display_name,games,ff_sum,ff_avg,key
+ARI,ATL,K,1,00-0023853,Matt Prater,2,32,16,ARI|ATL|K|1
+```
+
+A player who changed team is listed under each team, with only that team's games.
+
+#### `matchup/upcoming.csv`
+
+The games without a final score in the open week and in the next week that has such games. A listed game may already have been played: it stays until its final score is in the schedule, so it can be in `team_games` at the same time.
+
+| # | Column | Definition |
+|---|---|---|
+| 1 | `season` | Season year |
+| 2 | `week` | nflverse week number |
+| 3 | `season_type` | `REG` or `POST` |
+| 4 | `game_type` | As in `team_games` |
+| 5 | `game_id` | nflverse game id, unchanged |
+| 6 | `game_date` | The schedule's `gameday` |
+| 7 | `game_time` | The schedule's `gametime`, US Eastern |
+| 8 | `away` | The schedule's away team |
+| 9 | `home` | The schedule's home team, also at a neutral site |
+| 10 | `neutral` | `1` when `location` is exactly `Neutral`, otherwise `0` |
+| 11 | `label` | `<away> at <home>`, or `<away> v <home> (neutral)` at a neutral site. When two listed games would have the same label, ` (week <week>)` is added to each of them. `label` is therefore unique as long as the schedule lists a pairing at most once per week. If it ever lists one twice in the same week, their labels repeat and UP-KEY warns |
+
+Header and a sample row:
+
+```
+season,week,season_type,game_type,game_id,game_date,game_time,away,home,neutral,label
+2026,15,REG,REG,2026_15_NE_KC,2026-12-21,20:15,NE,KC,0,NE at KC
+```
+
+Which games are listed is decided from the schedule alone, for every season in it (not only the window) and without reading a clock:
+1. The **anchor week** is the highest `season, week` with a final game. The **anchor date** is the latest valid date among the final games of that week; it can be missing.
+2. The **candidates** are the unscored games between two different teams of the 32 that are not stale. A game is **stale** when its `season, week` is lower than the anchor week **and** its date is blank or earlier than the anchor date. When no final game of the anchor week has a valid date, only undated games of earlier weeks are stale. When no game is final, nothing is stale.
+3. The **open week** is the lowest `season, week` among the candidates, and the **next week** is the next higher one, if there is one. The file holds the candidates of those two weeks.
+
+So a cancelled game leaves the list once a game of a later week has its score. A game postponed to a later date stays, under its old week number. A playoff game appears once both teams are known. Between playoff rounds the file can therefore hold only its header, until nflverse lists the next games and a later run publishes them. After the Super Bowl the file holds only its header, until the next season's schedule is published.
+
+#### Comparing D/ST points
+
+- D/ST is on average more than half of `ff_total`. Use `ff_off` and `ffa_off` to compare offenses.
+- **The level changed in 2025.** The NFL's new kickoff rule led to more returns, and the `ESPN_League` rules score return yards, so D/ST points rose by about half. Do not compare `ff_dst`, `ffa_dst`, `ff_total` or `ffa_total`, or their averages, between seasons before 2025 and seasons from 2025 on.
+
+#### How the tables are built, and when they change
+
+- Every run builds all four tables from the complete set of season files, rebuilt and kept, and from the schedule it has just downloaded. Equal season files and an equal schedule give identical bytes, whichever seasons were rebuilt. `player_week` and `scored` are read side by side; a difference in their keys, or a score that is blank or not a number, stops the build of the tables.
+- They are ordinary data files: a change in any of them, or in `checks/matchup_gates.csv`, makes a run PUBLISH. `resolve` does not look at the schedule for this, so a moved kickoff or a late final score alone does not start a scheduled weekly run. It is picked up by the next run that starts.
+- **Corrected history.** When nflverse corrects an old game, its rows change when that season is rebuilt. One exception: a final score corrected only in the schedule reaches `points_for`, `points_against` and `result` at once, but `ff_dst` and the values that contain it only when that season is next rebuilt, at the latest in the monthly run. Until then the row shows the new score beside D/ST points computed from the old one.
+- **`ESPN_League` is not active** (renamed or switched off in `leagues.csv`): the first three files hold only their header, `upcoming.csv` is built as usual, and all checks except UP-KEY say "not applicable" (`WARN`).
+
+**Input guard.** A renamed or damaged schedule column must not overwrite good tables. The build stops when any of these is true. Rules 1 to 4 look at the window, rule 5 at the whole schedule:
+1. more than 20 final games have no valid date;
+2. more than 20 final games have a `location` other than `Home` or `Neutral`;
+3. more than 20 published games have no final score;
+4. more than 40 D/ST team-games are not in a published game;
+5. the schedule has rows, but none that can be read (a numeric `season` and `week` and a known `game_type`). This rule is checked first, and the checks give the reason as `no schedule row has a known game type`.
+
+Rules 1, 2 and 5 apply with or without the league. Rule 5 has no limit: one readable row is enough to pass it, and rows with an unknown `game_type` are ignored. For rules 1 to 4, at or below the limit the tables are built. While the league is active, TG-KEY then warns about the published games among the cases of rules 1 and 2, and TG-ROWS about cases of rule 4; a game without a final score (rule 3) is only counted in the text of TG-KEY. A final game that has no statistics yet counts for rules 1 and 2, but no check names it until it is in `team_games`.
+
+The guard does not cover the schedule's `gametime`. If that column is missing, the tables are built and `game_time` in `upcoming.csv` is blank.
+
+**When the build fails,** for the guard or any other reason, the run goes on and publishes everything else:
+- The last published copy of the four files is kept, and all eight checks of §6 say `FAIL` with the reason.
+- If the rules of `ESPN_League` or the season types have changed, or the league was switched on or off, since the last publish, the three points tables are emptied to their header instead, because old points must not stand beside new rules. `upcoming.csv` is still kept. If the build then fails again under the same rules, the files kept are those header-only ones, and the checks say that the last published copy is kept. A changed `RoundDecimals` or a moved window does not empty the tables, so until the next successful build the kept copy can show the old rounding or the old seasons.
+- A file that was never published is not created.
+- The failure does not turn the run red, raises no alert and is not retried by itself. The next attempt comes with the next run that starts.
 
 ## 6. Gates
 
@@ -166,6 +356,21 @@ A run publishes only when no **blocking** gate fails. Advisory gates publish wit
 | G-OVERLAP | No league weights both a total and its components (for example `fumbles_lost_total` with the sack, rushing and receiving fumble columns, or `fg_missed` with the `fg_missed_<range>` columns), and every `Applies_To` code is a position or position group that exists in the data. | advisory |
 | G-INDEX | `seasons.csv` row counts equal the rows in each `player_week` file; `scored` files have the same keys in the same order; `season_type` is only `REG` or `POST`; `manifest.csv` hashes match the files. | blocking |
 
+**Matchup checks (advisory).** Eight more checks look at the matchup tables (§5.6). They are written to their own file, `checks/matchup_gates.csv`, and not to `gates.csv` or the counts in `status.csv`. **They never hold a run.** `WARN` means a check found problems, or does not apply because no active league is named `ESPN_League`. `FAIL` means the check could not run or the tables could not be built. The `detail` of a check that found problems gives their number and the first three in text order, each cut at 200 characters and separated by `; `. When a result is not `PASS`, the run's `notes` name it, for example `matchup tables: TG-ROWS WARN`. The checks work out the expected values with their own code, from the published files and the schedule. "Counted rows" are the player and D/ST rows that count in a position and whose team-game is in `team_games`.
+
+| ID | Check | Severity |
+|---|---|---|
+| TG-SUM | Per season, the sum of `ff_total` equals the sum of `FF_ESPN_League` over the counted rows. In every row, for `ff` and `ffa`, `off` is the sum of its five parts and `total` is `off + dst`. Tolerance 0.005. In every row, each of `ff_qb`, `ff_rb`, `ff_wr`, `ff_te`, `ff_k` and `ff_dst` also equals the rounded sum of the counted rows of that team, game and position, exactly. | advisory |
+| TG-MIRROR | In the two rows of a game, teams, scores and results mirror each other, and every `ffa_*` equals the opponent's `ff_*`. | advisory |
+| TG-KEY | `game_id, team` is unique and every game has two rows. Season, week, types, date, teams, venue and scores equal the schedule. The result agrees with the scores. No points cell is blank. The schedule's `location` is `Home` or `Neutral` and its date is valid. Both game numbers equal a recount. A game without a final score yet is counted in the text and is not a warning. | advisory |
+| TG-JOIN | Every player or D/ST row that counts in a position belongs to exactly one scheduled game, with the same opponent and season type. | advisory |
+| TG-ROWS | Per season, `team_games` has as many rows as `seasons.csv` has `dst_rows`, no game of the window that is missing from `team_games` has a player or D/ST row that counts in a position for either team, and both teams of every game in `team_games` have a team defense row and at least one player row that counts. | advisory |
+| TS-AVG | `team_season` has exactly the expected rows, and its games, averages and ranks equal values recomputed from `team_games`. | advisory |
+| PV-TOP | `top_players_vs_opp` equals the top 5 recomputed from the counted player rows, in the same order, `key` is well formed, and no player has more games than the two teams have meetings. | advisory |
+| UP-KEY | `upcoming` holds exactly the games the rule in §5.6 gives, without a final score, in order, at most two weeks, with unique `game_id` and `label` and every value as in the schedule. Listed dates are valid or blank. No open regular-season game has an unknown team code. | advisory |
+
+The checks read the same positions and the same schedule as the tables, so they cannot detect a plausible but wrong value in those sources. The checks share the builder's constants (file paths, bucket names and order, positions, number of ranks, franchises, game types, league name). A wrong constant is caught by the unit tests, not by the checks. The row order of `team_games` and `team_season`, and the column order of all four tables, are covered by the unit tests only.
+
 ## 7. Command line: `03-pipeline/`
 
 Run from `03-pipeline/` as `python -m nflpipe <command>`. Python 3.11 or later. **Run time uses the standard library only**; `pytest` is needed only for tests.
@@ -181,8 +386,8 @@ Common options: `--config-dir` (default `../02-config`), `--data-dir` (default `
 | `version` | Prints `pipeline_version`. | `0` |
 
 Modules inside `nflpipe/`, by function:
-- **Pipeline core:** `__init__.py`, `__main__.py` (dispatcher), `config.py`, `http.py`, `ingest.py`, `derive.py`, `scoring.py`, `publish.py`, `run.py`.
-- **Gates and checks:** `gates.py`, `check.py`; the tests are under `tests/`.
+- **Pipeline core:** `__init__.py`, `__main__.py` (dispatcher), `config.py`, `http.py`, `ingest.py`, `derive.py`, `scoring.py`, `matchup.py`, `publish.py`, `run.py`.
+- **Gates and checks:** `gates.py`, `matchup_gates.py`, `check.py`; the tests are under `tests/`.
 - **Automation:** `resolve.py`, `watchdog.py`, `freshness.py`; their tests are `tests/test_resolve.py`, `tests/test_watchdog.py` and `tests/test_workflows.py`; the workflow files are under `/.github/workflows/`.
 
 Each command module exposes `main(argv: list[str]) -> int`. `__main__.py` imports the module for a command only when that command is called.
