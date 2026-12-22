@@ -40,6 +40,8 @@ Blank means "not applicable or not yet known"; a real zero is written as `0`. Ro
 
 ### Before you use the matchup files
 
+Prefer to look at two teams side by side instead of reading the files? The `Compare` sheet of the Excel refresh workbook does that with these four files: see ["Compare two teams"](../05-excel/README.md#compare-two-teams).
+
 The fantasy points in these files use the `ESPN_League` scoring and count only quarterbacks (QB), running backs (RB), wide receivers (WR), tight ends (TE), kickers (K) and team defense and special teams (D/ST). Columns that start with `ff_` are points a team scored; columns that start with `ffa_` are points it allowed. Except for `upcoming`, the files cover the seasons published here.
 
 **`ESPN_League` is one fantasy league's own scoring, not ESPN's standard scoring.** For example, every rushing or receiving first down scores 1 point, and a team defense scores 1 point for every tackle and for every kick or punt return yard, so a D/ST often has more than 100 points in one game. All the rules are in `config/scoring_weights.csv` and `config/bonus_rules.csv`. For a player's points under standard, half-PPR or PPR scoring, use the `scored/` files; those three give no points for kicking or team defense.

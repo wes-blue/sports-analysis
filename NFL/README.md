@@ -4,7 +4,9 @@ Scored NFL fantasy-football data and a finished Excel workbook built from it. A 
 
 **Download the workbook:** <https://github.com/wes-blue/sports-analysis/releases/download/nfl-workbook/NFL-Analysis.xlsx>. Open it in Excel; there is nothing to refresh. The link never changes, and the file behind it is replaced after every publish.
 
-**Or refresh from Excel:** the workbook's two main tables are also published as plain CSV files, [`NFL-PlayerGames.csv`](https://github.com/wes-blue/sports-analysis/releases/download/nfl-workbook/NFL-PlayerGames.csv) and [`NFL-SeasonTotals.csv`](https://github.com/wes-blue/sports-analysis/releases/download/nfl-workbook/NFL-SeasonTotals.csv), replaced together with it. The ready-made [refresh workbook](https://github.com/wes-blue/sports-analysis/releases/download/nfl-workbook/NFL-Analysis-Refresh.xlsx) loads both in desktop Excel with **Data**, **Refresh All**; [`05-excel/README.md`](05-excel/README.md) has the steps, and how to build the same queries yourself with **Get Data, From Web**.
+**Or refresh from Excel:** the workbook's two main tables are also published as plain CSV files, [`NFL-PlayerGames.csv`](https://github.com/wes-blue/sports-analysis/releases/download/nfl-workbook/NFL-PlayerGames.csv) and [`NFL-SeasonTotals.csv`](https://github.com/wes-blue/sports-analysis/releases/download/nfl-workbook/NFL-SeasonTotals.csv), replaced together with it. The ready-made [refresh workbook](https://github.com/wes-blue/sports-analysis/releases/download/nfl-workbook/NFL-Analysis-Refresh.xlsx) loads both in desktop Excel with **Data**, **Refresh All**; [`05-excel/README.md`](05-excel/README.md) has the steps, and how to load the two files yourself with **Get Data, From Web**.
+
+**Compare two teams:** the refresh workbook has a `Compare` sheet. Pick an upcoming game, or any two teams, and see what both teams score and allow, their past meetings, offense against defense by position, and the top players of those meetings. The points there use one fantasy league's own scoring, not ESPN's standard scoring.
 
 Everything runs on GitHub. Nothing needs your computer to be on, and you need only Excel to use the result.
 
@@ -15,6 +17,7 @@ Everything runs on GitHub. Nothing needs your computer to be on, and you need on
 | To | Read |
 |---|---|
 | Use the workbook | [`05-excel/README.md`](05-excel/README.md): the download link, the two CSV files and how to refresh them in Excel, and what is in the workbook |
+| Compare two teams | [`05-excel/README.md`, "Compare two teams"](05-excel/README.md#compare-two-teams): five steps in desktop Excel |
 | Change the scoring | [`02-config/README.md`](02-config/README.md): edit a file on GitHub; saving it on `main` publishes new scores and rebuilds the workbook |
 | Understand the automation, or see why data is late | [`03-pipeline/AUTOMATION.md`](03-pipeline/AUTOMATION.md) |
 | Read the data from another tool | [`04-data/README.md`](04-data/README.md) |
@@ -38,7 +41,8 @@ GitHub Actions     /.github/workflows/nfl-pipeline-*.yml
 nflpipe export     builds NFL-Analysis.xlsx (values only) from 04-data; the workflow uploads it as a
                    release asset at https://github.com/wes-blue/sports-analysis/releases/download/nfl-workbook/NFL-Analysis.xlsx
                    (not committed to git; the 05-excel/ folder only says where it is), and next to it the
-                   workbook's PlayerGames and SeasonTotals sheets as NFL-PlayerGames.csv and NFL-SeasonTotals.csv
+                   workbook's PlayerGames and SeasonTotals sheets as NFL-PlayerGames.csv and NFL-SeasonTotals.csv,
+                   and NFL-Analysis-Refresh.xlsx, which loads those two files and 04-data/matchup/ in Excel
 ```
 
 ## Folders
