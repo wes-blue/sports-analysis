@@ -103,9 +103,12 @@ def test_header_widths_and_unique_names(name, width):
     assert matchup.FILES[name] == f"matchup/{name}.csv"
 
 
-def test_tables_and_franchises():
+def test_tables_franchises_and_game_types():
     assert Tables._fields == tuple(matchup.FILES) == tuple(matchup.HEADERS)
-    assert len(matchup.FRANCHISES) == 32
+    assert " ".join(sorted(matchup.FRANCHISES)) == (
+        "ARI ATL BAL BUF CAR CHI CIN CLE DAL DEN DET GB HOU IND JAX KC LA LAC LV MIA MIN NE NO NYG NYJ PHI PIT SEA SF "
+        "TB TEN WAS")
+    assert matchup.GAME_TYPES == ("REG", "WC", "DIV", "CON", "SB")
 
 
 # --- which rows count -------------------------------------------------------------------------

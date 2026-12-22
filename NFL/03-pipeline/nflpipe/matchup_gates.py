@@ -2,7 +2,8 @@
 
 The checks read the staged CSV files and the schedule rows, and work out every expected value with their own code.
 From ``matchup.py`` they use constants only (file paths, bucket names, team codes, the league name), so a mistake
-in the builder cannot hide itself. They never hold a run: a finding is a WARN here and a note in the run log.
+in the builder's logic cannot hide itself; a wrong shared constant is caught by the unit tests. They never hold a
+run: a finding is a WARN here and a note in the run log.
 
 Texts are published and decide whether a run has something to publish. They hold no time stamp, no path and no
 value that moves on its own, such as the date of the last scored game.
@@ -306,9 +307,20 @@ Finding = tuple[list[str], str]
 
 
 def _check_sums(inputs: _Inputs) -> Finding:
+    expected: dict[str, Decimal] = defaultdict(Decimal)     # season -> points of the counted player rows
+    earned: dict[tuple, Decimal] = defaultdict(Decimal)     # (team key, bucket) -> the same
+    for row in inputs.counted_rows:
+        expected[row.season] += row.points
+        earned[row.team_key, row.bucket] += row.points
+
     problems = []
     totals: dict[str, Decimal] = defaultdict(Decimal)
     for r in inputs.table("team_games"):
+        team_key = (r["season"], r["week"], r["team"])
+        for b in PART_BUCKETS + ("dst",):
+            value, own = _decimal(r[f"ff_{b}"]), _round(earned[team_key, b], inputs.context.decimals)
+            if value is not None and value != own:          # a cell without a number is reported below
+                problems.append(_differs(f"{r['game_id']} {r['team']} ff_{b}", r[f"ff_{b}"], own))
         for side in ("ff", "ffa"):
             values = {b: _decimal(r[f"{side}_{b}"]) for b in BUCKETS}
             missing = [b for b in BUCKETS if values[b] is None]
@@ -320,9 +332,6 @@ def _check_sums(inputs: _Inputs) -> Finding:
             if abs(values["total"] - values["off"] - values["dst"]) > SUM_TOLERANCE:
                 problems.append(f"{r['game_id']} {r['team']} ({side}_total is not {side}_off plus {side}_dst)")
         totals[r["season"]] += _decimal(r["ff_total"]) or 0
-    expected: dict[str, Decimal] = defaultdict(Decimal)
-    for row in inputs.counted_rows:
-        expected[row.season] += row.points
     for season in sorted(set(totals) | set(expected)):
         if abs(totals[season] - expected[season]) > SUM_TOLERANCE:
             problems.append(_differs(f"{season} total", totals[season], expected[season]))

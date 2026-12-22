@@ -84,8 +84,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 
 def say(message: str) -> None:
-    """Print one line. A character the output cannot encode is escaped: a log line must not stop a run."""
+    """Print one line. A character the output cannot encode is escaped: a log line must not stop a run.
+
+    ``##[`` gets a space, because GitHub runs ``##[command]`` anywhere in a line and texts can quote upstream values.
+    """
     encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    message = message.replace("##[", "## [")
     print(message.encode(encoding, "backslashreplace").decode(encoding), flush=True)
 
 
@@ -488,7 +492,8 @@ def stage_matchup(state: RunState) -> None:
         say(f"  {r.gate_id:<9} {r.result:<4} {r.detail}")
     findings = [f"{r.gate_id} {r.result}" for r in results if r.result != "PASS"]
     if findings:
-        state.notes.append(f"matchup tables: {', '.join(findings)}")
+        # In front: the workflows cut the summary's line of notes at 400 characters, and nine drift notes fill it.
+        state.notes.insert(0, f"matchup tables: {', '.join(findings)}")
 
 
 # ---- step 7: run files ---------------------------------------------------------------------

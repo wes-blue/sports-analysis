@@ -1392,10 +1392,10 @@
     },
     {
       "id": "FR-59",
-      "requirement": "Eight advisory checks test the matchup tables on every run: TG-SUM, TG-MIRROR, TG-KEY, TG-JOIN, TG-ROWS, TS-AVG, PV-TOP and UP-KEY. They derive the expected values with their own code from the staged files and the schedule. The results go to NFL/04-data/checks/matchup_gates.csv, always eight rows, and not to checks/gates.csv or status.csv; a result other than PASS adds one note to the run. No result holds a publish.",
+      "requirement": "Eight advisory checks test the matchup tables on every run: TG-SUM, TG-MIRROR, TG-KEY, TG-JOIN, TG-ROWS, TS-AVG, PV-TOP and UP-KEY. They derive the expected values with their own code from the staged files and the schedule. TG-SUM compares the points of every team, game and position with the player rows, not only the season totals. The results go to NFL/04-data/checks/matchup_gates.csv, always eight rows, and not to checks/gates.csv or status.csv; a result other than PASS adds one note to the run. No result holds a publish.",
       "type": "Functional",
       "priority": "Must",
-      "source": "D-063; NFL/maintainer/research/3.006-build-a-spec.md",
+      "source": "D-063; D-064; NFL/maintainer/research/3.006-build-a-spec.md",
       "target_version": "3.006",
       "acceptance_criteria": "One damage test per clause of specification 7.2 names the right check and the damaged item, with exit 0; the pipeline still has 13 gates in checks/gates.csv; controls C-41 and C-43.",
       "status": "In progress"
@@ -1415,17 +1415,17 @@
       "requirement": "Bad schedule data cannot silently overwrite good matchup tables: the build stops, and FR-60 applies, when more than 20 final games have no valid date, more than 20 have an unknown location, more than 20 published games have no final score, more than 40 D/ST team-games are not in a published game, or when the schedule has rows but none with a numeric season and week and a known game type.",
       "type": "Functional",
       "priority": "Must",
-      "source": "D-063; NFL/maintainer/research/3.006-build-a-spec.md",
+      "source": "D-063; D-064; NFL/maintainer/research/3.006-build-a-spec.md",
       "target_version": "3.006",
       "acceptance_criteria": "For each of the four rules with a limit, a test shows that the limit itself passes and one more stops the build; for the fifth, a schedule with no usable row stops it and one usable row does not; roadmap 3.006 (A11); control C-42.",
       "status": "In progress"
     },
     {
       "id": "FR-62",
-      "requirement": "The matchup tables are documented: NFL/CONTRACTS.md defines the files, rules and checks; NFL/04-data/README.md tells a visitor in plain words what each file holds and what to watch for (two rows per game, the LEAGUE row, the meaning of rank 1, top 5 only, D/ST from 2025, current positions, placeholder kickoff times); DATA-LICENSE.md names the additional schedule fields and the new derived tables.",
+      "requirement": "The matchup tables are documented: NFL/CONTRACTS.md defines the files, rules and checks; NFL/04-data/README.md tells a visitor in plain words what each file holds and what to watch for (one league's own scoring, not ESPN's standard scoring; two rows per game, the LEAGUE row, the meaning of rank 1, top 5 only, D/ST from 2025, current positions, placeholder kickoff times); DATA-LICENSE.md names the additional schedule fields and the new derived tables.",
       "type": "Functional",
       "priority": "Must",
-      "source": "D-063; NFL/maintainer/research/3.006-build-a-spec.md",
+      "source": "D-063; D-064; NFL/maintainer/research/3.006-build-a-spec.md",
       "target_version": "3.006",
       "acceptance_criteria": "Every item of specification section 10 is present; the visitor page has no decision numbers or internal terms; the documented headers equal the published ones.",
       "status": "In progress"
@@ -2749,6 +2749,39 @@
       "owner": "Orchestrator",
       "target_version": "3.006",
       "status": "Open"
+    },
+    {
+      "id": "RAID-119",
+      "type": "Risk",
+      "title": "A schedule without game types marks completed seasons as in progress",
+      "detail": "If the nflverse schedule loses its game_type column, or no row has a known game type, 'nflpipe run' still ends green and publishes every completed season as in_progress in seasons.csv. G-ROWS and G-LONGTD then pass with no season compared, and G-RESTATE compares none in the next run. The matchup tables are protected (FR-61), the other files are not. A scheduled weekly attempt stops earlier with an error, because resolve cannot read such a schedule; a push, a manual start and the monthly run do not use resolve. Found in the re-test of 3.006 Build A (finding N1); older than that build. The schedule has the column today.",
+      "rating": "Low",
+      "response": "Not part of 3.006 (specification section 0, ruling R14). In the hardening version, hold the run when no schedule row has a known game type, and add a test.",
+      "owner": "B2 Gates and Test Engineer",
+      "target_version": "3.007",
+      "status": "Open"
+    },
+    {
+      "id": "RAID-120",
+      "type": "Risk",
+      "title": "Upstream text can form a GitHub runner command in the log of resolve",
+      "detail": "With a crafted schedule cell such as '##[group]' in gameday, 'nflpipe resolve' prints the value unchanged in its error line, and GitHub may act on it in the log of that run. The same holds in principle for the error lines at the end of run.py. Only the display of a log is affected; no secret is in reach and no file is published. Found in the final re-test of 3.006 Build A (finding N4); older than that build, which covers only the lines that run prints itself.",
+      "rating": "Low",
+      "response": "In the hardening version, print these lines through say(), and add a test.",
+      "owner": "C1 Actions Engineer",
+      "target_version": "3.007",
+      "status": "Open"
+    },
+    {
+      "id": "RAID-121",
+      "type": "Risk",
+      "title": "A merge during a scheduled run can lose one row of the run history",
+      "detail": "When a push of NFL/04-data is rejected, the workflow's retry replaces the whole folder with its own copy, README.md and run_log.csv included. If a pull request that changes the folder merges while a scheduled run works, the old README.md can come back until the next publish and one row of run_log.csv is lost. No statistics are lost. Found by the completeness critic of 3.006 Build A (G4), reproduced on a throwaway remote; older than that build.",
+      "rating": "Low",
+      "response": "Before a merge, check on the Actions tab that no weekly or monthly run is in progress or queued. In the hardening version, let the retry keep README.md from main and rebuild on the new state.",
+      "owner": "C1 Actions Engineer",
+      "target_version": "3.007",
+      "status": "Open"
     }
   ],
   "controls": [
@@ -3067,7 +3100,7 @@
     {
       "id": "C-41",
       "control": "Each matchup check finds its own fault",
-      "method": "Tests damage one staged table or schedule value per clause of the eight checks and read checks/matchup_gates.csv.",
+      "method": "Tests damage a staged table or a schedule value for each clause of the eight checks and read checks/matchup_gates.csv. For TG-SUM they also put points in the wrong position or with the wrong team while the season totals stay right.",
       "expected_result": "The named check reports the damaged item as WARN while advisory, the run exits 0, and undamaged data gives eight PASS (FR-59).",
       "target_version": "3.006",
       "status": "Designed"

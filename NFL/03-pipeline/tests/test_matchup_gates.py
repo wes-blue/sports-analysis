@@ -189,6 +189,16 @@ def plus(*columns: str, by: float = 1) -> Callable:
     return lambda r: {c: f"{round(float(r[c]) * 1000 + by * 1000) / 1000:g}" for c in columns}
 
 
+def exchanged(b: str) -> Callable:
+    """Values for both rows of a game: bucket ``b`` of the two teams exchanged, with every sum and mirror kept."""
+    def values(r):
+        gain = float(r[f"ffa_{b}"]) - float(r[f"ff_{b}"])
+        sums = ("total",) if b == "dst" else ("off", "total")
+        return ({f"ff_{b}": r[f"ffa_{b}"], f"ffa_{b}": r[f"ff_{b}"]}
+                | plus(*(f"ff_{s}" for s in sums), by=gain)(r) | plus(*(f"ffa_{s}" for s in sums), by=-gain)(r))
+    return values
+
+
 def swapped(r: dict) -> dict:
     """The scores exchanged and the result made to agree."""
     return {"points_for": r["points_against"], "points_against": r["points_for"],
@@ -262,11 +272,24 @@ class Case(NamedTuple):
 ALL_POINTS = [f"{side}_{b}" for side in ("ff", "ffa") for b in BUCKETS]
 
 TG_SUM = [
-    # BUF's points change everywhere they are stated, so only the season total and the averages are wrong.
+    # BUF's points change everywhere they are stated, so only the player rows and the averages disagree.
     *(Case(f"season total too {name}", "TG-SUM", both(
         tg(TIE, "BUF", plus("ff_qb", "ff_off", "ff_total", by=by)),
         tg(TIE, "MIA", plus("ffa_qb", "ffa_off", "ffa_total", by=by))), (f"{C} total",), {"TS-AVG"})
       for name, by in (("high", 1), ("low", -1))),
+    # Every sum, mirror and season total stays right in these: only the player rows show whose points they are.
+    *(Case(f"ff_{b} of the opponent", "TG-SUM", tg(TIE, None, exchanged(b)),
+           (f"{TIE} BUF ff_{b} {found}, expected {own}",), {"TS-AVG"})
+      for b, found, own in (("qb", "7.48", "12.48"), ("rb", "7.7", "0.00"), ("wr", "0", "17.30"),
+                            ("te", "4.6", "0.00"), ("k", "0", "6.00"), ("dst", "18", "22.00"))),
+    Case("points in the wrong bucket", "TG-SUM", both(
+        tg(TIE, "BUF", lambda r: {"ff_te": r["ff_k"], "ff_k": r["ff_te"]}),
+        tg(TIE, "MIA", lambda r: {"ffa_te": r["ffa_k"], "ffa_k": r["ffa_te"]})),
+         (f"{TIE} BUF ff_te 6, expected 0.00",), {"TS-AVG"}),
+    Case("a thousandth in one bucket", "TG-SUM", both(
+        tg(TIE, "BUF", plus("ff_qb", "ff_off", "ff_total", by=0.001)),
+        tg(TIE, "MIA", plus("ffa_qb", "ffa_off", "ffa_total", by=0.001))),
+         (f"{TIE} BUF ff_qb 12.481, expected 12.48",)),
     *(Case(f"{side}_off, {part}", "TG-SUM", tg(TIE, "BUF", plus(f"{side}_{part}")), (TIE, "BUF", f"{side}_off"),
            {"TG-MIRROR", "TS-AVG"}) for side in ("ff", "ffa") for part in BUCKETS[:5]),
     *(Case(f"{side}_total", "TG-SUM", tg(TIE, "BUF", plus(f"{side}_dst")), (TIE, "BUF", f"{side}_total"),
@@ -367,7 +390,7 @@ TG_ROWS = [
                                                     change(SEASONS, {"season": C}, plus("dst_rows", by=-2))),
          (f"{TIE} (2 of 2 teams loaded)",), {"TS-AVG", "PV-TOP"}),
     # The game is published although MIA has only its team defense row; the season count agrees.
-    Case("published game that is half loaded", "TG-ROWS", rows_of(season_file("player_week", C), lambda rows: [
+    Case("c: published game that is half loaded", "TG-ROWS", rows_of(season_file("player_week", C), lambda rows: [
         r for r in rows if r["team"] != "MIA" or r["position"] == "DST"]), (f"{TIE} (1 of 2 teams loaded)",),
          {"TG-SUM", "PV-TOP"}),
 ]
@@ -487,6 +510,17 @@ def test_a_problem_item_is_cut_at_200_characters(project, world, monkeypatch):
     rows = run_damaged(project, monkeypatch, rows_of(UPCOMING, lambda rows: rows + [
         rows[-1] | {"game_id": i, "label": i, "week": "3"} for i in ids]))
     assert rows["UP-KEY"]["detail"] == f"8 problem(s): {'; '.join(['x' * 200 + '...'] * 3)} (+5 more)"
+
+
+def test_a_blank_cell_is_one_item_and_hides_no_other(project, world, monkeypatch):
+    """TG-KEY reports a blank cell as such; in TG-SUM it is only not a number, never also a wrong value."""
+    rows = run_damaged(project, monkeypatch, tg(TIE, "BUF", {"ff_qb": ""}))
+    assert rows["TG-KEY"]["detail"] == f"1 problem(s): {TIE} BUF (ff_qb is blank)"
+    assert rows["TG-SUM"]["detail"] == f"1 problem(s): {TIE} BUF (ff_qb is not a number)"
+
+    rows = run_damaged(project, monkeypatch, tg(TIE, "BUF", {"ff_qb": "", "ff_dst": "23"}))
+    assert problem_items(rows["TG-SUM"]["detail"]) == [f"{TIE} BUF (ff_qb is not a number)",
+                                                       f"{TIE} BUF ff_dst 23, expected 22.00"]
 
 
 # ---- what must not warn ----------------------------------------------------------------------

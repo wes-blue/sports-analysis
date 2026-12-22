@@ -709,6 +709,22 @@ def test_the_log_has_one_line_per_check(project, world, capsys):
     assert [words for words in printed if words and words[0] in GATE_IDS] == [[g, "PASS"] for g in GATE_IDS]
 
 
+def test_the_note_stays_on_the_summary_page_when_old_seasons_were_uploaded_again(project, world, monkeypatch):
+    """The workflows cut each line of the run summary at 400 characters, and nine drift notes are longer than that."""
+    drift = [f"{season} drift: stats_player+stats_team+pbp" for season in range(C - 9, C)]
+    choose_seasons = run_module.choose_seasons
+
+    def choose(state, requested):
+        state.notes += drift
+        return choose_seasons(state, requested)
+    monkeypatch.setattr(run_module, "choose_seasons", choose)
+    break_builder(monkeypatch, ValueError)
+    assert project.run() == 0
+    (notes,) = [r["value"] for r in read_table(project.report / "run_summary.csv") if r["key"] == "notes"]
+    assert f"matchup tables: {', '.join(f'{g} FAIL' for g in GATE_IDS)}; " in f"notes: {notes}"[:400]
+    assert set(drift) < set(notes.split("; ")) and last_log(project)["notes"] == notes     # nothing is lost
+
+
 def test_very_long_ids_in_a_finding_do_not_stop_the_run(project, world):
     """Three ids of 400,000 characters would make one check text longer than the csv module reads."""
     world.games.append(mw.schedule_row(f"{C}_03_NYJ_NE", C, "REG", 3, "NYJ", "NE", ""))
@@ -732,6 +748,17 @@ def test_an_output_that_cannot_encode_a_text_does_not_stop_the_run(project, worl
         sys.stdout.flush()
         assert b"\\u0141\xf3d\\u017a (date bad is not valid)" in raw.getvalue()
     assert "\u0141\u00f3d\u017a (date bad" in matchup_results(project)["UP-KEY"]["detail"]     # published as it is
+
+
+def test_an_upstream_text_in_the_log_cannot_be_a_runner_command(project, world, capsys):
+    """GitHub runs ``##[command]`` anywhere in a log line. The published text stays as it is."""
+    world.game(WEEK_3[0])["gameday"] = "##[error]##[group]"
+    world.apply()
+    assert project.run() == 0
+    assert "(date ##[error]##[group] is not valid)" in matchup_results(project)["UP-KEY"]["detail"]
+    log = capsys.readouterr()
+    assert "(date ## [error]## [group] is not valid)" in log.out
+    assert "##[" not in log.out + log.err
 
 
 # The manifest kind and season of every sort of published file.

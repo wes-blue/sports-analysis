@@ -42,6 +42,8 @@ Blank means "not applicable or not yet known"; a real zero is written as `0`. Ro
 
 The fantasy points in these files use the `ESPN_League` scoring and count only quarterbacks (QB), running backs (RB), wide receivers (WR), tight ends (TE), kickers (K) and team defense and special teams (D/ST). Columns that start with `ff_` are points a team scored; columns that start with `ffa_` are points it allowed. Except for `upcoming`, the files cover the seasons published here.
 
+**`ESPN_League` is one fantasy league's own scoring, not ESPN's standard scoring.** For example, every rushing or receiving first down scores 1 point, and a team defense scores 1 point for every tackle and for every kick or punt return yard, so a D/ST often has more than 100 points in one game. All the rules are in `config/scoring_weights.csv` and `config/bonus_rules.csv`. For a player's points under standard, half-PPR or PPR scoring, use the `scored/` files; those three give no points for kicking or team defense.
+
 1. Every game has two rows in `team_games`, one per team, so a sum over all rows counts each game twice.
 2. `team_season` has a `LEAGUE` row for each season. Leave it out before you add up or average the teams. This table covers the regular season only; the other tables include the playoffs.
 3. Rank 1 means the highest number. For points **allowed**, rank 1 is therefore the defense that gives up the **most**.
