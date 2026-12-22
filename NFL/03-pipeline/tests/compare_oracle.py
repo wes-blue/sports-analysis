@@ -51,7 +51,7 @@ def expected(folder: Path, pick: Pick) -> dict[str, object]:
     game = next((u for u in upcoming if u["label"] == pick.game), None) if pick.game else None
     if manual:
         a, b = pick.team_a, pick.team_b
-        venue = {"Team A": "Home", "Team B": "Away"}.get(pick.home, "Neutral")
+        venue = {"Team A": "Home", "Team B": "Away", "Neutral site": "Neutral", "": "Unknown"}[pick.home]
     elif game:
         a, b, venue = game["home"], game["away"], "Neutral" if game["neutral"] == "1" else "Home"
     else:
@@ -71,7 +71,8 @@ def expected(folder: Path, pick: Pick) -> dict[str, object]:
     out["G6"] = note
     for row in (9, 14, 27):
         out[f"C{row}"], out[f"G{row}"] = a, b
-    words = {"Home": ("HOME", "AWAY"), "Away": ("AWAY", "HOME"), "Neutral": ("NEUTRAL SITE",) * 2, "": ("", "")}[venue]
+    words = {"Home": ("HOME", "AWAY"), "Away": ("AWAY", "HOME"), "Neutral": ("NEUTRAL SITE",) * 2,
+             "Unknown": ("HOME TEAM NOT SET",) * 2, "": ("", "")}[venue]
     out["C10"], out["G10"] = words
 
     # the status line: the first that applies
@@ -95,7 +96,7 @@ def expected(folder: Path, pick: Pick) -> dict[str, object]:
         status = "Pick two different teams."
     else:
         week = max(int(g["week"]) for g in games if int(g["season"]) == latest)
-        status = (f"Data through {latest} week {week}. Orange = fewer than 5 games behind the average (2 for players). "
+        status = (f"Data through {latest} week {week}. Orange = fewer than 5 games (2 for players, 3 for head-to-head rows). "
                   "Green = better team in the row.")
     out["B11"] = status
 

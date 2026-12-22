@@ -44,7 +44,7 @@ class Picks(NamedTuple):
     home: str = ""              # one of HOME_CHOICES
 
 
-HOME_CHOICES = ("Team A", "Team B", "Neutral / unknown")
+HOME_CHOICES = ("Team A", "Team B", "Neutral site")       # an empty box means: not known
 TEAMS = tuple(sorted(FRANCHISES))
 
 # Groups of games in block A: (label, venue, last N games, from season, to season). A string is a formula, given with
@@ -97,8 +97,8 @@ HELPERS: tuple[tuple[str, str, str, object], ...] = (
      'IF(manualOn,Compare!$C$7,IF(gameRow>0,INDEX(Upcoming[home],gameRow),""))', ""),
     ("pickB", "Team B (away team of the game, or manual B)",
      'IF(manualOn,Compare!$G$7,IF(gameRow>0,INDEX(Upcoming[away],gameRow),""))', ""),
-    ("venueA", "Venue of team A in this matchup",
-     'IF(manualOn,IF(Compare!$C$8="Team A","Home",IF(Compare!$C$8="Team B","Away","Neutral")),'
+    ("venueA", "Venue of team A in this matchup (Unknown = two teams picked, home box empty)",
+     'IF(manualOn,IF(Compare!$C$8="Team A","Home",IF(Compare!$C$8="Team B","Away",IF(Compare!$C$8="Neutral site","Neutral","Unknown"))),'
      'IF(gameRow=0,"",IF(INDEX(Upcoming[neutral],gameRow)=1,"Neutral","Home")))', ""),
     ("gamesListed", "Upcoming games are loaded", "COUNT(Upcoming[season])>0", False),
     ("pointsLoaded", "Points tables loaded (of 3)",
@@ -134,7 +134,7 @@ STATUS = (
     'again, or pick two teams.",'
     'IF(OR(pickA="",pickB=""),IF(gamesListed,"Pick an upcoming game, or two teams.","No upcoming games on file: pick two teams."),'
     'IF(pickA=pickB,"Pick two different teams.",'
-    '"Data through "&curSeason&" week "&curWeek&". Orange = fewer than 5 games behind the average (2 for players). '
+    '"Data through "&curSeason&" week "&curWeek&". Orange = fewer than 5 games (2 for players, 3 for head-to-head rows). '
     'Green = better team in the row."))))))'
 )
 
@@ -295,7 +295,7 @@ def _compare(add_string, picks: Picks) -> tuple[str, int]:
     names = (("pickA", ""), ("pickB", ""))
     across(R_NAMES, TEAM, names)
     across(R_VENUE, CENTER, tuple(
-        (f'IF(venueA="Home","{x}",IF(venueA="Away","{y}",IF(venueA="Neutral","NEUTRAL SITE","")))', "")
+        (f'IF(venueA="Home","{x}",IF(venueA="Away","{y}",IF(venueA="Neutral","NEUTRAL SITE",IF(venueA="Unknown","HOME TEAM NOT SET",""))))', "")
         for x, y in (("HOME", "AWAY"), ("AWAY", "HOME"))))
     g.formula(B, R_STATUS, NOTE, STATUS, NO_DATA)
 

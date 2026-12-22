@@ -150,7 +150,9 @@ CASES = {
     "the only meeting at one venue has no score": ("main", Pick("", "WAS", "NYG", "Team A")),
     "the same pair the other way round": ("main", Pick("", "NYG", "WAS", "Team B")),
     "two teams override the game": ("main", Pick("BUF at KC", "PHI", "SF", "Team B")),
-    "a neutral-site meeting": ("main", Pick("", "KC", "SF", "Neutral / unknown")),
+    "a neutral-site meeting": ("main", Pick("", "KC", "SF", "Neutral site")),
+    "two teams, home team not set": ("main", Pick("", "KC", "SF")),
+    "two teams override the game, home team not set": ("main", Pick("BUF at KC", "PHI", "SF")),
     "more meetings than rows": ("main", Pick("", "SEA", "SF")),
     "never met": ("main", Pick("", "PHI", "DAL", "Team A")),
     "no row in the latest season": ("main", Pick("", "KC", "BUF")),
@@ -188,7 +190,7 @@ def published_cases() -> dict[str, Pick]:
         pytest.skip("the published points tables are empty")
     met = Counter((g["team"], g["opponent"]) for g in games)
     most = max(met, key=lambda p: (met[p], p))
-    cases = {"KC v BUF": Pick("", "KC", "BUF", "Team A"), "BUF v KC, neutral": Pick("", "BUF", "KC", "Neutral / unknown"),
+    cases = {"KC v BUF": Pick("", "KC", "BUF", "Team A"), "BUF v KC, neutral": Pick("", "BUF", "KC", "Neutral site"),
              "SEA v SF": Pick("", "SEA", "SF", "Team B"), "most meetings": Pick("", *most)}
     neutral = [(g["team"], g["opponent"]) for g in games if g["venue"] == "Neutral"]
     if neutral:
@@ -218,6 +220,25 @@ def test_compare_equals_the_independent_calculation(name, worlds, tmp_path):
     world, pick = CASES[name]
     calc = Calculator(Package(filled(tmp_path / "w.xlsx", worlds[world], pick)))
     check(worlds[world], pick, calc.sheet("Compare"), calc.sheet("Lists"))
+
+
+def test_the_home_box_changes_only_the_tags_and_the_boxed_rows(worlds, tmp_path):
+    """An empty box is not a neutral site: it says so, boxes no row, and no number depends on the choice."""
+    tags = {"Team A": ("HOME", "AWAY"), "Team B": ("AWAY", "HOME"), "Neutral site": ("NEUTRAL SITE",) * 2, "": ("HOME TEAM NOT SET",) * 2}
+    assert set(tags) == {*compare_sheet.HOME_CHOICES, ""}
+    boxed = {"Team A": {"B18:F18", "G19:J19"}, "Team B": {"B19:F19", "G18:J18"}, "Neutral site": set(), "": set()}
+    rest = {}
+    for home in tags:
+        package = Package(filled(tmp_path / "w.xlsx", worlds["main"], Pick("", "KC", "SF", home)))
+        calc = Calculator(package)
+        cells = calc.sheet("Compare")
+        assert (cells.pop("C10"), cells.pop("G10")) == tags[home]
+        rest[home] = cells
+        root = ElementTree.fromstring(package.parts[package.sheets["Compare"]])
+        rules = {b.get("sqref"): r.find(NS + "formula").text for b in root.iter(NS + "conditionalFormatting") for r in b if r.get("dxfId") == str(compare_sheet.BOX)}
+        assert set(rules) == {"B18:F18", "G18:J18", "B19:F19", "G19:J19"}      # the neutral and the head-to-head rows never have a box
+        assert {ref for ref, f in rules.items() if calc.formula(f, "Compare")} == boxed[home]
+    assert all(cells == rest[""] for cells in rest.values())
 
 
 def test_the_made_up_tables_hold_the_states_they_are_for(worlds):
@@ -473,7 +494,7 @@ def test_pickers_print_setup_and_formats_of_compare(package):
     assert package.names["UpcomingLabels"] == "Upcoming[label]"
     calc = Calculator(package)
     assert calc.reference(package.names["TeamList"], "") == sorted(matchup.FRANCHISES)
-    assert calc.reference(package.names["HomeChoices"], "") == ["Team A", "Team B", "Neutral / unknown"]
+    assert calc.reference(package.names["HomeChoices"], "") == ["Team A", "Team B", "Neutral site"]
     setup = root.find(NS + "pageSetup")                                     # B17
     assert setup.get("orientation") == "landscape" and setup.get("fitToHeight") == "0" and setup.get("fitToWidth", "1") == "1"
     assert root.find(f"{NS}sheetPr/{NS}pageSetUpPr").get("fitToPage") == "1"
@@ -511,10 +532,22 @@ def test_pickers_print_setup_and_formats_of_compare(package):
     limit("E", "<2", 113, 127, 1)
     limit("I", "<2", 113, 127, 1)
     assert rules == wanted
+    status = package.formulas["Compare"]["B11"]
+    assert "Orange = fewer than 5 games (2 for players, 3 for head-to-head rows)." in status, "the key names every orange limit"
     texts = " ".join(v for v in package.values["Compare"].values() if isinstance(v, str))
     for words in ("1 = allows the most", "2025 kickoff rule", "do not compare D/ST points", "CC BY 4.0"):       # B16, B15
         assert words in texts
     assert "2017" not in texts + " ".join(package.formulas["Compare"].values()), "the first season comes from the data (B10)"
+
+
+def test_start_sheet_prints_on_one_landscape_page(package):
+    root = ElementTree.fromstring(package.parts[package.sheets["Start"]])
+    assert root.find(f"{NS}sheetPr/{NS}pageSetUpPr").get("fitToPage") == "1"
+    setup = root.find(NS + "pageSetup")
+    assert setup.get("orientation") == "landscape" and setup.get("fitToWidth", "1") == "1"
+    width = float(root.find(f"{NS}cols/{NS}col").get("width"))
+    # A longer line runs into the next columns and makes the page smaller; letters are on average narrower than the digit the width counts.
+    assert max(len(str(v)) for v in package.values["Start"].values()) <= width * 1.15
 
 
 def test_start_sheet_tells_a_visitor_what_to_do(package):

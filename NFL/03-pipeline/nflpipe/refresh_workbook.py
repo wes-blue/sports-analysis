@@ -229,7 +229,8 @@ START_LINES = [
     (f"SeasonTotals: {TOTALS_URL}", _TEXT),
     (f"The four tables for Compare: {MATCHUP_FOLDER_URL}", _TEXT),
     (f"Data: nflverse, CC BY 4.0 ({LICENSE_URL}), modified. See DATA-LICENSE.md in the repository.", _TEXT),
-    (f"Prefer a finished workbook with no refresh? Download NFL-Analysis.xlsx: {WORKBOOK_URL}", _TEXT),
+    ("Prefer a finished workbook with no refresh? Download NFL-Analysis.xlsx:", _TEXT),
+    (WORKBOOK_URL, _TEXT),
     (f"Tables version {TABLES_VERSION}.", _TEXT),
 ]
 
@@ -246,8 +247,10 @@ def build_parts(seeds: dict[str, list[str]] | None = None, rows: dict[str, list[
     sst = Strings()
     start_rows = "".join(f'<row r="{i}"><c r="A{i}" s="{style}" t="s"><v>{sst.add(t)}</v></c></row>'
                          for i, (t, style) in enumerate(START_LINES, start=1) if t)
-    start = (f'{XML_DECL}<worksheet xmlns="{NS_MAIN}"><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>'
-             f'<sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="1" width="130" customWidth="1"/></cols><sheetData>{start_rows}</sheetData></worksheet>')
+    # Prints on one landscape page (fitToPage: one page wide and one high unless pageSetup says otherwise).
+    start = (f'{XML_DECL}<worksheet xmlns="{NS_MAIN}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>'
+             f'<sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="1" width="130" customWidth="1"/></cols><sheetData>{start_rows}</sheetData>'
+             f'{compare_sheet.MARGINS}<pageSetup orientation="landscape"/></worksheet>')
     pair = compare_sheet.build(sst.add, picks)
     cmp, lst = SHEETS["Compare"], SHEETS["Lists"]
     parts: dict[str, bytes | str] = {
