@@ -44,8 +44,8 @@ Teams are listed by their short codes, for example `KC` and `BUF`; `LA` is the R
 
 | Part of the sheet | What it shows |
 |---|---|
-| A. Team totals | Fantasy points per game that each team scored and allowed: all games, home, away, last 3, last 5, this season, and season by season with a chart |
-| B. Head to head | Every past meeting of the two teams in the published seasons, with the score and the fantasy points, and the averages over those meetings |
+| A. Team totals | Fantasy points per game that each team scored and allowed: all games, home, away, last 3, last 5, the latest season, the seasons before it, and season by season with a chart |
+| B. Head to head | Every past meeting of the two teams in the published seasons, by week or playoff round, with the final score and the fantasy points, and the averages over those meetings. "Real points" are the points of the final score |
 | C. Offense v defense | What one team scores at each position, next to what the other team allows there and the league average. Regular season only, for the latest season in which both teams have played |
 | D. Players | The top 3 players at each position in the meetings of these two teams |
 
@@ -53,19 +53,20 @@ Teams are listed by their short codes, for example `KC` and `BUF`; `LA` is the R
 
 - **The points use one fantasy league's own scoring (`ESPN_League`), not ESPN's standard scoring.** For example, every rushing or receiving first down scores 1 point, and a team defense scores 1 point for every tackle and for every kick or punt return yard, so it often has more than 100 points in a game. The points will not match ESPN's public pages or your own league.
 - Orange marks a small sample: a team average from fewer than 5 games, fewer than 3 meetings, or a player with only 1 game.
-- In part C, rank 1 is the defense that allows the **most** points.
-- Team defense points rose by about half in 2025, when the NFL's new kickoff rule led to more returns. Do not compare them between seasons before and since 2025. An average over all games mixes both.
+- In part C, rank 1 is the defense that allows the **most** points. Ranks 1 to 8 are green (a good match for the other team's offense), ranks 25 to 32 red (a hard one).
+- Team defense points rose by about half in 2025, when the NFL's new kickoff rule led to more returns. Do not compare them between seasons before and since 2025. The averages over all games, and over the seasons before the latest one, can mix both.
 - The list of games holds the current week and the next one. Dates and times can still change. Between playoff rounds and in the off-season the list can be empty; picking two teams works all year.
+- If the sheet says that the points tables are not loaded, wait while a refresh is running, or choose **Refresh All** again if Excel showed an error. If nothing changes, the published tables themselves are empty at the moment, and nothing on your computer can change that.
 
 **What Excel may ask**
 
 | Excel shows | What to do |
 |---|---|
 | A bar that says Protected View, or that content or connections are disabled | Click **Enable Editing**, then **Enable Content** |
-| How to connect to `https://github.com/` or `https://raw.githubusercontent.com/`, or to another address that ends in `githubusercontent.com` | Choose **Anonymous**, then **Connect**, each time it asks. The data is public and needs no sign-in |
+| How to connect to `https://github.com/` or `https://raw.githubusercontent.com/`, or to another address that ends in `githubusercontent.com` | Choose **Anonymous**, then **Connect**, every time. Excel may ask once or more for each address. The data is public and needs no sign-in |
 | Privacy levels | Choose **Public** |
 
-Save the workbook when the tables are filled. **Refresh All** brings in the newest data from then on; to refresh only one table, right-click a cell in it and choose **Refresh**. The sheet **Start** has a short version of all this.
+Save the workbook when the tables are filled. **Refresh All** brings in the newest data from then on; to refresh only one table, right-click a cell in it and choose **Refresh**. `Compare` uses four tables, so if you refresh single tables, refresh all four: `Upcoming`, `TeamGames`, `TeamSeason` and `TopPlayersVsOpp`. The sheet **Start** has a short version of all this.
 
 **Your copy has no `Compare` sheet?** Then it is an older one. Download the refresh workbook again: refreshing updates the data, not the workbook itself.
 

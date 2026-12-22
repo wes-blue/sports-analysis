@@ -311,7 +311,7 @@ def test_refresh_workbook_hidden_names_bind_each_query_table_to_its_range(refres
 # TABLES_VERSION (CONTRACTS.md 13.6). This digest covers every part's name and uncompressed bytes (the zip's
 # compression is left out on purpose: it can differ between zlib builds, the content cannot).
 REFRESH_PINS = {"1": "c2f9f141dc7870fd3306a3ef222782d67ecb7991293ee452c697a3a10c2869c1",
-                "2": "673c0d9abf405f7f8ef3d1e15b8ed6eecb4a496042cdbaf3e59f8bf3c8b0f443"}
+                "2": "7743507493726ca32ca1f41dfb886a00989e6abd1fecf8727da4dc52ef8be0f0"}
 
 
 def parts_digest(path: Path) -> str:

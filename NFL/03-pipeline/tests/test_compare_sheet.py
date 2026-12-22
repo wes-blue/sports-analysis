@@ -108,7 +108,8 @@ def check(folder: Path, pick: Pick, compare: dict[str, object], lists: dict[str,
 
 # ---------------------------------------------------------------- the cases
 def main_games() -> list[Game]:
-    """2018 to 2027. SEA and SF meet 27 times; DAL and PHI never; NYJ stops in 2018, TB starts in 2027; BUF has not played in 2027."""
+    """2018 to 2027. SEA and SF meet 30 times; WAS and NYG 3 times, once without a score and once with 0 points for WAS; DAL and PHI
+    never. NYJ stops in 2018, TB starts in 2027, and BUF has not played in 2027."""
     teams = ["KC", "BUF", "SEA", "SF", "DAL", "PHI", "NYG"]
     games = []
     for year in range(2018, 2028):
@@ -120,10 +121,11 @@ def main_games() -> list[Game]:
                     continue
                 away, home = (one, two) if year % 2 else (two, one)
                 games.append(Game(year, week % 18 + 1, away, home, (10 + week, 13 + year % 7)))
-        games += [Game(year, 18, "SF", "SEA", (24, 24)), Game(year, 20, "SEA", "SF", (3, 30), kind="DIV")][:2 if year < 2025 else 1]
+        week, kind = ((19, "WC"), (20, "DIV"), (21, "CON"))[year % 3]
+        games += [Game(year, 18, "SF", "SEA", (24, 24)), Game(year, week, "SEA", "SF", (3, 30), kind=kind)]
     games += [Game(2023, 22, "KC", "SF", (25, 22), neutral=True, kind="SB"),
               Game(2018, 5, "NYJ", "KC"), Game(2018, 6, "BUF", "NYJ"), Game(2027, 5, "TB", "KC"),
-              Game(2026, 4, "WAS", "NYG", (20, 27)), Game(2027, 9, "NYG", "WAS", None)]
+              Game(2025, 7, "WAS", "NYG", (0, 27)), Game(2026, 4, "WAS", "NYG", (20, 27)), Game(2027, 9, "NYG", "WAS", None)]
     return games
 
 
@@ -139,7 +141,9 @@ WORLDS = {
     "nothing": dict(),
     "emptied": dict(games=main_games(), upcoming=MAIN_UPCOMING, leave_out=("TeamGames", "TeamSeason", "TopPlayersVsOpp")),
     "half": dict(games=main_games(), upcoming=MAIN_UPCOMING, leave_out=("TeamSeason",)),
-    "long": dict(games=[Game(y, 1, "KC", "BUF", (y % 100, 20)) for y in range(2014, 2028)]),
+    # 14 seasons, exactly 24 meetings, and no league average for the latest season
+    "long": dict(games=[Game(y, 1, "KC", "BUF", (y % 100, 20)) for y in range(2014, 2028)]
+                 + [Game(y, 9, "BUF", "KC", (17, y % 100)) for y in range(2018, 2028)], no_league=(2027,)),
     "tiny": dict(games=[Game(2027, 1, "KC", "BUF", None)]),
 }
 CASES = {
@@ -241,21 +245,44 @@ def test_the_home_box_changes_only_the_tags_and_the_boxed_rows(worlds, tmp_path)
     assert all(cells == rest[""] for cells in rest.values())
 
 
+@pytest.mark.parametrize("folder", ["main", "published"])
+def test_the_games_give_the_same_averages_as_the_season_table(folder, worlds):
+    """Block C takes the offense and D/ST averages of a team from the games (B27); league average and rank come from TeamSeason."""
+    folder = worlds.get(folder, PUBLISHED)
+    games = {}
+    for g in oracle.read(folder, "TeamGames"):
+        if g["season_type"] == "REG":
+            games.setdefault((g["season"], g["team"]), []).append(g)
+    for row in oracle.read(folder, "TeamSeason"):
+        if row["team"] != "LEAGUE":
+            for metric in ("ff_off", "ffa_off", "ff_dst", "ffa_dst"):
+                assert abs(oracle.mean(games[row["season"], row["team"]], metric) - float(row[metric + "_avg"])) < 0.00501
+
+
 def test_the_made_up_tables_hold_the_states_they_are_for(worlds):
     """The cases above mean something only if the tables have these states."""
     games = oracle.read(worlds["main"], "TeamGames")
     met = Counter((g["team"], g["opponent"]) for g in games)
-    assert met["SEA", "SF"] == 27 > compare_sheet.MEETING_ROWS and met["DAL", "PHI"] == 0
+    assert met["SEA", "SF"] == 30 > compare_sheet.MEETING_ROWS and met["DAL", "PHI"] == 0
     assert [g["points_for"] for g in games if (g["team"], g["opponent"], g["venue"]) == ("WAS", "NYG", "Home")] == [""]
+    assert [g["points_for"] for g in games if (g["team"], g["opponent"]) == ("WAS", "NYG")] == ["0", "20", ""], "3 meetings, one shutout"
+    assert [g["game_type"] for g in games if (g["season"], g["team"], g["season_type"]) == ("2027", "SEA", "POST")] == ["CON"]
+    assert {g["game_type"] for g in games} == {"REG", "WC", "DIV", "CON", "SB"}
+    long = [g for g in oracle.read(worlds["long"], "TeamGames") if g["team"] == "KC"]
+    assert len(long) == compare_sheet.MEETING_ROWS == 24
     assert [g["venue"] for g in games if (g["team"], g["opponent"]) == ("KC", "SF")].count("Neutral") == 1
     assert {g["result"] for g in games} == {"W", "L", "T", ""}
     assert {g["season"] for g in games} == {str(y) for y in range(2018, 2028)}
     assert ("2027", "BUF") not in {(s["season"], s["team"]) for s in oracle.read(worlds["main"], "TeamSeason")}
     values = {name: oracle.expected(worlds[world], pick) for name, (world, pick) in CASES.items()}
-    assert values["more meetings than rows"]["B95"].startswith("3 older")
+    assert values["more meetings than rows"]["B95"].startswith("6 older") and values["fourteen seasons"]["B95"] == ""
+    assert values["fourteen seasons"]["B97"].startswith("C. Season 2026, the latest one"), "2027 has no league average"
+    assert values["the only meeting at one venue has no score"]["B68"].startswith("3 meetings")
+    assert values["one game on file, without a score"]["B68"].startswith("Only 1 meeting(s)")
     assert values["no row in the latest season"]["B97"].startswith("C. Season 2026, the latest one")
     assert values["the only meeting at one venue has no score"]["E65"] == "-" and values["fourteen seasons"]["B29"] == 2016
-    assert len({v["B11"] for v in values.values()}) == 11                  # every message of the status line
+    status = {re.sub(r"20\d\d week \d+", "", v["B11"]) for v in values.values()}
+    assert len(status) == 10                                               # every message of the status line
 
 
 def test_compare_equals_the_independent_calculation_on_published_data(tmp_path):
@@ -449,11 +476,147 @@ def test_every_part_is_typed_and_every_relationship_leads_somewhere(package):
     assert {n for n in parts if not n.endswith(".rels")} - targets == {"[Content_Types].xml"}, "a part that nothing leads to"
 
 
-ORDER = ["sheetPr", "dimension", "sheetViews", "sheetFormatPr", "cols", "sheetData", "mergeCells", "conditionalFormatting", "dataValidations",
-         "pageMargins", "pageSetup", "drawing", "tableParts"]               # the order the file format requires
+# The kind of each part and what leads to it. Excel repairs or refuses the file when one is misspelled.
+OFFICE, PACKAGE = "application/vnd.openxmlformats-officedocument.", "application/vnd.openxmlformats-package."
+CONTENT_TYPES = {
+    "xl/workbook.xml": OFFICE + "spreadsheetml.sheet.main+xml", "xl/worksheets/sheet.xml": OFFICE + "spreadsheetml.worksheet+xml",
+    "xl/tables/table.xml": OFFICE + "spreadsheetml.table+xml", "xl/queryTables/queryTable.xml": OFFICE + "spreadsheetml.queryTable+xml",
+    "xl/styles.xml": OFFICE + "spreadsheetml.styles+xml", "xl/sharedStrings.xml": OFFICE + "spreadsheetml.sharedStrings+xml",
+    "xl/connections.xml": OFFICE + "spreadsheetml.connections+xml", "xl/drawings/drawing.xml": OFFICE + "drawing+xml",
+    "xl/charts/chart.xml": OFFICE + "drawingml.chart+xml", "customXml/itemProps.xml": OFFICE + "customXmlProperties+xml",
+    "customXml/item.xml": "application/xml", "docProps/app.xml": OFFICE + "extended-properties+xml", "docProps/core.xml": PACKAGE + "core-properties+xml"}
+RELATIONSHIPS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+RELATIONSHIP_TYPES = {
+    "xl/workbook.xml": "officeDocument", "xl/worksheets/sheet.xml": "worksheet", "xl/tables/table.xml": "table", "xl/queryTables/queryTable.xml": "queryTable",
+    "xl/styles.xml": "styles", "xl/sharedStrings.xml": "sharedStrings", "xl/connections.xml": "connections", "xl/drawings/drawing.xml": "drawing",
+    "xl/charts/chart.xml": "chart", "customXml/item.xml": "customXml", "customXml/itemProps.xml": "customXmlProps", "docProps/app.xml": "extended-properties"}
 
 
-def test_sheet_xml_is_in_the_order_excel_requires(package):
+def test_every_part_and_relationship_has_exactly_its_type(package):
+    types = ElementTree.fromstring(package.parts["[Content_Types].xml"])
+    default = {t.get("Extension"): t.get("ContentType") for t in types if t.tag.endswith("Default")}
+    override = {t.get("PartName"): t.get("ContentType") for t in types if t.tag.endswith("Override")}
+    for name, data in package.parts.items():
+        kind = override.get("/" + name, default[name.rsplit(".", 1)[-1]])
+        if name.endswith(".rels"):
+            assert kind == PACKAGE + "relationships+xml", name
+            for r in ElementTree.fromstring(data):
+                target = posixpath.normpath(posixpath.join(posixpath.dirname(posixpath.dirname(name)), r.get("Target")))
+                want = ("http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" if target == "docProps/core.xml"
+                        else RELATIONSHIPS + RELATIONSHIP_TYPES[re.sub(r"\d+\.", ".", target)])
+                assert r.get("Type") == want and r.get("TargetMode") is None, (name, target)
+        elif name != "[Content_Types].xml":
+            assert kind == CONTENT_TYPES[re.sub(r"\d+\.", ".", name)], name
+
+
+# Which children an element may have, in which order: the sequences of ISO/IEC 29500, as far as this file uses them, and what
+# Excel needs. Written as in a DTD: ? at most one, * any number, + one or more, otherwise exactly one.
+AXIS = "axId scaling delete? axPos majorGridlines? title? numFmt? majorTickMark? minorTickMark? tickLblPos? spPr? txPr? crossAx crosses? "
+CHILDREN = {
+    "workbook": "fileVersion? workbookPr? bookViews sheets definedNames calcPr", "bookViews": "workbookView", "sheets": "sheet+", "definedNames": "definedName+",
+    "worksheet": "sheetPr? dimension? sheetViews sheetFormatPr? cols? sheetData mergeCells? conditionalFormatting* dataValidations? pageMargins? pageSetup? "
+                 "drawing? tableParts?",
+    "sheetPr": "pageSetUpPr", "sheetViews": "sheetView", "sheetView": "pane? selection*", "cols": "col+", "sheetData": "row*", "row": "c*", "c": "f? v",
+    "mergeCells": "mergeCell+", "conditionalFormatting": "cfRule+", "cfRule": "formula", "dataValidations": "dataValidation+", "dataValidation": "formula1",
+    "tableParts": "tablePart", "table": "autoFilter tableColumns tableStyleInfo", "tableColumns": "tableColumn+", "queryTable": "queryTableRefresh",
+    "queryTableRefresh": "queryTableFields", "queryTableFields": "queryTableField+", "connections": "connection+", "connection": "dbPr",
+    "sst": "si+", "si": "t",
+    "styleSheet": "numFmts fonts fills borders cellStyleXfs cellXfs cellStyles dxfs tableStyles", "numFmts": "numFmt+", "fonts": "font+", "fills": "fill+",
+    "borders": "border+", "cellStyleXfs": "xf+", "cellXfs": "xf+", "cellStyles": "cellStyle+", "dxfs": "dxf+", "font": "b? i? sz? color? name? family?",
+    "fill": "patternFill", "patternFill": "fgColor? bgColor?", "border": "left right top bottom diagonal?", "left": "color", "right": "color", "top": "color",
+    "bottom": "color", "xf": "alignment?", "dxf": "font? numFmt? fill? alignment? border? protection?",
+    "wsDr": "twoCellAnchor", "twoCellAnchor": "from to graphicFrame clientData", "from": "col colOff row rowOff", "to": "col colOff row rowOff",
+    "graphicFrame": "nvGraphicFramePr xfrm graphic", "nvGraphicFramePr": "cNvPr cNvGraphicFramePr", "xfrm": "off ext", "graphic": "graphicData",
+    "graphicData": "chart",
+    "chartSpace": "date1904? roundedCorners? chart", "chart": "title? autoTitleDeleted? plotArea legend? plotVisOnly? dispBlanksAs?", "title": "tx overlay?",
+    "tx": "strRef? rich?", "rich": "bodyPr lstStyle? p", "p": "pPr? r", "pPr": "defRPr", "r": "rPr? t", "plotArea": "layout? lineChart catAx valAx",
+    "lineChart": "grouping varyColors? ser+ marker? axId axId", "ser": "idx order tx spPr? marker? cat val smooth?", "marker": "symbol size? spPr?",
+    "spPr": "solidFill? ln?", "ln": "solidFill round?", "solidFill": "srgbClr", "cat": "strRef", "val": "numRef", "strRef": "f strCache?", "numRef": "f numCache?",
+    "scaling": "orientation", "catAx": AXIS + "auto? lblAlgn? lblOffset? noMultiLvlLbl?", "valAx": AXIS + "crossBetween?", "legend": "legendPos overlay?"}
+
+
+def test_children_are_complete_and_in_the_order_excel_requires(package):
+    """Excel reads each element's children in a fixed order and repairs the file at the first one out of place."""
+    patterns = {tag: re.compile(re.sub(r"(\w+)([?*+]?) ?", r"(?:\1 )\2", text)) for tag, text in CHILDREN.items()}
+    seen = set()
+    for name, data in package.parts.items():
+        if name.startswith("xl/") and not name.endswith(".rels"):
+            for element in ElementTree.fromstring(data).iter():
+                tag = element.tag.rpartition("}")[2]
+                if len(element) or tag in ("twoCellAnchor", "dxf", "sst"):
+                    children = "".join(child.tag.rpartition("}")[2] + " " for child in element)
+                    assert patterns[tag].fullmatch(children), (name, tag, children[:300])
+                    seen.add(tag)
+    assert seen == set(CHILDREN), "nothing in the list is left over"
+
+
+def column_number(text: str) -> int:
+    n = 0
+    for x in text.upper():
+        n = n * 26 + ord(x) - 64
+    return n
+
+
+def test_names_are_names_and_not_cell_addresses(package):
+    """Excel repairs a workbook in which a name or a table is called like a cell: row1 is the first cell of column ROW."""
+    tables = [ElementTree.fromstring(package.parts[f"xl/tables/table{k}.xml"]).get("name") for k in range(1, 7)]
+    names = [d.get("name") for d in ElementTree.fromstring(package.parts["xl/workbook.xml"]).iter(NS + "definedName")] + tables
+    assert len({n.lower() for n in names}) == len(names)
+    for name in names:
+        assert re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]*", name) and len(name) <= 255, name
+        assert not re.fullmatch(r"(?i)R\d*(C\d*)?|C\d*", name), (name, "an address in the R1C1 style")
+        cell = re.fullmatch(r"([A-Za-z]{1,3})(\d+)", name)
+        assert not (cell and column_number(cell.group(1)) <= 16384), (name, "an address")
+
+
+def test_sizes_and_texts_are_within_excels_limits(package):
+    strings = ElementTree.fromstring(package.parts["xl/sharedStrings.xml"])
+    texts = ["".join(si.itertext()) for si in strings]
+    used = [int(c.find(NS + "v").text) for part in package.sheets.values() for c in ElementTree.fromstring(package.parts[part]).iter(NS + "c") if c.get("t") == "s"]
+    assert (strings.get("count"), strings.get("uniqueCount")) == (str(len(used)), str(len(texts)))
+    assert set(used) == set(range(len(texts))) and len(set(texts)) == len(texts) and max(map(len, texts)) <= 32767
+    for name, part in package.sheets.items():
+        root = ElementTree.fromstring(package.parts[part])
+        assert len(name) <= 31
+        last = 0
+        for col in root.iter(NS + "col"):
+            assert last < int(col.get("min")) <= int(col.get("max")) <= 16384 and 0 < float(col.get("width")) <= 255, (name, col.attrib)
+            last = int(col.get("max"))
+        for row in root.iter(NS + "row"):
+            assert 0 < float(row.get("ht", 15)) <= 409.5 and (row.get("ht") is None or row.get("customHeight") == "1"), (name, row.attrib)
+        for merged in root.iter(NS + "mergeCell"):
+            assert len(cells_of(merged.get("ref"))) >= 2, (name, merged.get("ref"), "a merged range of one cell")
+        for block in root.iter(NS + "dataValidations"):
+            assert block.get("count") == str(len(block))
+        for v in root.iter(NS + "dataValidation"):
+            assert all(0 < len(v.get(a)) <= limit for a, limit in (("promptTitle", 32), ("errorTitle", 32), ("prompt", 255), ("error", 255))), v.attrib
+            # A wrong entry is refused, also while the list still holds an empty cell.
+            assert (v.get("allowBlank"), v.get("showErrorMessage"), v.get("showInputMessage"), v.get("errorStyle", "stop")) == ("0", "1", "1", "stop")
+
+
+def test_the_pickers_stay_in_view(package):
+    view = ElementTree.fromstring(package.parts[package.sheets["Compare"]]).find(f"{NS}sheetViews/{NS}sheetView")
+    assert view.find(NS + "pane").attrib == {"ySplit": "11", "topLeftCell": "A12", "activePane": "bottomLeft", "state": "frozen"}
+    assert view.find(NS + "selection").attrib == {"pane": "bottomLeft", "activeCell": "C6", "sqref": "C6"}
+
+
+def test_the_chart_shows_the_season_table(package):
+    c, x = "{http://schemas.openxmlformats.org/drawingml/2006/chart}", "{http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing}"
+    chart = ElementTree.fromstring(package.parts["xl/charts/chart1.xml"])
+    assert "".join(chart.find(f"{c}chart/{c}title").itertext()) == "Offense points scored per game, by season"
+    series = [[f.text for f in ser.iter(c + "f")] for ser in chart.iter(c + "ser")]
+    assert series == [[f"Lists!${col}$2", "Lists!$L$3:$L$14", f"Lists!${col}$3:${col}$14"] for col in "MN"]     # name, seasons, values
+    axes = {a.find(c + "axId").get("val"): a.find(c + "crossAx").get("val") for a in chart.iter() if a.tag in (c + "catAx", c + "valAx")}
+    first, second = axes
+    assert axes == {first: second, second: first} and [a.get("val") for a in chart.find(f".//{c}lineChart").findall(c + "axId")] == [first, second]
+    assert chart.find(f".//{c}dispBlanksAs").get("val") == "span"
+    anchor = ElementTree.fromstring(package.parts["xl/drawings/drawing1.xml"])[0]
+    corner = {end: [int(anchor.find(f"{x}{end}/{x}{part}").text) for part in ("col", "row", "colOff", "rowOff")] for end in ("from", "to")}
+    assert corner == {"from": [1, 42, 0, 0], "to": [10, 59, 0, 0]}          # B43 to J59: below the season table, above block B
+    assert not {r for r in package.values["Compare"].keys() | package.formulas["Compare"].keys() if 43 <= int(re.sub(r"\D", "", r)) <= 59}
+
+
+def test_cells_styles_and_formats_refer_to_what_exists(package):
     styles = ElementTree.fromstring(package.parts["xl/styles.xml"])
     counts = {tag: len(styles.find(NS + tag)) for tag in ("fonts", "fills", "borders", "cellXfs", "dxfs")}
     for tag, n in counts.items():
@@ -462,8 +625,6 @@ def test_sheet_xml_is_in_the_order_excel_requires(package):
         assert int(xf.get("fontId")) < counts["fonts"] and int(xf.get("fillId")) < counts["fills"] and int(xf.get("borderId")) < counts["borders"]
     for name, part in package.sheets.items():
         root = ElementTree.fromstring(package.parts[part])
-        places = [ORDER.index(child.tag.removeprefix(NS)) for child in root]
-        assert places == sorted(places), name
         last = (0, 0)
         for row in root.iter(NS + "row"):
             for c in row:
@@ -540,6 +701,47 @@ def test_pickers_print_setup_and_formats_of_compare(package):
     assert "2017" not in texts + " ".join(package.formulas["Compare"].values()), "the first season comes from the data (B10)"
 
 
+GAMES = ("Games", "Offense scored", "Offense allowed", "D/ST scored")
+FIXED_TEXTS = {
+    "B2": "NFL matchup: Team A v Team B",
+    "B3": "Average fantasy points per game in FF_ESPN_League: one league's own scoring, not ESPN's standard scoring. Yellow cells are the pickers.",
+    "B4": "Offense = QB + RB + WR + TE + K. D/ST = the team's defense and special teams. "
+          "Allowed = what the opponent's offense, or its D/ST, scored against the team.",
+    "B5": "Data: nflverse (https://github.com/nflverse), CC BY 4.0, modified (scored for fantasy leagues).",
+    "B6": "Upcoming game (drop-down)", "B7": "Or pick any two teams (both filled = overrides the game)", "B8": "Who is at home in a manual pick (optional)",
+    "G8": "Clear both team boxes to go back to the game.",
+    "B13": "A. Team totals: fantasy points per game", "B16": "Record W-L-T (all games on file, incl. playoffs)",
+    "B25": "Boxed Home/Away row = the venue of this game. 'Last N' = the last N games played, incl. playoffs, across seasons. "
+           "D/ST averages here can mix seasons before and since 2025.",
+    "B26": "Season by season (all games in the season, incl. playoffs)",
+    "B41": "The 2025 kickoff rule raised D/ST points by about half: do not compare D/ST points from before 2025 with those since 2025.",
+    "C63": "Meetings", "B64": "All meetings", "B70": "Date and round", "E99": "League avg", "I99": "League avg",
+    "B101": "QB", "B102": "RB", "B103": "WR", "B104": "TE", "B105": "K", "B106": "Offense (QB+RB+WR+TE+K)", "B107": "D/ST (allowed = points the opposing D/ST scored)",
+    "B108": "Green 'allows' = the defense gives up more than the league average (good for the other side). "
+            "Rank 1 = allows the most of 32 teams: 1 to 8 green, 25 to 32 red (the stingiest).",
+    "C112": "Player", "E112": "Games", "F112": "Avg per game", "G112": "Player", "I112": "Games", "J112": "Avg per game",
+    "B128": "Ranked by total points over all their games between these two teams. A player appears under the team he played for in those games.",
+} | {f"{col}{row}": text for row in (15, 28) for col, text in zip("CDEFGHIJ", GAMES * 2)} | {
+    f"B{113 + i}": f"{position} #{n}" for i, (position, n) in enumerate((p, n) for p in ("QB", "RB", "WR", "TE", "K") for n in (1, 2, 3))}
+
+
+def test_every_fixed_text_of_compare(package):
+    """The texts that no formula writes. The oracle covers the others."""
+    formulas = package.formulas["Compare"]
+    assert {ref: v for ref, v in package.values["Compare"].items() if ref not in formulas} == FIXED_TEXTS
+
+
+def test_averages_show_one_decimal_and_counts_none(package):
+    styles = ElementTree.fromstring(package.parts["xl/styles.xml"])
+    codes = {"0": "General", "1": "0"} | {f.get("numFmtId"): f.get("formatCode") for f in styles.iter(NS + "numFmt")}
+    formats = [codes[xf.get("numFmtId")] for xf in styles.find(NS + "cellXfs")]
+    shown = {c.get("r"): formats[int(c.get("s", "0"))] for c in ElementTree.fromstring(package.parts[package.sheets["Compare"]]).iter(NS + "c")}
+    ranges = {"0.0": "D17:F24 H17:J24 D29:F40 H29:J40 E64:J67 G71:J94 C101:E107 G101:I107 F113:F127 J113:J127",
+              "0": "C17:C24 G17:G24 B29:C40 G29:G40 C64:C67 F71:F94 C100:C100 G100:G100 F101:F107 J101:J107 E113:E127 I113:I127"}
+    wanted = {cell: code for code, refs in ranges.items() for ref in refs.split() for cell in cells_of(ref)}
+    assert {r: f for r, f in shown.items() if f != "General"} == wanted
+
+
 def test_start_sheet_prints_on_one_landscape_page(package):
     root = ElementTree.fromstring(package.parts[package.sheets["Start"]])
     assert root.find(f"{NS}sheetPr/{NS}pageSetUpPr").get("fitToPage") == "1"
@@ -552,8 +754,8 @@ def test_start_sheet_prints_on_one_landscape_page(package):
 
 def test_start_sheet_tells_a_visitor_what_to_do(package):
     text = " ".join(str(v) for v in package.values["Start"].values())
-    for words in ("Compare", "Refresh All", "six finished tables", "https://github.com/", "https://raw.githubusercontent.com/", "Anonymous both times",
-                  "To refresh one table only", "not ESPN's standard scoring", "ESPN_League", "CC BY 4.0", "Tables version 2."):
+    for words in ("Compare", "Refresh All", "six finished tables", "https://github.com/", "https://raw.githubusercontent.com/",
+                  "once or more for each of", "Anonymous every time", "To refresh one table only", "Compare needs all four small tables", "not ESPN's standard scoring", "ESPN_League", "CC BY 4.0", "Tables version 2."):
         assert words in text, words
     for name in QUERY_TABLES:
         assert name in text

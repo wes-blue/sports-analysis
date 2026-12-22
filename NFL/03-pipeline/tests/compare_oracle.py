@@ -16,6 +16,7 @@ FILES = {"Upcoming": "upcoming.csv", "TeamGames": "team_games.csv", "TeamSeason"
          "TopPlayersVsOpp": "top_players_vs_opp.csv"}
 BUCKETS = ("qb", "rb", "wr", "te", "k", "dst", "off", "total")
 POSITIONS = ("QB", "RB", "WR", "TE", "K")
+ROUND = {"WC": "Wild card", "DIV": "Divisional round", "CON": "Conference championship", "SB": "Super Bowl"}
 SEASON_ROWS, MEETING_ROWS = 12, 24
 
 
@@ -80,8 +81,8 @@ def expected(folder: Path, pick: Pick) -> dict[str, object]:
         if any(loaded):
             status = "Some tables are not loaded: click Data > Refresh All and wait until it has finished."
         elif upcoming:
-            status = ("The points tables are empty at the source, so there is nothing to compare now. Refreshing again does not help. "
-                      "(If a refresh is still running, wait until it has finished.)")
+            status = ("The points tables are not loaded. If a refresh is running, wait. If Excel showed an error, click Data > Refresh All again. "
+                      "If nothing changes, the tables are empty at the source.")
         else:
             status = "No data yet: click Data > Refresh All and wait (about 2 minutes the first time), then pick a game."
     elif pick.team_a and not pick.team_b:
@@ -104,8 +105,8 @@ def expected(folder: Path, pick: Pick) -> dict[str, object]:
     mine = {t: sorted((g for g in games if g["team"] == t), key=lambda g: -int(g["team_game_no"])) for t in (a, b)} if ok else {}
     groups = [("All games", lambda gs: gs)] + [(v, lambda gs, v=v: [g for g in gs if g["venue"] == v]) for v in ("Home", "Away", "Neutral")]
     groups += [(f"Last {n} games played, incl. playoffs, across seasons", lambda gs, n=n: gs[:n]) for n in (3, 5)]
-    groups += [("This season", lambda gs: [g for g in gs if int(g["season"]) == latest]),
-               ("Earlier seasons", lambda gs: [g for g in gs if int(g["season"]) < latest])]
+    groups += [(f"Season {latest} (latest)" if ready else "Latest season", lambda gs: [g for g in gs if int(g["season"]) == latest]),
+               (f"Seasons before {latest}" if ready else "Seasons before the latest", lambda gs: [g for g in gs if int(g["season"]) < latest])]
 
     def four(row: int, col: str, rows) -> None:
         """Games, offense scored, offense allowed, D/ST scored."""
@@ -127,7 +128,7 @@ def expected(folder: Path, pick: Pick) -> dict[str, object]:
 
     # B. head to head
     out["B62"] = f"B. Head to head since {first}" if ready else "B. Head to head"
-    for col, text in zip("DEFGHIJ", (f"{na} W-L-T", f"{na} points", f"{nb} points", f"{na} offense", f"{nb} offense", f"{na} D/ST", f"{nb} D/ST")):
+    for col, text in zip("DEFGHIJ", (f"{na} W-L-T", f"{na} real points", f"{nb} real points", f"{na} offense", f"{nb} offense", f"{na} D/ST", f"{nb} D/ST")):
         out[f"{col}63"] = text
     met = [g for g in mine[a] if g["opponent"] == b] if ok else []
     for row, label, v in ((64, "", None), (65, " at home", "Home"), (66, " away", "Away"), (67, " at a neutral site", "Neutral")):
@@ -138,9 +139,9 @@ def expected(folder: Path, pick: Pick) -> dict[str, object]:
         for col, v2 in zip("CDEFGHIJ", values):
             out[f"{col}{row}"] = v2 if ok else ""
     open_games = sum(g["points_for"] == "" for g in met)
-    out["B68"] = ("" if not ok else f"These two teams have not met since {first}." if not met else
+    out["B68"] = ("" if not ok else f"No meetings on file ({first} to now)." if not met else
                   f"Only {len(met)} meeting(s) on file: a very small sample." if len(met) < 3 else f"{len(met)} meetings on file, newest first below.")
-    out["B69"] = (f"{open_games} meeting(s) without a final score yet: not counted in W-L-T and average points. The D/ST points of such a "
+    out["B69"] = (f"{open_games} meeting(s) without a final score yet: not counted in W-L-T and average real points. The D/ST points of such a "
                   "game are not complete.") if open_games else ""
     for col, text in zip("CDEFGHIJ", (f"{na} at", f"{na} result", f"Score {na}-{nb}", f"Margin for {na}" if ok else "Margin (A)", f"{na} offense",
                                       f"{na} D/ST", f"{nb} offense", f"{nb} D/ST")):
@@ -150,7 +151,7 @@ def expected(folder: Path, pick: Pick) -> dict[str, object]:
         if i < len(met):
             g = met[i]
             final = g["points_for"] != ""
-            values = [f'{g["game_date"]}   {g["season_type"]} week {g["week"]}', g["venue"], g["result"] if final else "no score yet",
+            values = [f'{g["game_date"]}   ' + ROUND.get(g["game_type"], f'Week {g["week"]}'), g["venue"], g["result"] if final else "no score yet",
                       f'{g["points_for"]}-{g["points_against"]}' if final else "no score yet",
                       int(g["points_for"]) - int(g["points_against"]) if final else "-"]
             values += [float(g[m]) for m in ("ff_off", "ff_dst", "ffa_off", "ffa_dst")]
@@ -163,13 +164,14 @@ def expected(folder: Path, pick: Pick) -> dict[str, object]:
     table = {(int(s["season"]), s["team"]): s for s in seasons}
     year = max((y for y, t in table if ok and all((y, x) in table for x in (a, b, "LEAGUE"))), default=0)
     tail = "offense v defense by position (regular season, per game)"
-    out["B97"] = (f"C. This season: {tail}" if not ok else
+    out["B97"] = (f"C. Latest season: {tail}" if not ok else
                   "C. No season on file in which both teams have a regular-season game" if not year else
                   f"C. Season {year}, the latest one with games of both teams: {tail}" if year < latest else f"C. Season {year}: {tail}")
     out["B100"] = f"Games played in {year}" if year else "Games played"
     sa, sb, league = (table[year, t] if year else None for t in (a, b, "LEAGUE"))
+    regular = {t: [g for g in mine.get(t, ()) if g["season_type"] == "REG" and int(g["season"]) == year] for t in (a, b)}
     out["C100"], out["G100"] = (whole(s["games"]) if s else "" for s in (sa, sb))
-    for col, x, y, own, other in (("C", na, nb, sa, sb), ("G", nb, na, sb, sa)):
+    for col, x, y, own, other, t, u in (("C", na, nb, sa, sb, a, b), ("G", nb, na, sb, sa, b, a)):
         out[f"{col}98"] = f"{x} offense v {y} defense"
         c = [chr(ord(col) + k) for k in range(4)]
         out[f"{c[0]}99"], out[f"{c[1]}99"], out[f"{c[3]}99"] = f"{x} scores", f"{y} allows", f"{y} rank (1 = allows the most)"
@@ -178,6 +180,8 @@ def expected(folder: Path, pick: Pick) -> dict[str, object]:
             if year:
                 values = [float(own[f"ff_{bucket}_avg"]), float(other[f"ffa_{bucket}_avg"]), float(league[f"ff_{bucket}_avg"]),
                           int(other[f"ffa_{bucket}_rank"])]
+                if bucket in ("off", "dst"):                                # from the games, so that they equal block A (B27)
+                    values[:2] = mean(regular[t], f"ff_{bucket}"), mean(regular[u], f"ffa_{bucket}")
             for cc, v in zip(c, values):
                 out[f"{cc}{101 + i}"] = v
 
@@ -215,11 +219,11 @@ class World:
     """Four CSV files made from a list of games. ``headers`` are the published ones."""
 
     def __init__(self, folder: Path, headers: dict[str, list[str]], games: list[Game] = (), upcoming: list[dict] = (),
-                 leave_out: tuple[str, ...] = ()) -> None:
+                 leave_out: tuple[str, ...] = (), no_league: tuple[int, ...] = ()) -> None:
         self.folder = folder
         folder.mkdir(parents=True)
         rows = {"TeamGames": self.team_games(sorted(games, key=lambda g: (g.season, g.week)))}
-        rows["TeamSeason"] = self.team_season(rows["TeamGames"])
+        rows["TeamSeason"] = [r for r in self.team_season(rows["TeamGames"]) if r["team"] != "LEAGUE" or r["season"] not in no_league]
         rows["TopPlayersVsOpp"] = self.players(rows["TeamGames"])
         rows["Upcoming"] = [{"season": 2027, "season_type": "REG", "game_type": "REG", "neutral": 0, "game_id": u["label"], **u} for u in upcoming]
         for table, name in FILES.items():

@@ -235,7 +235,8 @@ jobs:
       # ---- The finished workbook and tables (CONTRACTS.md section 13.5). Not committed to git: release assets. ----
       # Up to four assets on the release: NFL-Analysis.xlsx (the finished workbook), NFL-PlayerGames.csv and
       # NFL-SeasonTotals.csv (the same two tables as plain files), and, only while PUBLISH_REFRESH_WORKBOOK is
-      # "true", NFL-Analysis-Refresh.xlsx (a data-free workbook that refreshes from the two CSV files in Excel).
+      # "true", NFL-Analysis-Refresh.xlsx (a data-free workbook; Refresh All in Excel loads the published tables into it,
+      # and its Compare sheet puts two teams side by side).
       # One build, one swap, one key. With the switch "false" the refresh workbook is neither built nor uploaded,
       # "missing" and the swap cover the other three, and a copy already on the release is left alone.
       # Runs after a PUBLISH and its data commit, after a SKIP (cheap: reads only, when the release already
@@ -373,7 +374,7 @@ jobs:
           PLAYERS_MIN_LINES: "1000"       # and has about 180,000 lines
           SEASONS_MIN_BYTES: "100000"     # the real CSV is about 1.8 MB
           SEASONS_MIN_LINES: "100"        # and has about 24,000 lines
-          REFRESH_MIN_BYTES: "5000"       # the real file is about 14 KB (no data)
+          REFRESH_MIN_BYTES: "5000"       # the real file is about 48 KB (no data)
           ALERT_DETAILS: ${{ runner.temp }}/nfl-alert-details.md
           EXPORT_LOG: ${{ runner.temp }}/nflpipe-export.log
         run: |
@@ -480,7 +481,7 @@ jobs:
           refresh_line=""
           if [[ "$PUBLISH_REFRESH_WORKBOOK" == "true" ]]; then
             assets+=("$REFRESH_ASSET")
-            refresh_line=$'\n'"- Refresh workbook (no data; refreshes from the two CSV files in Excel): ${base}/${REFRESH_ASSET}"
+            refresh_line=$'\n'"- Refresh workbook (no data inside; Refresh All in Excel loads the published tables; compares two teams): ${base}/${REFRESH_ASSET}"
           fi
           # The temporary name of each asset (GitHub refuses two assets with one name): NFL-Analysis.next.xlsx, ...
           nextname() { printf '%s.next.%s' "${1%.*}" "${1##*.}"; }

@@ -533,7 +533,7 @@ The workbook, the two table files and (while the switch below is on) the refresh
 
 | Sheet | Contents |
 |---|---|
-| `Start` | What to click, in plain words: Data > Refresh All; connect as Anonymous (Excel may ask for both `https://github.com/` and `https://raw.githubusercontent.com/`); answer Public to a privacy question; how to pick a game or two teams; how to refresh one table only; that `ESPN_League` is one league's own scoring and not ESPN's standard scoring; the data source and licence line; the tables version |
+| `Start` | What to click, in plain words: Data > Refresh All; connect as Anonymous every time Excel asks (once or more for each of `https://github.com/` and `https://raw.githubusercontent.com/`); answer Public to a privacy question; how to pick a game or two teams; how to refresh one table only, and that `Compare` needs all four small tables refreshed; that `ESPN_League` is one league's own scoring and not ESPN's standard scoring; the data source and licence line; the tables version |
 | `Compare` | Team A beside Team B (below) |
 | `Lists` | Helper cells for `Compare`: the drop-down lists, the picked teams and the lookups. Nothing to fill in |
 | `PlayerGames`, `SeasonTotals` | The two release files above |
@@ -548,20 +548,20 @@ The workbook, the two table files and (while the switch below is on) the refresh
 - **Structure, as Excel writes it for query tables.** The table name, the query name, the `FillTarget` and the metadata item path `Section1/<name>` are the same word. `xl/workbook.xml` carries one hidden, sheet-scoped defined name per table, `ExternalData_<n>` (`1` `PlayerGames`, `2` `SeasonTotals`, `3` `Upcoming`, `4` `TeamGames`, `5` `TeamSeason`, `6` `TopPlayersVsOpp`; `localSheetId` = the zero-based sheet index), that equals the `name` of its `queryTable` part and the table's `ref`. Connections are named `Query - <name>`. Connection ids, table ids and query table names are unique.
 - The Power Query package (DataMashup, MS-QDEFF) is written by the generator. Its package skeleton (`Package.xml`, content types, permission list: firewall on, public workbook group) is embedded as constants, and the permission-bindings block is empty, so Excel asks its privacy question itself. Nothing is read from the archived 2.x files.
 
-**The `Compare` sheet** (written by `nflpipe/compare_sheet.py`). All points are `FF_ESPN_League`; offense is QB + RB + WR + TE + K, and D/ST stands beside it.
+**The `Compare` sheet** (written by `nflpipe/compare_sheet.py`). All points are `FF_ESPN_League`; offense is QB + RB + WR + TE + K, and D/ST stands beside it. The sheet itself says that the points use one league's own scoring and not ESPN's standard scoring. Points of the final score are called "real points".
 
 *Picking.* The yellow cells are drop-downs, all empty in the published file: an upcoming game (`Upcoming[label]`), Team A and Team B (the 32 codes of §5.6), and who is at home (`Team A`, `Team B` or `Neutral site`). When both teams are filled they are used instead of the game. In a picked game Team A is the listed home team. Two picked teams with an empty home box show the tag `HOME TEAM NOT SET`. The home box changes only the tags and the box around the home and away rows, never a number.
 
 | Block | What it shows | Source |
 |---|---|---|
-| A | Per team: W-L-T, and the average offense scored, offense allowed and D/ST scored over eight groups of games (all, home, away, neutral, last 3, last 5, this season, earlier seasons), then season by season with a line chart. Playoffs included. The season table has 12 rows; a longer window would show its latest 12 | `TeamGames` |
-| B | Head to head: all meetings on file, and those with Team A at home, away and at a neutral site, with W-L-T and the average real points, offense and D/ST; then each meeting, newest first. The list has 24 rows; a line below it says how many older meetings are not shown, and the averages count them all | `TeamGames` |
-| C | Offense v defense by position: what one team scores per game, what the other allows, the league average and the rank (1 = allows the most). Regular season only | `TeamSeason` |
+| A | Per team: W-L-T, and the average offense scored, offense allowed and D/ST scored over eight groups of games (all, home, away, neutral, last 3, last 5, the latest season, the seasons before it), then season by season with a line chart. Playoffs included. The season table has 12 rows; a longer window would show its latest 12 | `TeamGames` |
+| B | Head to head: all meetings on file, and those with Team A at home, away and at a neutral site, with W-L-T and the average real points, offense and D/ST; then each meeting, newest first, with its date and "Week 12" or, in the playoffs, "Wild card", "Divisional round", "Conference championship" or "Super Bowl". The list has 24 rows; a line below it says how many older meetings are not shown, and the averages count them all | `TeamGames` |
+| C | Offense v defense by position: what one team scores per game, what the other allows, the league average and the rank (1 = allows the most; 1 to 8 green, 25 to 32 red). Regular season only. In the Offense and D/ST rows the team values are calculated from `TeamGames`, so the same average never shows two values on the sheet; the position rows, every league average and every rank come from `TeamSeason` | `TeamSeason`, `TeamGames` |
 | D | The top 3 players per position and team in these meetings, by total points, with games and average | `TopPlayersVsOpp` |
 
 *States of the data.* Outside the chart's helper cells on `Lists`, no cell shows an error value. The status line (`B11`) shows the first of these that applies:
 1. None of the four matchup tables has rows, or only some of the three points tables have: refresh, and wait until it has finished.
-2. `Upcoming` has rows but the points tables are empty: they are empty at the source (§5.6), so refreshing again does not help.
+2. `Upcoming` has rows but the points tables have none: wait if a refresh is running; choose Refresh All again if Excel showed an error; if nothing changes, the tables are empty at the source (§5.6).
 3. Only one of the two team boxes is filled.
 4. The picked game is no longer in the list.
 5. Nothing is picked, or there are no upcoming games on file.
@@ -570,8 +570,9 @@ The workbook, the two table files and (while the switch below is on) the refresh
 
 - **A meeting without a final score** shows "no score yet". It is not counted in W-L-T or in the averages of real points; a note says so, and that its D/ST points are not complete.
 - **Block C** uses the latest season in which both teams and the league have a row in `TeamSeason`, and its heading names that season.
-- **The first season** in the headings is taken from the data, so nothing says 2017 in fixed text.
-- **D/ST across 2025.** A line under the season table says not to compare D/ST points from before 2025 with those since 2025 (§5.6).
+- **Season names come from the data,** never from fixed text: the first season in the headings, and the groups "Season 2026 (latest)" and "Seasons before 2026".
+- **A pair that never met** shows "No meetings on file (2017 to now).", with the first season of the data.
+- **D/ST across 2025.** A line under the season table says not to compare D/ST points from before 2025 with those since 2025 (§5.6), and the note under the groups of games says that D/ST averages there mix both.
 
 *Formulas.*
 - Classic functions with structured references only: no array formulas, no function that needs the `_xlfn` prefix, nothing volatile (`OFFSET`, `INDIRECT`, `TODAY`, `NOW`).
@@ -588,4 +589,4 @@ The workbook, the two table files and (while the switch below is on) the refresh
 **What is checked, and where**
 - The tests check the package structure and compare every formula cell of `Compare` with an independent calculation from the CSV files, for made-up tables that hold every state above and for the published files. When LibreOffice is installed, it recalculates the same workbooks for the same comparison. LibreOffice ignores the queries.
 - **Tables version `1` was confirmed in desktop Excel on 2026-11-23** (Microsoft 365, Windows), with that exact file (14,375 bytes, two queries): it opened with no repair message, and Refresh All loaded both tables from the published files, 180,302 and 24,251 rows including the header, seasons 2017 to 2026, in under two minutes (about 30 seconds the second time).
-- **That result does not cover tables version `2`.** Only desktop Excel can show that the file opens without a repair message, that all six queries refresh, how often Excel asks to connect, that the drop-down, the chart and the formulas follow a refresh, and how long it takes. The result for each version is recorded with its release in `NFL/maintainer/releases/RELEASES.md`.
+- **That result does not cover tables version `2`.** Only desktop Excel can show that the file opens without a repair message, that all six queries refresh, how often Excel asks to connect (it may be more than once for each address), that the drop-down, the chart and the formulas follow a refresh, and how long it takes. The result for each version is recorded with its release in `NFL/maintainer/releases/RELEASES.md`.

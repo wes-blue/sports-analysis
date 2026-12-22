@@ -2456,7 +2456,7 @@ def test_guide_first_time_steps_describe_this_merge_and_the_failure_behaviour():
     assert "uploaded first under a temporary name" in text and "never leaves the link empty" not in text
     assert "deleted only after the new one is safely on the release" in text and "the links keep giving the old files" in text
     assert "about a second" in text and "lost although the change was made" in text, "the 404 window and the re-list are documented"
-    assert "at most 10 minutes" in text and "14 KB" in text and "20 KB" not in text
+    assert "at most 10 minutes" in text and "about 48 KB" in text and "14 KB" not in text and "20 KB" not in text
     assert "Re-run failed jobs" in text and "workbook-RUN-ATTEMPT" in text
     assert "NOTHING was rebuilt" in text, "workbook_only from a branch is red, and the guide says so"
     assert "right-hand side" not in text, "R2-17: the sidebar claim is unverified"

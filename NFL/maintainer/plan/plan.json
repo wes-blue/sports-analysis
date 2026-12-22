@@ -1377,8 +1377,8 @@
       "priority": "Must",
       "source": "D-062; D-063; NFL/maintainer/research/3.006-build-a-spec.md",
       "target_version": "3.006",
-      "acceptance_criteria": "Headers, keys, sort order and values follow specification sections 3 and 4; roadmap 3.006 (A12) and (A13); control C-38.",
-      "status": "In progress"
+      "acceptance_criteria": "Headers, keys, sort order and values follow specification sections 3 and 4; roadmap 3.006 (A12) and (A13); control C-38. Done 2026-12-22 (D-065): Run 51048722282 published the three tables; control C-38.",
+      "status": "Done"
     },
     {
       "id": "FR-58",
@@ -1387,8 +1387,8 @@
       "priority": "Must",
       "source": "D-062; D-063; NFL/maintainer/research/3.006-build-a-spec.md",
       "target_version": "3.006",
-      "acceptance_criteria": "Every case of specification 4.9 has a passing test, including a cancelled game, a postponed game, a playoff placeholder, a wrong date and the off-season (header line only); check UP-KEY passes on real data.",
-      "status": "In progress"
+      "acceptance_criteria": "Every case of specification 4.9 has a passing test, including a cancelled game, a postponed game, a playoff placeholder, a wrong date and the off-season (header line only); check UP-KEY passes on real data. Done 2026-12-22 (D-065): Run 51048722282 published the list; UP-KEY says PASS (32 games).",
+      "status": "Done"
     },
     {
       "id": "FR-59",
@@ -1397,8 +1397,8 @@
       "priority": "Must",
       "source": "D-063; D-064; NFL/maintainer/research/3.006-build-a-spec.md",
       "target_version": "3.006",
-      "acceptance_criteria": "One damage test per clause of specification 7.2 names the right check and the damaged item, with exit 0; the pipeline still has 13 gates in checks/gates.csv; controls C-41 and C-43.",
-      "status": "In progress"
+      "acceptance_criteria": "One damage test per clause of specification 7.2 names the right check and the damaged item, with exit 0; the pipeline still has 13 gates in checks/gates.csv; controls C-41 and C-43. Done 2026-12-22 (D-065): Run 51048722282 ended with 13 of 13 gates and eight PASS in checks/matchup_gates.csv.",
+      "status": "Done"
     },
     {
       "id": "FR-60",
@@ -1407,8 +1407,8 @@
       "priority": "Must",
       "source": "D-063; NFL/maintainer/research/3.006-build-a-spec.md",
       "target_version": "3.006",
-      "acceptance_criteria": "Roadmap 3.006 (A8); tests force KeyError, TypeError and ZeroDivisionError after a good publish, on a first publish and after a changed scoring weight, and an error inside the checks; 'nflpipe check' passes each time; control C-42.",
-      "status": "In progress"
+      "acceptance_criteria": "Roadmap 3.006 (A8); tests force KeyError, TypeError and ZeroDivisionError after a good publish, on a first publish and after a changed scoring weight, and an error inside the checks; 'nflpipe check' passes each time; control C-42. Done 2026-12-22 (D-065): The forced failures are proven in the tests and the re-test (NFL/maintainer/qa/retest-3.006-build-a.md, criterion 8), not on GitHub; control C-42.",
+      "status": "Done"
     },
     {
       "id": "FR-61",
@@ -1417,8 +1417,8 @@
       "priority": "Must",
       "source": "D-063; D-064; NFL/maintainer/research/3.006-build-a-spec.md",
       "target_version": "3.006",
-      "acceptance_criteria": "For each of the four rules with a limit, a test shows that the limit itself passes and one more stops the build; for the fifth, a schedule with no usable row stops it and one usable row does not; roadmap 3.006 (A11); control C-42.",
-      "status": "In progress"
+      "acceptance_criteria": "For each of the four rules with a limit, a test shows that the limit itself passes and one more stops the build; for the fifth, a schedule with no usable row stops it and one usable row does not; roadmap 3.006 (A11); control C-42. Done 2026-12-22 (D-065): Proven in the tests and the re-test (NFL/maintainer/qa/retest-3.006-build-a.md, criterion 11), not on GitHub; control C-42.",
+      "status": "Done"
     },
     {
       "id": "FR-62",
@@ -1427,8 +1427,8 @@
       "priority": "Must",
       "source": "D-063; D-064; NFL/maintainer/research/3.006-build-a-spec.md",
       "target_version": "3.006",
-      "acceptance_criteria": "Every item of specification section 10 is present; the visitor page has no decision numbers or internal terms; the documented headers equal the published ones.",
-      "status": "In progress"
+      "acceptance_criteria": "Every item of specification section 10 is present; the visitor page has no decision numbers or internal terms; the documented headers equal the published ones. Done 2026-12-22 (D-065): The documents are on main with the tables they describe.",
+      "status": "Done"
     },
     {
       "id": "NFR-17",
@@ -1437,8 +1437,8 @@
       "priority": "Must",
       "source": "D-063; NFL/maintainer/research/3.006-build-a-spec.md",
       "target_version": "3.006",
-      "acceptance_criteria": "Roadmap 3.006 (A1), (A3) and (A7); control C-39.",
-      "status": "In progress"
+      "acceptance_criteria": "Roadmap 3.006 (A1), (A3) and (A7); control C-39. Done 2026-12-22 (D-065): The re-test found 43 existing files and all four release assets byte-identical for the same input; run 51048722282 published with pipeline 1.3.0.",
+      "status": "Done"
     },
     {
       "id": "NFR-18",
@@ -1447,8 +1447,8 @@
       "priority": "Must",
       "source": "D-063; NFL/maintainer/research/3.006-build-a-spec.md",
       "target_version": "3.006",
-      "acceptance_criteria": "Roadmap 3.006 (A4) and (A6); tests cover a changed value in the current and in a kept season, a moved window and the known exception; control C-40.",
-      "status": "In progress"
+      "acceptance_criteria": "Roadmap 3.006 (A4) and (A6); tests cover a changed value in the current and in a kept season, a moved window and the known exception; control C-40. Done 2026-12-22 (D-065): The re-test found the five files of a weekly-style run equal to those of a full run; a repeat run on the published data ends SKIP.",
+      "status": "Done"
     },
     {
       "id": "FR-63",
@@ -1502,7 +1502,7 @@
     },
     {
       "id": "NFR-20",
-      "requirement": "Build B changes nothing that was already tested. The query text, seeds, tables, query tables and connections of PlayerGames and SeasonTotals keep their bytes; NFL-Analysis.xlsx and the two CSV assets stay byte-identical for the same data; scoring, data files, workflows, pipeline_version, data_contract_version and the workbook design version 3.002 do not change. Two builds of the refresh workbook give the same bytes.",
+      "requirement": "Build B changes nothing that was already tested. The query text, seeds, tables, query tables and connections of PlayerGames and SeasonTotals keep their bytes; NFL-Analysis.xlsx and the two CSV assets stay byte-identical for the same data; scoring, data files, the logic of the workflows (their release text and comments are corrected, ruling B34), pipeline_version, data_contract_version and the workbook design version 3.002 do not change. Two builds of the refresh workbook give the same bytes.",
       "type": "Non-functional",
       "priority": "Must",
       "source": "D-066; NFL/maintainer/research/3.006-build-b-spec.md section 1 (B1)",
@@ -2881,7 +2881,7 @@
       "title": "Readers take ESPN_League points for ESPN's standard scoring",
       "detail": "The league's own rules give 1 point for every rushing or receiving first down and for every tackle and return yard of a defense, so its totals are far from those on ESPN's public pages. A visitor who compares the two would conclude that the sheet is wrong.",
       "rating": "Medium",
-      "response": "Said on the Start sheet, on the front page, in NFL/README.md, NFL/05-excel/README.md and NFL/04-data/README.md (FR-66). Compare itself names the measure FF_ESPN_League but does not repeat the warning.",
+      "response": "Said on the Start sheet, on the front page, in NFL/README.md, NFL/05-excel/README.md and NFL/04-data/README.md (FR-66). By ruling B34 of the Build B specification the Compare sheet says it too. Close when Build B is published with that text.",
       "owner": "Orchestrator",
       "target_version": "3.006",
       "status": "Open"
@@ -2903,10 +2903,10 @@
       "title": "The workflows still describe the refresh workbook of version 1",
       "detail": "The release text that nfl-pipeline-weekly.yml and nfl-pipeline-monthly.yml write says that the refresh workbook 'refreshes from the two CSV files in Excel', and comments in both files say about 14 KB. After Build B it also loads the four matchup tables and is about 48 KB. Ruling B1 of the Build B specification allows no workflow change.",
       "rating": "Low",
-      "response": "Nothing fails: the smallest size the workflows accept is 5,000 bytes. Correct the text and the comments in the hardening version, together with the test of AUTOMATION.md that expects '14 KB'.",
+      "response": "Closed 2026-12-22 (ruling B34 of the Build B specification, the one exception to B1): the release text and the comments in both workflow files, the size in NFL/03-pipeline/AUTOMATION.md and the test that expected '14 KB' are corrected. Text and comments only. The public release text changes with the first publish after the merge.",
       "owner": "C1 Actions Engineer",
-      "target_version": "3.007",
-      "status": "Open"
+      "target_version": "3.006",
+      "status": "Closed"
     },
     {
       "id": "RAID-127",
@@ -3213,49 +3213,49 @@
       "id": "C-38",
       "control": "Matchup tables equal independent reference values",
       "method": "QA builds the four tables with the delivered code from the two pinned input folders and compares rows, bytes and SHA-256 with specification section 11.3, which came from a separate implementation the builders may not read. Separate code recomputes the totals and spot values of section 11.2.",
-      "expected_result": "All eight files match. A difference is traced to the side that departs from the specification text, which decides. The values belong to those snapshots and are not used in tests or checks (FR-57, FR-58).",
+      "expected_result": "All eight files match. A difference is traced to the side that departs from the specification text, which decides. The values belong to those snapshots and are not used in tests or checks (FR-57, FR-58). Passing 2026-12-22 (3.006 Build A): all four tables match in rows, bytes and SHA-256 on both inputs, in all three passes of the re-test (NFL/maintainer/qa/retest-3.006-build-a.md).",
       "target_version": "3.006",
-      "status": "Designed"
+      "status": "Passing"
     },
     {
       "id": "C-39",
       "control": "Existing files and release assets keep their bytes",
       "method": "Run the pipeline offline over all seasons on the pinned snapshot, seeded with the baseline of the unchanged code, and compare every file by SHA-256. Export the baseline with and without the five new files and compare the four assets.",
-      "expected_result": "0 non-volatile files differ, the only new files are the five, and all four assets are identical (NFR-17).",
+      "expected_result": "0 non-volatile files differ, the only new files are the five, and all four assets are identical (NFR-17). Passing 2026-12-22 (3.006 Build A): 43 files identical, 0 non-volatile files differ, exactly five new files, and all four assets equal the baseline export (NFL/maintainer/qa/retest-3.006-build-a.md, criteria 3 and 7).",
       "target_version": "3.006",
-      "status": "Designed"
+      "status": "Passing"
     },
     {
       "id": "C-40",
       "control": "Weekly run equals full run",
       "method": "Compare the five files of a current-season run that rebuilds only 2026 with those of a full run on the same snapshot; repeat the full run on its own output.",
-      "expected_result": "The five files are byte-identical and the repeated run is SKIP (NFR-18).",
+      "expected_result": "The five files are byte-identical and the repeated run is SKIP (NFR-18). Passing 2026-12-22 (3.006 Build A): all five files equal the full run byte for byte, and the repeated run is SKIP (NFL/maintainer/qa/retest-3.006-build-a.md, criteria 4 and 6).",
       "target_version": "3.006",
-      "status": "Designed"
+      "status": "Passing"
     },
     {
       "id": "C-41",
       "control": "Each matchup check finds its own fault",
       "method": "Tests damage a staged table or a schedule value for each clause of the eight checks and read checks/matchup_gates.csv. For TG-SUM they also put points in the wrong position or with the wrong team while the season totals stay right.",
-      "expected_result": "The named check reports the damaged item as WARN while advisory, the run exits 0, and undamaged data gives eight PASS (FR-59).",
+      "expected_result": "The named check reports the damaged item as WARN while advisory, the run exits 0, and undamaged data gives eight PASS (FR-59). Passing 2026-12-22 (3.006 Build A): the damage tests pass on Python 3.11 and 3.13; the re-test's own faults were all reported (30 of 30 and 26 of 26), and undamaged data gives eight PASS (NFL/maintainer/qa/retest-3.006-build-a.md).",
       "target_version": "3.006",
-      "status": "Designed"
+      "status": "Passing"
     },
     {
       "id": "C-42",
       "control": "A matchup failure is contained",
       "method": "Force an exception in the builder and in the checks, and remove the schedule columns location, gameday and game_type in turn, after a good publish.",
-      "expected_result": "Exit 0, the main data is published, the four tables keep their bytes (or the points tables are emptied after a rule change), and all eight rows say FAIL with the reason (FR-60, FR-61).",
+      "expected_result": "Exit 0, the main data is published, the four tables keep their bytes (or the points tables are emptied after a rule change), and all eight rows say FAIL with the reason (FR-60, FR-61). Passing 2026-12-22 (3.006 Build A): forced errors and each of the three missing columns end with exit 0, as expected (NFL/maintainer/qa/retest-3.006-build-a.md, criteria 8 and 11).",
       "target_version": "3.006",
-      "status": "Designed"
+      "status": "Passing"
     },
     {
       "id": "C-43",
       "control": "The matchup check file is read by a person",
       "method": "The orchestrator reads checks/matchup_gates.csv in the log of the pull request's config-check, after the first run on main, and at the start of each session during the trial. After the first run the five public addresses are also opened.",
-      "expected_result": "Eight PASS, or each WARN and FAIL explained and recorded; the five addresses answer (FR-59, RAID-112).",
+      "expected_result": "Eight PASS, or each WARN and FAIL explained and recorded; the five addresses answer (FR-59, RAID-112). Passing 2026-12-22 (3.006 Build A): after run 51048722282, the first on main, the file shows eight PASS and the five public addresses answer with the bytes on main (D-065). The reading at the start of each session goes on during the trial.",
       "target_version": "3.006",
-      "status": "Designed"
+      "status": "Passing"
     },
     {
       "id": "C-44",

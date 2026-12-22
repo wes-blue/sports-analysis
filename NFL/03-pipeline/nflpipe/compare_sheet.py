@@ -28,6 +28,8 @@ PLAYERS_SHOWN = 3               # per position and team; the table holds five
 ALL = 9999                      # "no limit" in the groups of games
 NA = "#N/A"                     # a point the chart does not draw
 NO_SCORE = "no score yet"
+# What a meeting is called, by the column game_type. Regular-season games show their week.
+ROUNDS = (("WC", "Wild card"), ("DIV", "Divisional round"), ("CON", "Conference championship"), ("SB", "Super Bowl"))
 
 # Cell styles: indexes into cellXfs of styles_xml(). GENERAL and START_TITLE are those of tables version 1.
 (GENERAL, START_TITLE, TITLE, NOTE, PICKER, AVERAGE, COUNT, BOLD, CENTER, LIST_HEAD, TEAM, SEASON, HEAD) = range(13)
@@ -47,8 +49,8 @@ class Picks(NamedTuple):
 HOME_CHOICES = ("Team A", "Team B", "Neutral site")       # an empty box means: not known
 TEAMS = tuple(sorted(FRANCHISES))
 
-# Groups of games in block A: (label, venue, last N games, from season, to season). A string is a formula, given with
-# the value it has before the first refresh.
+# Groups of games in block A: (label, venue, last N games, from season, to season). A pair is a formula and the value it
+# has before the first refresh.
 GROUPS = (
     ("All games", "*", ALL, 0, ALL),
     ("Home", "Home", ALL, 0, ALL),
@@ -56,8 +58,8 @@ GROUPS = (
     ("Neutral", "Neutral", ALL, 0, ALL),
     ("Last 3 games played, incl. playoffs, across seasons", "*", 3, 0, ALL),
     ("Last 5 games played, incl. playoffs, across seasons", "*", 5, 0, ALL),
-    ("This season", "*", ALL, ("curSeason", 0), ALL),
-    ("Earlier seasons", "*", ALL, 0, ("curSeason-1", -1)),
+    (('IF(dataReady,"Season "&curSeason&" (latest)","Latest season")', "Latest season"), "*", ALL, ("curSeason", 0), ALL),
+    (('IF(dataReady,"Seasons before "&curSeason,"Seasons before the latest")', "Seasons before the latest"), "*", ALL, 0, ("curSeason-1", -1)),
 )
 
 # Block C: (label, bucket of the team_season columns)
@@ -125,8 +127,8 @@ HELPERS: tuple[tuple[str, str, str, object], ...] = (
 NO_DATA = "No data yet: click Data > Refresh All and wait (about 2 minutes the first time), then pick a game."
 STATUS = (
     'IF(NOT(dataReady),IF(pointsLoaded>0,"Some tables are not loaded: click Data > Refresh All and wait until it has finished.",'
-    'IF(gamesListed,"The points tables are empty at the source, so there is nothing to compare now. Refreshing again does not '
-    'help. (If a refresh is still running, wait until it has finished.)",'
+    'IF(gamesListed,"The points tables are not loaded. If a refresh is running, wait. If Excel showed an error, click Data > Refresh All '
+    'again. If nothing changes, the tables are empty at the source.",'
     f'"{NO_DATA}")),'
     'IF(AND(Compare!$C$7<>"",Compare!$G$7=""),"Team A is filled but Team B is empty: pick Team B, or clear Team A to use the game.",'
     'IF(AND(Compare!$C$7="",Compare!$G$7<>""),"Team B is filled but Team A is empty: pick Team A, or clear Team B to use the game.",'
@@ -275,10 +277,10 @@ def _compare(add_string, picks: Picks) -> tuple[str, int]:
     g.height(1, 6)
     g.height(2, 24)
     g.text(B, 2, TITLE, "NFL matchup: Team A v Team B")
-    g.text(B, 3, NOTE, "Average FF_ESPN_League fantasy points per game. Offense = QB + RB + WR + TE + K. "
-                       "D/ST = the team's defense and special teams score.")
-    g.text(B, 4, NOTE, "Allowed = what the opponent's players scored against the team (the opponent's offense, or the opponent's D/ST). "
+    g.text(B, 3, NOTE, "Average fantasy points per game in FF_ESPN_League: one league's own scoring, not ESPN's standard scoring. "
                        "Yellow cells are the pickers.")
+    g.text(B, 4, NOTE, "Offense = QB + RB + WR + TE + K. D/ST = the team's defense and special teams. "
+                       "Allowed = what the opponent's offense, or its D/ST, scored against the team.")
     g.text(B, 5, NOTE, "Data: nflverse (https://github.com/nflverse), CC BY 4.0, modified (scored for fantasy leagues).")
     g.text(B, R_GAME, BOLD, "Upcoming game (drop-down)")
     g.text(B, R_TEAMS, BOLD, "Or pick any two teams (both filled = overrides the game)")
@@ -309,7 +311,7 @@ def _compare(add_string, picks: Picks) -> tuple[str, int]:
     across(R_A + 3, CENTER, tuple((_if_ok(_record(f"TeamGames[team],{team}")), "") for _, team in SIDES))
     for i, group in enumerate(GROUPS):
         row, lrow = R_GROUPS + i, L_FIRST + i
-        g.formula(B, row, BOLD, f"Lists!$C${lrow}", group[0])
+        g.formula(B, row, BOLD, f"Lists!$C${lrow}", group[0] if isinstance(group[0], str) else group[0][1])
         for (col, team), cut in zip(SIDES, ("AA", "AB")):
             criteria = (f'TeamGames[team],{team},TeamGames[venue],Lists!$D${lrow},TeamGames[team_game_no],">"&Lists!${cut}${lrow},'
                         f'TeamGames[season],">="&Lists!$F${lrow},TeamGames[season],"<="&Lists!$G${lrow}')
@@ -317,8 +319,8 @@ def _compare(add_string, picks: Picks) -> tuple[str, int]:
             for k, metric in enumerate(metrics, start=1):
                 g.formula(col + k, row, AVERAGE,
                           _if_ok(f'IF({col_letter(col)}{row}=0,"-",AVERAGEIFS(TeamGames[{metric}],{criteria}))'))
-    g.text(B, R_GROUPS + len(GROUPS), NOTE, "Boxed Home/Away row = the venue of this game. 'Last N' = the team's last N games played, "
-                                            "including playoffs, across seasons.")
+    g.text(B, R_GROUPS + len(GROUPS), NOTE, "Boxed Home/Away row = the venue of this game. 'Last N' = the last N games played, "
+                                            "incl. playoffs, across seasons. D/ST averages here can mix seasons before and since 2025.")
     g.text(B, R_SEASON_HEAD, BOLD, "Season by season (all games in the season, incl. playoffs)")
     across(R_SEASON_HEAD + 1, TEAM, names)
     heads(R_SEASON_HEAD + 2, scored * 2)
@@ -348,7 +350,7 @@ def _compare(add_string, picks: Picks) -> tuple[str, int]:
     g.formula(B, R_B, BOLD, 'IF(dataReady,"B. Head to head since "&firstSeason,"B. Head to head")', "B. Head to head")
     g.blank(B, R_B + 1, HEAD)
     heads(R_B + 1, ["Meetings"] + [(_if_ok(f'{pick}&" {what}"', f'"{side} {what}"'), f"{side} {what}") for side, pick, what in (
-        ("A", "pickA", "W-L-T"), ("A", "pickA", "points"), ("B", "pickB", "points"), ("A", "pickA", "offense"),
+        ("A", "pickA", "W-L-T"), ("A", "pickA", "real points"), ("B", "pickB", "real points"), ("A", "pickA", "offense"),
         ("B", "pickB", "offense"), ("A", "pickA", "D/ST"), ("B", "pickB", "D/ST"))])
     pair = "TeamGames[team],pickA,TeamGames[opponent],pickB"
     for i, (label, venue) in enumerate((("", "*"), (" at home", "Home"), (" away", "Away"), (" at a neutral site", "Neutral"))):
@@ -366,10 +368,10 @@ def _compare(add_string, picks: Picks) -> tuple[str, int]:
         for col, metric in ((G, "ff_off"), (H, "ffa_off"), (I, "ff_dst"), (J, "ffa_dst")):
             g.formula(col, row, AVERAGE, _if_ok(f'IF($C{row}=0,"-",AVERAGEIFS(TeamGames[{metric}],{criteria}))'))
     g.formula(B, R_MEETING_NOTE, NOTE, _if_ok(
-        'IF(meetings=0,"These two teams have not met since "&firstSeason&".",IF(meetings<3,"Only "&meetings&" meeting(s) on file: '
+        'IF(meetings=0,"No meetings on file ("&firstSeason&" to now).",IF(meetings<3,"Only "&meetings&" meeting(s) on file: '
         'a very small sample.",meetings&" meetings on file, newest first below."))'))
     g.formula(B, R_MEETING_NOTE + 1, NOTE, _if_ok(
-        'IF(noScore=0,"",noScore&" meeting(s) without a final score yet: not counted in W-L-T and average points. '
+        'IF(noScore=0,"",noScore&" meeting(s) without a final score yet: not counted in W-L-T and average real points. '
         'The D/ST points of such a game are not complete.")'))
     end = R_SUMMARY + 3
     few((C,), R_SUMMARY, end, 3)
@@ -392,7 +394,9 @@ def _compare(add_string, picks: Picks) -> tuple[str, int]:
         def final(formula: str, otherwise: str) -> str:
             return f'IF({value("points_for")}="","{otherwise}",{formula})'
 
-        cell(B, BOLD, f'{value("game_date")}&"   "&{value("season_type")}&" week "&{value("week")}')
+        kind = value("game_type")
+        played = f'IF({kind}="REG","Week "&{value("week")},' + "".join(f'IF({kind}="{code}","{name}",' for code, name in ROUNDS) + kind + ")" * (len(ROUNDS) + 1)
+        cell(B, BOLD, f'{value("game_date")}&"   "&{played}')
         cell(C, CENTER, value("venue"))
         cell(D, CENTER, final(value("result"), NO_SCORE))
         cell(E, CENTER, final(f'{value("points_for")}&"-"&{value("points_against")}', NO_SCORE))
@@ -408,7 +412,7 @@ def _compare(add_string, picks: Picks) -> tuple[str, int]:
     g.formula(B, R_C, BOLD, _if_ok(
         f'IF(bothSeason=0,"C. No season on file in which both teams have a regular-season game",IF(bothSeason<curSeason,'
         f'"C. Season "&bothSeason&", the latest one with games of both teams: {c_head}","C. Season "&bothSeason&": {c_head}"))',
-        f'"C. This season: {c_head}"'), f"C. This season: {c_head}")
+        f'"C. Latest season: {c_head}"'), f"C. Latest season: {c_head}")
     across(R_C + 1, TEAM, tuple((_if_ok(f'{x}&" offense v "&{y}&" defense"', f'"{a} offense v {b} defense"'), f"{a} offense v {b} defense")
                                 for x, y, a, b in (("pickA", "pickB", "A", "B"), ("pickB", "pickA", "B", "A"))))
     halves = []
@@ -425,17 +429,28 @@ def _compare(add_string, picks: Picks) -> tuple[str, int]:
 
     season_value(C, R_C + 3, COUNT, "games", "rowA")
     season_value(G, R_C + 3, COUNT, "games", "rowB")
+
+    def team_average(col: int, row: int, metric: str, team: str) -> None:
+        """From the games, as in block A: TeamSeason holds averages rounded to 0.01, and rounding those again can show another tenth."""
+        criteria = f'TeamGames[team],{team},TeamGames[season],bothSeason,TeamGames[season_type],"REG"'
+        g.formula(col, row, AVERAGE, _if_ok(
+            f'IF(bothSeason=0,"",IF(COUNTIFS({criteria})=0,"-",AVERAGEIFS(TeamGames[{metric}],{criteria})))'))
+
     for i, (label, bucket) in enumerate(POSITION_ROWS):
         row = R_POSITIONS + i
         g.text(B, row, BOLD, label)
-        for col, own, other in ((C, "rowA", "rowB"), (G, "rowB", "rowA")):
-            season_value(col, row, AVERAGE, f"ff_{bucket}_avg", own)
-            season_value(col + 1, row, AVERAGE, f"ffa_{bucket}_avg", other)
+        for col, own, own_row, other, other_row in ((C, "pickA", "rowA", "pickB", "rowB"), (G, "pickB", "rowB", "pickA", "rowA")):
+            if bucket in ("off", "dst"):                                    # the two rows that block A shows too
+                team_average(col, row, f"ff_{bucket}", own)
+                team_average(col + 1, row, f"ffa_{bucket}", other)
+            else:
+                season_value(col, row, AVERAGE, f"ff_{bucket}_avg", own_row)
+                season_value(col + 1, row, AVERAGE, f"ffa_{bucket}_avg", other_row)
             season_value(col + 2, row, AVERAGE, f"ff_{bucket}_avg", "rowL")
-            season_value(col + 3, row, COUNT, f"ffa_{bucket}_rank", other)
+            season_value(col + 3, row, COUNT, f"ffa_{bucket}_rank", other_row)
     end = R_POSITIONS + len(POSITION_ROWS) - 1
     g.text(B, end + 1, NOTE, "Green 'allows' = the defense gives up more than the league average (good for the other side). "
-                             "Rank 1 = allows the most of 32 teams; 25 or worse (red) = among the stingiest.")
+                             "Rank 1 = allows the most of 32 teams: 1 to 8 green, 25 to 32 red (the stingiest).")
     for allows, league, rank in ((D, E, F), (H, I, J)):
         a, b, r = (f"{col_letter(x)}{R_POSITIONS}" for x in (allows, league, rank))
         rule(allows, R_POSITIONS, end, (GREEN, f"AND(ISNUMBER({a}),ISNUMBER({b}),{a}>{b})"))
@@ -478,7 +493,7 @@ def _compare(add_string, picks: Picks) -> tuple[str, int]:
         (f"C{R_TEAMS}", "TeamList", "Team A", "Pick a team (optional)"),
         (f"G{R_TEAMS}", "TeamList", "Team B", "Pick a team (optional)"),
         (f"C{R_HOME}", "HomeChoices", "Home team", "Optional"))]
-    widths = zip(range(1, 11), (2, 50, 12, 12, 11, 11, 12, 12, 11, 11))
+    widths = zip(range(1, 11), (2, 50, 12.7, 12.7, 11, 11, 12.7, 12.7, 11, 11))
     xml = (f'{XML_DECL}<worksheet xmlns="{NS_MAIN}" xmlns:r="{NS_REL}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
            f'<sheetViews><sheetView showGridLines="0" tabSelected="1" workbookViewId="0"><pane ySplit="{R_STATUS}" '
            f'topLeftCell="A{R_STATUS + 1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="C{R_GAME}" '
@@ -518,7 +533,10 @@ def _lists(add_string) -> tuple[str, int, dict[str, str]]:
         g.text(col["Z"], L_FIRST + i, GENERAL, choice)
     for i, (label, venue, *limits) in enumerate(GROUPS):
         row = L_FIRST + i
-        g.text(col["C"], row, GENERAL, label)
+        if isinstance(label, tuple):
+            g.formula(col["C"], row, GENERAL, *label)
+        else:
+            g.text(col["C"], row, GENERAL, label)
         g.text(col["D"], row, GENERAL, venue)
         for letter, limit in zip("EFG", limits):
             if isinstance(limit, tuple):
