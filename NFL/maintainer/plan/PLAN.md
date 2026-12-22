@@ -398,7 +398,7 @@ From nflverse to the workbook's PivotTables, in order. "Where" says where each s
 
 ## RAID log
 
-127 items. By status: Closed 69, Accepted 29, Open 29.
+128 items. By status: Closed 69, Accepted 29, Open 30.
 
 | ID | Type | Title | Detail | Rating | Response | Owner | Version | Status |
 |---|---|---|---|---|---|---|---|---|
@@ -529,6 +529,7 @@ From nflverse to the workbook's PivotTables, in order. "Where" says where each s
 | RAID-125 | Risk | One refresh can mix two publishes | The four matchup tables come from the files on main, which change when the data is committed and are cached for about five minutes; PlayerGames and SeasonTotals come from the release, which is replaced a little later. A refresh in between loads tables of different age. | Low | Accepted: Compare reads the four matchup tables only, and its status line names the season and week they run through. NFL/05-excel/README.md says to refresh again a little later. | Orchestrator | 3.006 | Accepted |
 | RAID-126 | Issue | The workflows still describe the refresh workbook of version 1 | The release text that nfl-pipeline-weekly.yml and nfl-pipeline-monthly.yml write says that the refresh workbook 'refreshes from the two CSV files in Excel', and comments in both files say about 14 KB. After Build B it also loads the four matchup tables and is about 48 KB. Ruling B1 of the Build B specification allows no workflow change. | Low | Closed 2026-12-22 (ruling B34 of the Build B specification, the one exception to B1): the release text and the comments in both workflow files, the size in NFL/03-pipeline/AUTOMATION.md and the test that expected '14 KB' are corrected. Text and comments only. The public release text changes with the first publish after the merge. | C1 Actions Engineer | 3.006 | Closed |
 | RAID-127 | Decision | D-066: the rulings for the Compare sheet (3.006 Build B) | Rulings B1 to B21: the two existing queries stay byte for byte; four new queries read the raw addresses of NFL/04-data/matchup/; classic formulas with structured references; 24 meeting rows; clear messages for empty tables, a game that left the list and a meeting without a score; tables version 2; the public file changes only after the owner's Excel test. | Medium | Accepted. The requirements FR-63 to FR-66, NFR-19, NFR-20 and CON-17 and the controls C-44 to C-47 trace to these rulings. | Orchestrator | 3.006 | Accepted |
+| RAID-128 | Question | Q-028: does the new refresh workbook open, refresh and compare in the owner's Excel? | Only desktop Excel can show that NFL-Analysis-Refresh.xlsx at tables version 2 opens without a repair message, loads all six tables and recalculates the Compare sheet after a refresh. The test copy is byte-identical to the file the merge will publish. | High | The owner tests the copy (acceptance criterion B7). Until it passes, pull request 13 stays a draft and the public file stays at tables version 1. | User | 3.006 | Open |
 
 ## Controls
 

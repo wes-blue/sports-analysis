@@ -2918,6 +2918,17 @@
       "owner": "Orchestrator",
       "target_version": "3.006",
       "status": "Accepted"
+    },
+    {
+      "id": "RAID-128",
+      "type": "Question",
+      "title": "Q-028: does the new refresh workbook open, refresh and compare in the owner's Excel?",
+      "detail": "Only desktop Excel can show that NFL-Analysis-Refresh.xlsx at tables version 2 opens without a repair message, loads all six tables and recalculates the Compare sheet after a refresh. The test copy is byte-identical to the file the merge will publish.",
+      "rating": "High",
+      "response": "The owner tests the copy (acceptance criterion B7). Until it passes, pull request 13 stays a draft and the public file stays at tables version 1.",
+      "owner": "User",
+      "target_version": "3.006",
+      "status": "Open"
     }
   ],
   "controls": [
