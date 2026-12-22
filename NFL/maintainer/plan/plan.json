@@ -2570,6 +2570,17 @@
       "owner": "User",
       "target_version": "3.005",
       "status": "Closed"
+    },
+    {
+      "id": "RAID-110",
+      "type": "Question",
+      "title": "Q-027: Should 2017 be kept for good when the ten-season window moves to 2018-2027?",
+      "detail": "BLOCKERS.csv Q-027. The owner asked for comparisons going back to 2017 (D-061, D-062). StartSeason is Latest-9, so the first 2027 statistics (about September 2027) move the window and remove 2017 from every published file, renumber team_game_no and shorten top_players_vs_opp (D-063, specification 4.13).",
+      "rating": "Low",
+      "response": "Default: the window moves. If the owner answers B, set StartSeason to 2017 in 02-config before September 2027 and note the growth of the files and the workbook.",
+      "owner": "User",
+      "target_version": "3.006",
+      "status": "Open"
     }
   ],
   "controls": [
