@@ -151,4 +151,6 @@ Edit the file in `NFL/02-config/` on GitHub. Saving it there reruns the pipeline
 
 Only the current version is at the download link; it is rebuilt after every publish, and the `About` sheet inside says which data it holds.
 
+Since November 2026 the same release also carries the two CSV tables (from 2026-11-22) and the refresh workbook (from 2026-11-29). They are rebuilt together with the workbook, and the workbook itself is unchanged by them.
+
 The data is derived from nflverse, licensed CC BY 4.0; see [`/DATA-LICENSE.md`](../../DATA-LICENSE.md).
