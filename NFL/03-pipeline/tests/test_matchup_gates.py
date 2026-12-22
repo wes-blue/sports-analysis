@@ -748,10 +748,11 @@ def test_a_wrong_date_of_the_anchor_game_quotes_only_that_games_own_date(project
     ("emptied", "the scoring rules changed, so the points tables were emptied"),
     ("none", "no matchup tables are published yet"),
 ])
-def test_not_built_texts(project, state, ending):
-    results = matchup_gates.not_built("KeyError", state)
+@pytest.mark.parametrize("reason", ["KeyError", "MatchupError: no schedule row has a known game type"])
+def test_not_built_texts(project, reason, state, ending):
+    results = matchup_gates.not_built(reason, state)
     assert [(r.gate_id, r.gate, r.severity, r.result) for r in results] == [
         (i, n, "advisory", "FAIL") for i, n in zip(IDS, NAMES)]
     [detail] = {r.detail for r in results}
-    assert detail == f"not checked: the matchup tables could not be built (KeyError); {ending}"
+    assert detail == f"not checked: the matchup tables could not be built ({reason}); {ending}"
     assert_publishable(detail, project, f"{C}-09-17")

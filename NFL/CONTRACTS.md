@@ -289,7 +289,7 @@ The games without a final score in the open week and in the next week that has s
 | 8 | `away` | The schedule's away team |
 | 9 | `home` | The schedule's home team, also at a neutral site |
 | 10 | `neutral` | `1` when `location` is exactly `Neutral`, otherwise `0` |
-| 11 | `label` | `<away> at <home>`, or `<away> v <home> (neutral)` at a neutral site. When two listed games would have the same label, ` (week <week>)` is added to each of them, so `label` is unique |
+| 11 | `label` | `<away> at <home>`, or `<away> v <home> (neutral)` at a neutral site. When two listed games would have the same label, ` (week <week>)` is added to each of them. `label` is therefore unique as long as the schedule lists a pairing at most once per week. If it ever lists one twice in the same week, their labels repeat and UP-KEY warns |
 
 Header and a sample row:
 
@@ -317,13 +317,14 @@ So a cancelled game leaves the list once a game of a later week has its score. A
 - **Corrected history.** When nflverse corrects an old game, its rows change when that season is rebuilt. One exception: a final score corrected only in the schedule reaches `points_for`, `points_against` and `result` at once, but `ff_dst` and the values that contain it only when that season is next rebuilt, at the latest in the monthly run. Until then the row shows the new score beside D/ST points computed from the old one.
 - **`ESPN_League` is not active** (renamed or switched off in `leagues.csv`): the first three files hold only their header, `upcoming.csv` is built as usual, and the checks say "not applicable".
 
-**Input guard.** A renamed or damaged schedule column must not overwrite good tables. The build stops when any of these is true for the window:
+**Input guard.** A renamed or damaged schedule column must not overwrite good tables. The build stops when any of these is true. Rules 1 to 4 look at the window, rule 5 at the whole schedule:
 1. more than 20 final games have no valid date;
 2. more than 20 final games have a `location` other than `Home` or `Neutral`;
 3. more than 20 published games have no final score;
-4. more than 40 D/ST team-games are not in a published game.
+4. more than 40 D/ST team-games are not in a published game;
+5. the schedule has rows, but none that can be read (a numeric `season` and `week` and a known `game_type`). This rule is checked first, and the checks give the reason as `no schedule row has a known game type`.
 
-Rules 1 and 2 apply with or without the league. At or below a limit the tables are built. While the league is active, TG-KEY then warns about the published games among the cases of rules 1 and 2, and TG-ROWS about cases of rule 4; a game without a final score (rule 3) is only counted in the text of TG-KEY. A final game that has no statistics yet counts for rules 1 and 2, but no check names it until it is in `team_games`.
+Rules 1, 2 and 5 apply with or without the league. Rule 5 has no limit: one readable row is enough to pass it, and rows with an unknown `game_type` are ignored. For rules 1 to 4, at or below the limit the tables are built. While the league is active, TG-KEY then warns about the published games among the cases of rules 1 and 2, and TG-ROWS about cases of rule 4; a game without a final score (rule 3) is only counted in the text of TG-KEY. A final game that has no statistics yet counts for rules 1 and 2, but no check names it until it is in `team_games`.
 
 **When the build fails,** for the guard or any other reason, the run goes on and publishes everything else:
 - The last published copy of the four files is kept, and all eight checks of §6 say `FAIL` with the reason.

@@ -155,6 +155,8 @@ def build_tables(player_games: Iterable[PlayerGame] | None, games: list[dict[str
     Raises MatchupError when so much of the input is unusable that the tables would be wrong.
     """
     schedule = _read_schedule(games)
+    if games and not schedule:                   # first of the input guards, see below
+        raise MatchupError("no schedule row has a known game type")
     window = set(seasons)
     window_games = [g for g in schedule if g.season in window]
     _guard_schedule(window_games)
@@ -216,7 +218,7 @@ def _read_schedule(games: list[dict[str, str]]) -> list[_Game]:
 
 # --- input guard ------------------------------------------------------------------------------
 # A renamed upstream column reads as blank without an error. The messages are published, so they
-# hold only the count and the rule.
+# hold only the count and the rule. The first guard, a schedule without one usable row, is in build_tables.
 
 def _guard(count: int, limit: int, problem: str) -> None:
     if count > limit:

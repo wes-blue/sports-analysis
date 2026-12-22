@@ -738,7 +738,7 @@ def test_switching_the_league_off_empties_the_points_tables(project, world):
 @pytest.mark.parametrize("column, rule", [
     ("location", r"MatchupError: .*\b4\b.*location"),                            # four games are final
     ("gameday", r"MatchupError: .*\b4\b.*date"),
-    ("game_type", r"MatchupError: .*\b10\b.*D/ST"),                              # no game is left for ten D/ST rows
+    ("game_type", r"\(MatchupError: no schedule row has a known game type\)"),
 ])
 def test_a_dropped_schedule_column_keeps_the_last_tables(project, world, monkeypatch, column, rule):
     assert project.run() == 0
@@ -752,6 +752,21 @@ def test_a_dropped_schedule_column_keeps_the_last_tables(project, world, monkeyp
     for result in matchup_results(project).values():
         assert re.search(rule, result["detail"]), result["detail"]
         assert result["detail"].endswith(KEPT)
+    assert_settled(project)
+
+
+@pytest.mark.parametrize("league", [True, False])
+def test_a_dropped_game_type_never_empties_upcoming(project, upstream, league):
+    """At the real limit, and also without the league, when only the schedule itself can show the damage."""
+    world = MatchupWorld(project, upstream, league=league).apply()
+    assert project.run() == 0
+    before = contents(project, MATCHUP_FILES)
+    assert len(lines(project, UPCOMING)) == 4                                    # the header and three games
+    world.schedule_columns.remove("game_type")
+    world.apply()
+    assert project.run(*CURRENT) == 0
+    assert contents(project, MATCHUP_FILES) == before
+    assert_all_failed(project, "MatchupError: no schedule row has a known game type", KEPT)
     assert_settled(project)
 
 

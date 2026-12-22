@@ -160,7 +160,9 @@ def test_one_score_of_two_means_unscored(score):
 @pytest.mark.parametrize("field", ["season", "week"])
 def test_schedule_rows_without_season_or_week_are_skipped(field):
     broken = game(2024, 1, "KC", "BUF") | {field: "NA"}
-    assert build_tables(both(2024, 1, "KC", "BUF"), [broken], [2024], 2) == Tables([], [], [], [])
+    usable = game(2024, 2, "MIA", "NE")
+    tables = build_tables(both(2024, 1, "KC", "BUF"), [broken, usable], [2024], 2)
+    assert tables[:3] == ([], [], []) and ids(dicts(tables, "upcoming")) == ["2024_02_MIA_NE"]
 
 
 def test_two_games_of_one_team_in_one_week_are_left_out():
@@ -543,6 +545,44 @@ def weekly(count, *, season=2024, score=DONE, day="2024-09-08", location="Home")
 
 def statistics(count, season=2024):
     return [r for w in range(1, count + 1) for r in both(season, w, "KC", "BUF")]
+
+
+NO_GAME_TYPE = "^no schedule row has a known game type$"
+
+
+def without_game_type(games):
+    return [{name: value for name, value in g.items() if name != "game_type"} for g in games]
+
+
+@pytest.mark.parametrize("with_league", [True, False])
+@pytest.mark.parametrize("unusable", [
+    pytest.param(without_game_type(weekly(3)), id="column dropped"),
+    pytest.param([g | {"game_type": ""} for g in weekly(3)], id="blank"),
+    pytest.param([g | {"game_type": kind} for g, kind in zip(weekly(3), ("PRE", "reg", "NA"))], id="unknown"),
+])
+def test_guard_on_a_schedule_without_a_known_game_type(unusable, with_league):
+    def build(games):
+        return build_tables(statistics(4) if with_league else None, games, [2024], 2)
+
+    with pytest.raises(MatchupError, match=NO_GAME_TYPE):
+        build(unusable)
+    # One usable row is enough, wherever it stands; the others are ignored.
+    usable = game(2024, 4, "KC", "BUF", None, "2024-09-29")
+    for games in ([usable, *unusable], [*unusable, usable]):
+        tables = build(games)
+        assert ids(dicts(tables, "upcoming")) == ["2024_04_KC_BUF"]
+        assert len(tables.team_games) == (2 if with_league else 0)
+
+
+def test_the_game_type_guard_comes_first():
+    """41 D/ST team-games without a published game break rule 4 as well."""
+    with pytest.raises(MatchupError, match=NO_GAME_TYPE):
+        build_tables(statistics(41), without_game_type(weekly(41, day="", location="")), [2024], 2)
+
+
+@pytest.mark.parametrize("players", [None, []])
+def test_an_empty_schedule_is_not_a_damaged_one(players):
+    assert build_tables(players, [], [2024], 2) == Tables([], [], [], [])
 
 
 GUARDED = [
