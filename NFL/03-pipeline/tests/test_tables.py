@@ -209,8 +209,8 @@ def test_no_tables_without_the_option(mini, tmp_path):
 
 def test_tables_version_constant_is_on_its_own_line():
     src = Path(export_xlsx.__file__).read_text(encoding="utf-8")
-    assert re.search(r'^TABLES_VERSION = "1"', src, re.M)
-    assert export_xlsx.TABLES_VERSION == "1"
+    assert re.search(r'^TABLES_VERSION = "2"', src, re.M)
+    assert export_xlsx.TABLES_VERSION == "2"
     lines = src.splitlines()
     i = next(n for n, line in enumerate(lines) if line.startswith("WORKBOOK_VERSION = "))
     assert lines[i + 1].startswith('TABLES_VERSION = "')
@@ -218,7 +218,8 @@ def test_tables_version_constant_is_on_its_own_line():
 
 # 7. Power Query text ---------------------------------------------------------------------------------
 
-M_FILES = {"PlayerGames": PLAYER, "SeasonTotals": TOTALS}
+M_FILES = {"PlayerGames": PLAYER, "SeasonTotals": TOTALS}         # the four matchup queries: test_compare_sheet.py
+QUERY_NAMES = [*M_FILES, "Upcoming", "TeamGames", "TeamSeason", "TopPlayersVsOpp"]
 
 
 @pytest.mark.parametrize("name", sorted(M_FILES))
@@ -239,7 +240,7 @@ def test_power_query_text_reads_only_the_release_asset(name):
 
 def test_type_lists_name_real_columns_and_the_rest_is_numeric(mini, tmp_path):
     _, tables = both(mini.data, tmp_path)
-    for name, asset, whole, text in ((q[0], M_FILES[q[0]], q[3], q[4]) for q in refresh_workbook.QUERIES):
+    for name, asset, whole, text in ((q[0], M_FILES[q[0]], q[3], q[4]) for q in refresh_workbook.QUERIES if q[0] in M_FILES):
         header, rows = read_csv(tables / asset)
         m = refresh_workbook.read_m(name + ".m")
         for names in (whole, text):
@@ -290,25 +291,27 @@ def test_refresh_workbook_hidden_names_bind_each_query_table_to_its_range(refres
     z = zipfile.ZipFile(refresh)
     wb = minidom.parseString(z.read("xl/workbook.xml")).documentElement
     sheets = [s.getAttribute("name") for s in wb.getElementsByTagName("sheet")]
-    dn = {d.getAttribute("name"): d for d in wb.getElementsByTagName("definedName")}
-    assert sorted(dn) == ["ExternalData_1", "ExternalData_2"]                # unique, one per query table
+    dn = {d.getAttribute("name"): d for d in wb.getElementsByTagName("definedName") if d.getAttribute("localSheetId")}
+    external = [f"ExternalData_{k}" for k in range(1, 7)]
+    assert sorted(dn) == external                                            # unique, one per query table
     qnames = []
-    for k, name in ((1, "PlayerGames"), (2, "SeasonTotals")):
+    for k, name in enumerate(QUERY_NAMES, start=1):
         d = dn[f"ExternalData_{k}"]
         t = minidom.parseString(z.read(f"xl/tables/table{k}.xml")).documentElement
         assert d.getAttribute("hidden") == "1"
         assert sheets[int(d.getAttribute("localSheetId"))] == name           # zero-based sheet index
         assert d.firstChild.data == f"{name}!$A$1:${re.match(r'A1:([A-Z]+)2', t.getAttribute('ref')).group(1)}$2"
         qnames.append(minidom.parseString(z.read(f"xl/queryTables/queryTable{k}.xml")).documentElement.getAttribute("name"))
-    assert qnames == ["ExternalData_1", "ExternalData_2"]
-    ids = [minidom.parseString(z.read(f"xl/tables/table{k}.xml")).documentElement.getAttribute("id") for k in (1, 2)]
-    assert len(set(ids)) == 2
+    assert qnames == external
+    ids = [minidom.parseString(z.read(f"xl/tables/table{k}.xml")).documentElement.getAttribute("id") for k in range(1, 7)]
+    assert len(set(ids)) == 6
 
 
 # The refresh workbook is the same file for every data version, so its bytes may change only together with
 # TABLES_VERSION (CONTRACTS.md 13.6). This digest covers every part's name and uncompressed bytes (the zip's
 # compression is left out on purpose: it can differ between zlib builds, the content cannot).
-REFRESH_PINS = {"1": "c2f9f141dc7870fd3306a3ef222782d67ecb7991293ee452c697a3a10c2869c1"}
+REFRESH_PINS = {"1": "c2f9f141dc7870fd3306a3ef222782d67ecb7991293ee452c697a3a10c2869c1",
+                "2": "b024e61f1fc83a1f0603b7ff5094d6603afb9f8cd40c8b3f60df92134e4d525d"}
 
 
 def parts_digest(path: Path) -> str:
@@ -323,7 +326,7 @@ def test_refresh_workbook_changes_only_with_tables_version(refresh):
     got = parts_digest(refresh)
     want = REFRESH_PINS.get(export_xlsx.TABLES_VERSION)
     assert want == got, (
-        f"The refresh workbook's content (the generator in nflpipe/refresh_workbook.py, or the text of nflpipe/pq/*.m) "
+        f"The refresh workbook's content (the generator in nflpipe/refresh_workbook.py and compare_sheet.py, or the text of nflpipe/pq/*.m) "
         f"has changed (parts digest {got}) but TABLES_VERSION is still {export_xlsx.TABLES_VERSION!r}. Bump TABLES_VERSION in "
         f"nflpipe/export_xlsx.py and pin the new digest for the new version in REFRESH_PINS (CONTRACTS.md 13.6): "
         f"the published copy of this file is replaced only when the version changes.")
@@ -353,9 +356,9 @@ def test_refresh_workbook_structure(refresh):
                 assert posixpath.normpath(posixpath.join(base, r.getAttribute("Target"))) in names, (n, r.toxml())
     conn = {c.getAttribute("id"): c.getAttribute("name")
             for c in minidom.parseString(z.read("xl/connections.xml")).getElementsByTagName("connection")}
-    assert sorted(conn.values()) == ["Query - PlayerGames", "Query - SeasonTotals"]
+    assert sorted(conn.values()) == sorted(f"Query - {name}" for name in QUERY_NAMES)
     tables = []
-    for k, name in ((1, "PlayerGames"), (2, "SeasonTotals")):
+    for k, name in enumerate(QUERY_NAMES, start=1):
         t = minidom.parseString(z.read(f"xl/tables/table{k}.xml")).documentElement
         q = minidom.parseString(z.read(f"xl/queryTables/queryTable{k}.xml")).documentElement
         tc = [c.getAttribute("name") for c in t.getElementsByTagName("tableColumn")]
@@ -365,13 +368,13 @@ def test_refresh_workbook_structure(refresh):
         assert conn[q.getAttribute("connectionId")] == f"Query - {name}"
         assert q.getAttribute("name") == f"ExternalData_{k}"
         assert fill_target(z, name) == name                             # table name = query name = FillTarget
-        cells = minidom.parseString(z.read(f"xl/worksheets/sheet{k + 1}.xml")).getElementsByTagName("row")[0].getElementsByTagName("c")
+        cells = minidom.parseString(z.read(f"xl/worksheets/sheet{refresh_workbook.SHEETS[name]}.xml")).getElementsByTagName("row")[0].getElementsByTagName("c")
         assert len(cells) == len(tc)
         tables.append(name)
-    assert tables == ["PlayerGames", "SeasonTotals"]
+    assert tables == QUERY_NAMES
     wb = openpyxl.load_workbook(refresh)
-    assert wb.sheetnames == ["Start", "PlayerGames", "SeasonTotals"]
-    assert all(v is None for ws in (wb["PlayerGames"], wb["SeasonTotals"]) for r in ws.iter_rows(min_row=2, values_only=True) for v in r)
+    assert wb.sheetnames == ["Start", "Compare", "Lists", *QUERY_NAMES]
+    assert all(v is None for ws in (wb[name] for name in QUERY_NAMES) for r in ws.iter_rows(min_row=2, values_only=True) for v in r)
 
 
 def test_refresh_workbook_mashup_round_trip(refresh):
@@ -381,16 +384,15 @@ def test_refresh_workbook_mashup_round_trip(refresh):
     assert sorted(pz.namelist()) == ["Config/Package.xml", "Formulas/Section1.m", "[Content_Types].xml"]
     section = pz.read("Formulas/Section1.m").decode("utf-8")
     assert section.startswith("section Section1;\r\n") and "\n" not in section.replace("\r\n", "")
-    assert re.findall(r"^shared (\w+) = ", section, re.M) == ["PlayerGames", "SeasonTotals"]
+    assert re.findall(r"^shared (\w+) = ", section, re.M) == QUERY_NAMES
     flat = section.replace("\r\n", "\n")
-    for name in M_FILES:
+    for name in QUERY_NAMES:
         assert refresh_workbook.read_m(name + ".m").strip() in flat
     assert b"<FirewallEnabled>true</FirewallEnabled>" in perm
     ml = struct.unpack("<I", meta[4:8])[0]
     mx = meta[8:8 + ml].decode("utf-8-sig")
     minidom.parseString(mx.encode())
-    assert re.findall(r"<ItemPath>(.*?)</ItemPath>", mx) == ["", "Section1/PlayerGames", "Section1/SeasonTotals"] or \
-        re.findall(r"<ItemPath>(.*?)</ItemPath>", mx) == ["Section1/PlayerGames", "Section1/SeasonTotals"]
+    assert re.findall(r"<ItemPath>(.*?)</ItemPath>", mx) == [f"Section1/{name}" for name in QUERY_NAMES]
     assert bindings == b""
     item = z.read("customXml/itemProps1.xml").decode()
     assert "http://schemas.microsoft.com/DataMashup" in item
