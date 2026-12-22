@@ -1,0 +1,9 @@
+gate_id,gate,severity,result,detail
+TG-SUM,Team points add up,advisory,PASS,10 season(s): team points equal the sum of the counted player rows
+TG-MIRROR,Points allowed equal the opponent's points,advisory,PASS,2718 games: points allowed equal the opponent's points
+TG-KEY,"Two rows per game, as in the schedule, numbered in order",advisory,PASS,"2718 games with two rows each, as in the schedule; games of 32 teams numbered in order"
+TG-JOIN,Every player row belongs to one scheduled game,advisory,PASS,"70558 in-scope player rows, each in one scheduled game with the same opponent"
+TG-ROWS,Every played game has its team games,advisory,PASS,"5436 team-games, one per team defense row; no half-loaded game"
+TS-AVG,Season averages and ranks agree with the games,advisory,PASS,320 team-seasons and 10 league rows recomputed from the games
+PV-TOP,Top scorers agree with the player rows,advisory,PASS,20680 rows recomputed from the player rows
+UP-KEY,Upcoming games are open games,advisory,PASS,32 games
