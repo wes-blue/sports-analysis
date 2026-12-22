@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import copy
 import csv
+import io
 import re
 import shutil
+import sys
 from decimal import Decimal
 
 import matchup_world as mw
@@ -313,7 +315,13 @@ READER_DAMAGE = {
         [("POST" if v == "REG" else "REG") if c == "season_type" else v for c, v in zip(h, rows[0])], *rows[1:]]),
     "blank points": ("scored", last_points("")),
     "text points": ("scored", last_points("n/a")),
+    "NaN points": ("scored", last_points("NaN")),
 }
+
+
+for _kind in ("player_week", "scored"):
+    READER_DAMAGE[f"{_kind} row too short"] = (_kind, lambda h, rows: [*rows[:-1], rows[-1][:-1]])
+    READER_DAMAGE[f"{_kind} row too long"] = (_kind, lambda h, rows: [*rows[:-1], [*rows[-1], "9"]])
 
 
 @pytest.mark.parametrize("season", [P, C])
@@ -324,6 +332,13 @@ def test_the_reader_refuses_season_files_that_do_not_match(staged, damage, seaso
     with pytest.raises(matchup.MatchupError) as caught:
         list(run_module.read_player_games(staged, [P, C]))
     assert "/" not in str(caught.value) and "\n" not in str(caught.value)       # the message is published
+
+
+def test_the_reader_refuses_a_scored_file_without_the_points_column(staged):
+    path = staged.path(f"scored/scored_{C}.csv")
+    path.write_bytes(path.read_bytes().replace(f"FF_{LEAGUE}".encode(), b"FF_Other", 1))
+    with pytest.raises(matchup.MatchupError, match=f"^a column is missing from the season files of {C}$"):
+        list(run_module.read_player_games(staged, [P, C]))
 
 
 # ---- 2. a current run equals a full run ----------------------------------------------------
@@ -675,6 +690,58 @@ def test_a_failure_after_another_setting_keeps_the_tables(project, world, monkey
     assert contents(project, MATCHUP_FILES) == before
     assert_all_failed(project, "KeyError", KEPT)
     assert_settled(project)
+
+
+@pytest.mark.parametrize("module, name", [(matchup, "build_tables"), (matchup_gates, "evaluate")])
+def test_the_traceback_of_a_contained_failure_is_in_the_log(project, world, monkeypatch, capsys, module, name):
+    """The published text gives only the class of the error, so the log must hold the rest."""
+    def fail(*args, **kwargs):
+        raise KeyError(SECRET)
+    monkeypatch.setattr(module, name, fail)
+    assert project.run() == 0
+    log = capsys.readouterr().err
+    assert "Traceback" in log and SECRET in log
+
+
+def test_the_log_has_one_line_per_check(project, world, capsys):
+    assert project.run() == 0
+    printed = [line.split()[:2] for line in capsys.readouterr().out.splitlines()]
+    assert [words for words in printed if words and words[0] in GATE_IDS] == [[g, "PASS"] for g in GATE_IDS]
+
+
+def test_very_long_ids_in_a_finding_do_not_stop_the_run(project, world):
+    """Three ids of 400,000 characters would make one check text longer than the csv module reads."""
+    world.games.append(mw.schedule_row(f"{C}_03_NYJ_NE", C, "REG", 3, "NYJ", "NE", ""))
+    for game in world.games[-1], *map(world.game, WEEK_3):
+        game.update(game_id=game["game_id"] + "x" * 400_000, gameday="bad")
+    world.apply()
+    assert project.run() == 0
+    assert findings(project) == {"UP-KEY": "WARN"}
+    detail = matchup_results(project)["UP-KEY"]["detail"]
+    assert detail.startswith("3 problem(s): ") and len(detail) < 700
+    assert_settled(project)
+
+
+def test_an_output_that_cannot_encode_a_text_does_not_stop_the_run(project, world, monkeypatch):
+    world.game(WEEK_3[0]).update(game_id="\u0141\u00f3d\u017a", gameday="bad")
+    world.apply()
+    raw = io.BytesIO()
+    with monkeypatch.context() as patch:
+        patch.setattr(sys, "stdout", io.TextIOWrapper(raw, encoding="cp1252"))
+        assert project.run() == 0
+        sys.stdout.flush()
+        assert b"\\u0141\xf3d\\u017a (date bad is not valid)" in raw.getvalue()
+    assert "\u0141\u00f3d\u017a (date bad" in matchup_results(project)["UP-KEY"]["detail"]     # published as it is
+
+
+# The manifest kind and season of every sort of published file.
+@pytest.mark.parametrize("relative, expected", [
+    ("player_week/player_week_2024.csv", ("player_week", "2024")), ("scored/scored_2024.csv", ("scored", "2024")),
+    ("long_td/long_td_2024.csv", ("long_td", "2024")), ("config/leagues.csv", ("config", "")),
+    (CHECKS, ("checks", "")), (UPCOMING, ("matchup", "")), ("status.csv", ("status", "")),
+])
+def test_manifest_kind(relative, expected):
+    assert run_module.manifest_kind(relative) == expected
 
 
 # ---- 10. a misaligned scored file ----------------------------------------------------------

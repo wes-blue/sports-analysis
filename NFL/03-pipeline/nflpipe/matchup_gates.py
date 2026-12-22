@@ -50,6 +50,7 @@ SUM_TOLERANCE = Decimal("0.005")
 PART_BUCKETS = ("qb", "rb", "wr", "te", "k")               # the parts of "off"
 SHOWN_PROBLEMS = 3
 VALUE_LENGTH = 40                                           # longest input value quoted in a text
+ITEM_LENGTH = 200                                           # longest problem item: ids come from upstream unchecked
 SCHEDULE_COLUMNS = ("game_id", "season", "game_type", "week", "away_team", "away_score", "home_team", "home_score",
                     "gameday", "gametime", "location")
 RESULT_FACING = {"W": "L", "L": "W", "T": "T", "": ""}
@@ -123,12 +124,14 @@ def _one_line(text) -> str:
     return " ".join(str(text).split())
 
 
+def _cut(text: str, length: int) -> str:
+    return text if len(text) <= length else text[:length] + "..."
+
+
 def _show(value) -> str:
     """A value as quoted in a problem text."""
     text = _one_line("" if value is None else f"{value:f}" if isinstance(value, Decimal) else value)
-    if not text:
-        return "blank"
-    return text if len(text) <= VALUE_LENGTH else text[:VALUE_LENGTH] + "..."
+    return _cut(text, VALUE_LENGTH) or "blank"
 
 
 def _differs(what: str, value, expected) -> str:
@@ -457,11 +460,12 @@ def _check_rows(inputs: _Inputs) -> Finding:
     published = {r["game_id"] for r in table}
     window = set(inputs.context.seasons)
     for game in inputs.schedule:
-        if game.season not in window or game.game_id in published:
+        if game.season not in window:
             continue
         keys = [game.team_key(game.away), game.team_key(game.home)]
-        if any(key in defense or key in players for key in keys):
-            loaded = sum(key in defense and key in players for key in keys)
+        loaded = sum(key in defense and key in players for key in keys)
+        started = any(key in defense or key in players for key in keys)
+        if loaded < 2 if game.game_id in published else started:
             problems.append(f"{game.game_id} ({loaded} of 2 teams loaded)")
     return problems, f"{len(table)} team-games, one per team defense row; no half-loaded game"
 
@@ -652,7 +656,8 @@ WITHOUT_LEAGUE = ("UP-KEY",)                                # checks that need n
 def _problem_text(problems: list[str]) -> str:
     items = sorted({_one_line(p) for p in problems})
     more = f" (+{len(items) - SHOWN_PROBLEMS} more)" if len(items) > SHOWN_PROBLEMS else ""
-    return f"{len(items)} problem(s): {'; '.join(items[:SHOWN_PROBLEMS])}{more}"
+    shown = "; ".join(_cut(item, ITEM_LENGTH) for item in items[:SHOWN_PROBLEMS])
+    return f"{len(items)} problem(s): {shown}{more}"
 
 
 def evaluate(context: MatchupContext) -> list[GateResult]:

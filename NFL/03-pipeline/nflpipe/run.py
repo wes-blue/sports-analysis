@@ -6,7 +6,8 @@ Flow of one run
 3. Decide which seasons to rebuild (``--seasons``; for ``current`` also drifted seasons).
 4. Build the complete candidate 04-data in a staging folder: rebuilt seasons from
    upstream, the other seasons copied unchanged from 04-data. The matchup tables are then built
-   from the staged season files, with their own advisory checks; a failure there never stops the run.
+   from the staged season files, with their own advisory checks; a failure in building or checking
+   them never stops the run.
 5. Run the gates. A blocking failure is a HOLD: exit 4, 04-data untouched.
 6. If no substantive file changed: SKIP, exit 3, 04-data untouched.
 7. Otherwise write status.csv, run_log.csv and manifest.csv and copy the changed files
@@ -83,7 +84,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 
 def say(message: str) -> None:
-    print(message, flush=True)
+    """Print one line. A character the output cannot encode is escaped: a log line must not stop a run."""
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    print(message.encode(encoding, "backslashreplace").decode(encoding), flush=True)
 
 
 # ---- state of one run ----------------------------------------------------------------------
@@ -452,7 +455,11 @@ def keep_matchup(state: RunState, league_active: bool) -> str:
 
 
 def stage_matchup(state: RunState) -> None:
-    """Build, stage and check the matchup tables. No failure in here may stop the main data."""
+    """Build, stage and check the matchup tables.
+
+    A failure in building or checking them does not stop the main data. An error while writing or copying
+    the staged files does, like any other file error.
+    """
     stage, config = state.stage, state.config
     league_active = any(lg.name == matchup.LEAGUE_NAME for lg in config.active_leagues)
     try:

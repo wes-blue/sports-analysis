@@ -59,7 +59,7 @@ def assert_publishable(detail: str, project, anchor: str) -> None:
     assert detail and len(detail.splitlines()) == 1 and "\t" not in detail
     assert str(project.root) not in detail and "\\" not in detail
     assert not re.search(r"(^|[\s('\"])/\w|\w+/\w+[/.]|(matchup|checks|scored|player_week|04-data)/", detail), detail
-    assert anchor not in detail
+    assert not anchor or anchor not in detail                  # there may be no anchor date at all
 
 
 def run_damaged(project, monkeypatch, damage: Callable | None = None) -> dict[str, dict[str, str]]:
@@ -262,9 +262,11 @@ class Case(NamedTuple):
 ALL_POINTS = [f"{side}_{b}" for side in ("ff", "ffa") for b in BUCKETS]
 
 TG_SUM = [
-    # BUF gets one more point everywhere it is stated, so only the season total and the averages are wrong.
-    Case("season total", "TG-SUM", both(tg(TIE, "BUF", plus("ff_qb", "ff_off", "ff_total")),
-                                        tg(TIE, "MIA", plus("ffa_qb", "ffa_off", "ffa_total"))), (str(C),), {"TS-AVG"}),
+    # BUF's points change everywhere they are stated, so only the season total and the averages are wrong.
+    *(Case(f"season total too {name}", "TG-SUM", both(
+        tg(TIE, "BUF", plus("ff_qb", "ff_off", "ff_total", by=by)),
+        tg(TIE, "MIA", plus("ffa_qb", "ffa_off", "ffa_total", by=by))), (f"{C} total",), {"TS-AVG"})
+      for name, by in (("high", 1), ("low", -1))),
     *(Case(f"{side}_off, {part}", "TG-SUM", tg(TIE, "BUF", plus(f"{side}_{part}")), (TIE, "BUF", f"{side}_off"),
            {"TG-MIRROR", "TS-AVG"}) for side in ("ff", "ffa") for part in BUCKETS[:5]),
     *(Case(f"{side}_total", "TG-SUM", tg(TIE, "BUF", plus(f"{side}_dst")), (TIE, "BUF", f"{side}_total"),
@@ -336,7 +338,7 @@ TG_KEY = [
                                  ("on two lines", "Ho\nme", "Ho me"))),
     # The table is blank, as the rules ask for an invalid date, so only the schedule is at fault.
     *(Case(f"f: date {name}", "TG-KEY", both(schedule(WEEK_1, gameday=value), tg(WEEK_1, None, {"game_date": ""})),
-           (WEEK_1, "date"))
+           (f"{WEEK_1} (date {value or 'blank'} is not valid)",))
       for name, value in (("blank", ""), ("not a date", "TBD"), ("not in the calendar", f"{C}-02-30"),
                           ("other form", f"{C}0910"), ("year before", f"{C - 1}-09-10"),
                           ("two years on", f"{C + 2}-09-10"))),
@@ -364,6 +366,10 @@ TG_ROWS = [
     Case("b: played game left out", "TG-ROWS", both(drop(TEAM_GAMES, game_id=TIE),
                                                     change(SEASONS, {"season": C}, plus("dst_rows", by=-2))),
          (f"{TIE} (2 of 2 teams loaded)",), {"TS-AVG", "PV-TOP"}),
+    # The game is published although MIA has only its team defense row; the season count agrees.
+    Case("published game that is half loaded", "TG-ROWS", rows_of(season_file("player_week", C), lambda rows: [
+        r for r in rows if r["team"] != "MIA" or r["position"] == "DST"]), (f"{TIE} (1 of 2 teams loaded)",),
+         {"TG-SUM", "PV-TOP"}),
 ]
 
 
@@ -442,7 +448,7 @@ UP_KEY = [
     Case("f: label with a week it does not need", "UP-KEY", up(BUF_KC, {"label": "BUF at KC (week 3)"}),
          (BUF_KC, "label", "week 3")),
     Case("g: date not valid", "UP-KEY", both(schedule(BUF_KC, gameday="TBD"), up(BUF_KC, {"game_date": ""})),
-         (BUF_KC, "date", "TBD")),
+         (f"{BUF_KC} (date TBD is not valid)",)),
     Case("h: order", "UP-KEY", rows_of(UPCOMING, swap_first_two), (OPEN_GAME, "order")),
     # Without a date the game belongs at the end, not first.
     Case("h: blank date first", "UP-KEY", both(schedule(BUF_KC, gameday=""), up(BUF_KC, {"game_date": ""}),
@@ -475,6 +481,14 @@ def test_problem_text_counts_all_and_shows_the_first_three(project, world, monke
     assert [item.split()[0] for item in problem_items(detail)] == [WEEK_1, WEEK_1, TIE]
 
 
+def test_a_problem_item_is_cut_at_200_characters(project, world, monkeypatch):
+    """Ids come from upstream unchecked. The cut comes after counting, so items that then look alike still count."""
+    ids = [f"{'x' * 300}{n}" for n in range(4)]
+    rows = run_damaged(project, monkeypatch, rows_of(UPCOMING, lambda rows: rows + [
+        rows[-1] | {"game_id": i, "label": i, "week": "3"} for i in ids]))
+    assert rows["UP-KEY"]["detail"] == f"8 problem(s): {'; '.join(['x' * 200 + '...'] * 3)} (+5 more)"
+
+
 # ---- what must not warn ----------------------------------------------------------------------
 
 def test_points_within_the_tolerance_pass_the_sum(project, world, monkeypatch):
@@ -505,6 +519,34 @@ def test_top_scorers_beyond_five_and_equal_totals_pass(project, world, monkeypat
     assert outcome(rows) == {}
     listed = [r["player_id"] for r in read_table(project.data / TOP) if r["key"].startswith("BUF|MIA|RB|")]
     assert listed == ids[:5]
+
+
+def test_ranking_goes_by_points_and_the_name_is_the_latest(project, world, monkeypatch):
+    """A second BUF quarterback has the lower id and fewer points. KC's quarterback has a new name in his last game."""
+    world.players[C].append(player("00-0000000", 2, "BUF", "MIA", passing_yards=25, name="B. Ackup", position="QB",
+                                   position_group="QB"))
+    next(r for r in world.players[C] if (r["pid"], r["week"]) == (QB1, 2))["name"] = "New Name"
+    world.apply()
+    rows = run_damaged(project, monkeypatch)
+    listed = [(r["player_id"], r["player_display_name"]) for r in read_table(project.data / TOP)
+              if r["position_group"] == "QB" and r["team"] in ("BUF", "KC")]
+    assert listed == [(QB2, "B. Uffalo"), ("00-0000000", "B. Ackup"), (QB1, "New Name")]
+    assert outcome(rows) == {}
+
+
+def test_a_moved_game_is_numbered_by_date_and_passes(project, world, monkeypatch):
+    """Week 1 is played after week 2. The last scored week is still week 2, dated 17 September, so an unscored week-1
+    game of that day is not stale, although another week-1 game has a score of the 25th."""
+    world.add_stale_game()
+    world.game(STALE_GAME)["gameday"] = f"{C}-09-17"
+    world.game(WEEK_1)["gameday"] = f"{C}-09-25"
+    world.apply()
+    rows = run_damaged(project, monkeypatch)
+    numbers = {r["game_id"]: r["season_game_no"] for r in read_table(project.data / TEAM_GAMES)
+               if r["season"] == str(C) and r["team"] == "KC"}
+    assert numbers == {OPEN_GAME: "1", WEEK_1: "2"}
+    assert STALE_GAME in {r["game_id"] for r in read_table(project.data / UPCOMING)}
+    assert outcome(rows) == {}
 
 
 def test_odd_location_of_a_game_that_is_not_published_passes(project, world, monkeypatch):
@@ -553,6 +595,45 @@ def test_stale_games_are_neither_expected_nor_reported(project, world, monkeypat
     world.apply()
     rows = run_damaged(project, monkeypatch)
     assert outcome(rows) == {}
+
+
+def test_the_anchor_date_is_the_latest_of_its_week(project, world, monkeypatch):
+    """Week 2 has final scores on the 17th and the 18th, so a week-1 game of the 17th is stale."""
+    world.finish(OPEN_GAME, 21, 14).add_stale_game()
+    world.game(STALE_GAME)["gameday"] = f"{C}-09-17"
+    world.apply()
+    rows = run_damaged(project, monkeypatch)
+    assert STALE_GAME not in {r["game_id"] for r in read_table(project.data / UPCOMING)}
+    assert outcome(rows) == {}
+
+
+def test_without_an_anchor_date_an_undated_earlier_game_is_stale(project, world, monkeypatch):
+    """The tie is the only final game of the last scored week. Its blank date is TG-KEY's to report."""
+    world.add_stale_game()
+    world.game(STALE_GAME)["gameday"] = world.game(TIE)["gameday"] = ""
+    world.apply()
+    rows = run_damaged(project, monkeypatch)
+    assert STALE_GAME not in {r["game_id"] for r in read_table(project.data / UPCOMING)}
+    assert outcome(rows) == {"TG-KEY": "WARN"}
+
+
+def test_an_unscored_game_of_the_last_scored_week_is_never_stale(project, world, monkeypatch):
+    world.game(OPEN_GAME)["gameday"] = f"{C}-09-16"           # a day before the tie
+    world.apply()
+    rows = run_damaged(project, monkeypatch)
+    assert OPEN_GAME in {r["game_id"] for r in read_table(project.data / UPCOMING)}
+    assert outcome(rows) == {}
+
+
+def test_an_unknown_game_type_is_ignored(project, world, monkeypatch):
+    world.games.append(schedule_row(f"{C}_03_NYJ_NE", C, "PRE", 3, "NYJ", "NE", f"{C}-09-24"))
+    world.apply()
+    assert outcome(run_damaged(project, monkeypatch)) == {}
+
+
+@pytest.mark.parametrize("side", ["away_score", "home_score"])
+def test_one_score_of_two_is_no_final_score(project, world, monkeypatch, side):
+    assert outcome(run_damaged(project, monkeypatch, schedule(BUF_KC, **{side: 3}))) == {}
 
 
 @pytest.mark.parametrize("day", ["17", "20"], ids=["on the anchor date", "after it"])

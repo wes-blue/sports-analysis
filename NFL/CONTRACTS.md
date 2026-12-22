@@ -183,7 +183,7 @@ The position is the one nflverse lists for the player now, not his role in that 
 - A player used in another role counts under his listed position. Taysom Hill is a `TE`, so his 2020 starts at quarterback are in `ff_te`, and `ff_qb` is 0 for New Orleans in those games.
 - When nflverse changes a player's position, his old rows move to the other position, or drop out, when their season is next rebuilt. No check can see this.
 
-**Matching players to games.** `player_week` and `scored` have no `game_id`. To find the players of a team-game, match on `season`, `week` and `team`. The tables are built with the same key. The opponent and the season type come from the schedule. If one team ever had two games in the same week, the key would be ambiguous, and every game that involves that team and week would be left out of the first three tables.
+**Matching players to games.** `player_week` and `scored` have no `game_id`. To find the players of a team-game, match on `season`, `week` and `team`. The tables are built with the same key. The opponent and the season type come from the schedule. If one team ever had two games in the same week, the key would be ambiguous, and every game that involves that team and week would be left out of the first three tables. A game that lists the same team twice counts as two games of that team.
 
 **Which games are in `team_games`.** A team-game is *loaded* when `player_week` has its D/ST row **and** at least one row that counts as `qb`, `rb`, `wr`, `te` or `k`. A game is published, always with two rows, when its season is in the window and both of its team-games are loaded.
 
@@ -233,7 +233,7 @@ A season is included when `team_games` has `REG` rows for it, and a team when it
 |---|---|---|
 | 1 | `season` | Season year |
 | 2 | `team` | Team code, or `LEAGUE` |
-| 3 | `games` | The team's `REG` rows in `team_games`. For `LEAGUE`: the `REG` rows of all teams, so each game counts twice (512 or 544 in a full season) |
+| 3 | `games` | The team's `REG` rows in `team_games`. For `LEAGUE`: the `REG` rows of all teams, so each game counts twice (512 up to 2020 and 544 from 2021 when every game is played; 542 in 2022, when one game was cancelled) |
 | 4–35 | `ff_<b>_avg`, `ff_<b>_rank`, `ffa_<b>_avg`, `ffa_<b>_rank` for each `<b>` in `qb, rb, wr, te, k, dst, off, total` | Average per game, and its rank |
 
 Header and a sample `LEAGUE` row:
@@ -299,11 +299,11 @@ season,week,season_type,game_type,game_id,game_date,game_time,away,home,neutral,
 ```
 
 Which games are listed is decided from the schedule alone, for every season in it (not only the window) and without reading a clock:
-1. The **anchor week** is the highest `season, week` with a final game. The **anchor date** is the latest valid date among the final games of that week.
-2. The **candidates** are the unscored games between two different teams of the 32 that are not stale. A game is **stale** when its `season, week` is lower than the anchor week **and** its date is blank or earlier than the anchor date. When no game is final, nothing is stale.
+1. The **anchor week** is the highest `season, week` with a final game. The **anchor date** is the latest valid date among the final games of that week; it can be missing.
+2. The **candidates** are the unscored games between two different teams of the 32 that are not stale. A game is **stale** when its `season, week` is lower than the anchor week **and** its date is blank or earlier than the anchor date. When no final game of the anchor week has a valid date, only undated games of earlier weeks are stale. When no game is final, nothing is stale.
 3. The **open week** is the lowest `season, week` among the candidates, and the **next week** is the next higher one, if there is one. The file holds the candidates of those two weeks.
 
-So a cancelled game leaves the list once a game of a later week has its score. A game postponed to a later date stays, under its old week number. A playoff game appears once both teams are known. After the Super Bowl the file holds only its header, until the next season's schedule is published.
+So a cancelled game leaves the list once a game of a later week has its score. A game postponed to a later date stays, under its old week number. A playoff game appears once both teams are known. Between playoff rounds the file can therefore hold only its header, until nflverse lists the next games and a later run publishes them. After the Super Bowl the file holds only its header, until the next season's schedule is published.
 
 #### Comparing D/ST points
 
@@ -315,7 +315,7 @@ So a cancelled game leaves the list once a game of a later week has its score. A
 - Every run builds all four tables from the complete set of season files, rebuilt and kept, and from the schedule it has just downloaded. Equal season files and an equal schedule give identical bytes, whichever seasons were rebuilt. `player_week` and `scored` are read side by side; a difference in their keys, or a score that is blank or not a number, stops the build of the tables.
 - They are ordinary data files: a change in any of them, or in `checks/matchup_gates.csv`, makes a run PUBLISH. `resolve` does not look at the schedule for this, so a moved kickoff or a late final score alone does not start a scheduled weekly run. It is picked up by the next run that starts.
 - **Corrected history.** When nflverse corrects an old game, its rows change when that season is rebuilt. One exception: a final score corrected only in the schedule reaches `points_for`, `points_against` and `result` at once, but `ff_dst` and the values that contain it only when that season is next rebuilt, at the latest in the monthly run. Until then the row shows the new score beside D/ST points computed from the old one.
-- **`ESPN_League` is not active** (renamed or switched off in `leagues.csv`): the first three files hold only their header, `upcoming.csv` is built as usual, and the checks say "not applicable".
+- **`ESPN_League` is not active** (renamed or switched off in `leagues.csv`): the first three files hold only their header, `upcoming.csv` is built as usual, and all checks except UP-KEY say "not applicable" (`WARN`).
 
 **Input guard.** A renamed or damaged schedule column must not overwrite good tables. The build stops when any of these is true. Rules 1 to 4 look at the window, rule 5 at the whole schedule:
 1. more than 20 final games have no valid date;
@@ -328,7 +328,7 @@ Rules 1, 2 and 5 apply with or without the league. Rule 5 has no limit: one read
 
 **When the build fails,** for the guard or any other reason, the run goes on and publishes everything else:
 - The last published copy of the four files is kept, and all eight checks of §6 say `FAIL` with the reason.
-- If the rules of `ESPN_League` or the season types have changed since the last publish, the three points tables are emptied to their header instead, because old points must not stand beside new rules. `upcoming.csv` is still kept. If the build then fails again under the same rules, the files kept are those header-only ones, and the checks say that the last published copy is kept.
+- If the rules of `ESPN_League` or the season types have changed, or the league was switched on or off, since the last publish, the three points tables are emptied to their header instead, because old points must not stand beside new rules. `upcoming.csv` is still kept. If the build then fails again under the same rules, the files kept are those header-only ones, and the checks say that the last published copy is kept. A changed `RoundDecimals` or a moved window does not empty the tables, so until the next successful build the kept copy can show the old rounding or the old seasons.
 - A file that was never published is not created.
 - The failure does not turn the run red, raises no alert and is not retried by itself. The next attempt comes with the next run that starts.
 
@@ -365,7 +365,7 @@ A run publishes only when no **blocking** gate fails. Advisory gates publish wit
 | PV-TOP | `top_players_vs_opp` equals the top 5 recomputed from the counted player rows, `key` is well formed, and no player has more games than the two teams have meetings. | advisory |
 | UP-KEY | `upcoming` holds exactly the games the rule in §5.6 gives, without a final score, in order, at most two weeks, with unique `game_id` and `label` and every value as in the schedule. Listed dates are valid or blank. No open regular-season game has an unknown team code. | advisory |
 
-The checks read the same positions and the same schedule as the tables, so they cannot detect a plausible but wrong value in those sources.
+The checks read the same positions and the same schedule as the tables, so they cannot detect a plausible but wrong value in those sources. The checks share the builder's constants (file paths, bucket names and order, positions, number of ranks, franchises, game types, league name). A wrong constant is caught by the unit tests, not by the checks.
 
 ## 7. Command line: `03-pipeline/`
 

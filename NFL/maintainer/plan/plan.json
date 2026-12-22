@@ -1412,12 +1412,12 @@
     },
     {
       "id": "FR-61",
-      "requirement": "Bad schedule data cannot silently overwrite good matchup tables: the build stops, and FR-60 applies, when more than 20 final games have no valid date, more than 20 have an unknown location, more than 20 published games have no final score, or more than 40 D/ST team-games are not in a published game.",
+      "requirement": "Bad schedule data cannot silently overwrite good matchup tables: the build stops, and FR-60 applies, when more than 20 final games have no valid date, more than 20 have an unknown location, more than 20 published games have no final score, more than 40 D/ST team-games are not in a published game, or when the schedule has rows but none with a numeric season and week and a known game type.",
       "type": "Functional",
       "priority": "Must",
       "source": "D-063; NFL/maintainer/research/3.006-build-a-spec.md",
       "target_version": "3.006",
-      "acceptance_criteria": "For each rule a test shows that the limit itself passes and one more stops the build; roadmap 3.006 (A11); control C-42.",
+      "acceptance_criteria": "For each of the four rules with a limit, a test shows that the limit itself passes and one more stops the build; for the fifth, a schedule with no usable row stops it and one usable row does not; roadmap 3.006 (A11); control C-42.",
       "status": "In progress"
     },
     {
@@ -2690,7 +2690,7 @@
       "title": "upcoming.csv lags schedule changes",
       "detail": "A run starts when statistics change, not when the schedule does. A kickoff moved after the week's last run, or a score that arrives alone, shows only after the next run: about a week in season, up to a month in the off-season. Games the league has not scheduled yet carry placeholder times.",
       "rating": "Low",
-      "response": "Accepted (D-063): the file always holds the open week and the next one, so it does not run empty between runs. The documents say that dates are as listed at the last publish and that a listed game may already have been played.",
+      "response": "Accepted (D-063): the file always holds the open week and the next one, so it does not run empty between runs, except between playoff rounds, when it can be empty until nflverse lists the next games and a later run publishes them. The documents say that dates are as listed at the last publish and that a listed game may already have been played.",
       "owner": "Orchestrator",
       "target_version": "3.006",
       "status": "Accepted"

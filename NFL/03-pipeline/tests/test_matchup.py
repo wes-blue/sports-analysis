@@ -165,6 +165,13 @@ def test_schedule_rows_without_season_or_week_are_skipped(field):
     assert tables[:3] == ([], [], []) and ids(dicts(tables, "upcoming")) == ["2024_02_MIA_NE"]
 
 
+def test_spaces_around_schedule_values_do_not_matter():
+    clean = game(2024, 1, "OAK", "BUF", None, "2024-09-08", location="Neutral")
+    spaced = {name: f" {value} " for name, value in clean.items()}
+    assert upcoming([spaced]) == upcoming([clean])
+    assert [r["label"] for r in upcoming([spaced])] == ["LV v BUF (neutral)"]
+
+
 def test_two_games_of_one_team_in_one_week_are_left_out():
     games = [game(2024, 1, "KC", "BUF", (1, 2)), game(2024, 1, "MIA", "KC", (1, 2)), game(2024, 1, "NYJ", "NE", (1, 2))]
     players = both(2024, 1, "KC", "BUF") + side(2024, 1, "MIA", "KC") + both(2024, 1, "NYJ", "NE")
@@ -266,6 +273,12 @@ def test_undated_game_is_numbered_first_in_its_season():
     assert [(r["week"], r["team_game_no"]) for r in rows if r["team"] == "KC"] == [(1, 2), (2, 1)]
 
 
+def test_undated_game_is_numbered_after_the_season_before():
+    games = [game(2023, 1, "KC", "BUF", (1, 2), "2023-09-10"), game(2024, 1, "KC", "BUF", (1, 2), "")]
+    rows = team_games(both(2023, 1, "KC", "BUF") + both(2024, 1, "KC", "BUF"), games, [2023, 2024])
+    assert [(r["season"], r["team_game_no"]) for r in rows if r["team"] == "KC"] == [(2023, 1), (2024, 2)]
+
+
 def test_playoff_round_comes_from_the_game_type():
     games = [game(2024, 2, "KC", "SF", (25, 22), "2024-09-15", kind="SB", location="Neutral")]
     tables = build_tables(both(2024, 2, "KC", "SF"), games, [2024], 2)
@@ -303,6 +316,20 @@ def test_average_on_a_half_rounds_away_from_zero(sign, average):
 def test_decimals_setting():
     tables = build_tables(both(2024, 1, "KC", "BUF", "1.25"), [game(2024, 1, "KC", "BUF", (1, 2))], [2024], 1)
     assert dicts(tables, "team_games")[1]["ff_qb"] == 1.3
+
+
+def test_values_are_rounded_once_from_their_unrounded_total():
+    """Points with more decimals than the output: nothing is rounded before it is added or averaged."""
+    games = [game(2024, w, "KC", "BUF", (1, 2)) for w in (1, 2)]
+    players = [r for w, points in ((1, "0.004"), (2, "0.005")) for team, other in (("KC", "BUF"), ("BUF", "KC"))
+               for r in side(2024, w, team, other, points, "0.006") + [player(2024, w, team, other, "rb", "0.004")]]
+    tables = build_tables(players, games, [2024], 2)
+    kc = dicts(tables, "team_games")[1]                                  # week 1: 0.008 and 0.014
+    assert (kc["ff_qb"], kc["ff_rb"], kc["ff_dst"], kc["ff_off"], kc["ff_total"]) == (0, 0, 0.01, 0.01, 0.01)
+    for row in dicts(tables, "team_season"):
+        assert row["ff_qb_avg"] == row["ffa_qb_avg"] == 0                # 0.009 / 2, not 0.01 / 2
+    top = dicts(tables, "top_players_vs_opp")[0]
+    assert (top["ff_sum"], top["ff_avg"]) == (0.01, 0)
 
 
 # --- team seasons -----------------------------------------------------------------------------
@@ -465,6 +492,18 @@ def test_postponed_game_dated_on_or_after_the_anchor_date_is_kept(day):
     assert sorted(ids(listed)) == ["2024_10_ATL_IND", "2024_11_SEA_SF"]
 
 
+def test_the_anchor_date_is_the_latest_of_its_week():
+    """Week 11 has final scores on 14 and 17 November, so a week-10 game of the 15th is stale."""
+    games = cancelled("2024-11-15") + [game(2024, 11, "PHI", "WAS", DONE, "2024-11-14")]
+    assert ids(upcoming(games)) == ["2024_11_SEA_SF", "2024_12_KC_CAR", "2024_12_ATL_TB"]
+
+
+def test_the_anchor_week_is_in_the_latest_season():
+    """Week 22 of the season before is not later than week 11."""
+    games = [game(2023, 22, "KC", "SF", DONE, "2024-02-11", kind="SB")] + cancelled("2024-11-10")
+    assert ids(upcoming(games)) == ["2024_11_SEA_SF", "2024_12_KC_CAR", "2024_12_ATL_TB"]
+
+
 @pytest.mark.parametrize("unscored_day", ["2024-11-10", "2024-11-26"])
 @pytest.mark.parametrize("wrong_day", ["2025-11-10", "TBD"])
 def test_the_anchor_date_ignores_other_weeks(unscored_day, wrong_day):
@@ -600,6 +639,12 @@ def test_guard_on_the_schedule(fault, rule, with_league):
     assert len(build(20).team_games) == (40 if with_league else 0)
     with pytest.raises(MatchupError, match=f"^21 {rule}"):
         build(21)
+
+
+@pytest.mark.parametrize("location", ["Home", "Neutral"])
+def test_healthy_games_beyond_the_limit_pass_the_guard(location):
+    assert build_tables(None, weekly(21, location=location), [2024], 2) == Tables([], [], [], [])
+    assert len(build_tables(statistics(21), weekly(21, location=location), [2024], 2).team_games) == 42
 
 
 @pytest.mark.parametrize("fault, rule", GUARDED)

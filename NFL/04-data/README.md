@@ -50,14 +50,14 @@ The fantasy points in these files use the `ESPN_League` scoring and count only q
 6. D/ST is on average more than half of `ff_total`. Use `ff_off` to compare offenses.
 7. From 2025 the NFL's new kickoff rule raised D/ST points by about half, because this scoring counts return yards. Do not compare `ff_dst`, `ffa_dst`, `ff_total` or `ffa_total`, or their averages in `team_season`, between seasons before 2025 and seasons from 2025 on.
 8. Players count under the position nflverse lists for them today. A two-way player listed as a defender is not counted.
-9. Dates and times in `upcoming` are as nflverse listed them when the data was last published. Games the league has not scheduled yet, usually those of the last regular-season week, show a placeholder. A listed game may already have been played.
+9. Dates and times in `upcoming` are as nflverse listed them when the data was last published. Games the league has not scheduled yet, usually those of the last regular-season week, show a placeholder. A listed game may already have been played. Between playoff rounds, and after the Super Bowl, the list can be empty until the next games are known and published.
 
 ## When it changes
 
-The workflows publish here only when every blocking check passes, so a failed run leaves the last good data in place. `status.csv` says when the data was last published. [`../03-pipeline/AUTOMATION.md`](../03-pipeline/AUTOMATION.md) explains the schedule and what to do when an update is missing.
+The workflows publish here only when every blocking check passes, so a failed run leaves the last good data in place. `status.csv` says when the data was last published. For about five minutes after a publish, the web addresses above can still serve the previous copy, and not every file switches at the same moment. [`../03-pipeline/AUTOMATION.md`](../03-pipeline/AUTOMATION.md) explains the schedule and what to do when an update is missing.
 
 ## Licence and attribution
 
-This data is derived from [nflverse](https://github.com/nflverse/nflverse-data) data, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The league scores, the long-touchdown counts and the D/ST rows are this repository's own calculations. [`../../DATA-LICENSE.md`](../../DATA-LICENSE.md) gives the full attribution and lists what was changed.
+This data is derived from [nflverse](https://github.com/nflverse/nflverse-data) data, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The league scores, the long-touchdown counts, the D/ST rows and the totals, averages and rankings in the matchup files are this repository's own calculations. [`../../DATA-LICENSE.md`](../../DATA-LICENSE.md) gives the full attribution and lists what was changed.
 
 This README is written by hand. The pipeline does not write it, and `manifest.csv` does not list it.
