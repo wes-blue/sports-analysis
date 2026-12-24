@@ -1,0 +1,15 @@
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Office lock files
+~$*
+
+# Tooling
+__pycache__/
+*.pyc
+node_modules/
+
+# Secrets
+.env
