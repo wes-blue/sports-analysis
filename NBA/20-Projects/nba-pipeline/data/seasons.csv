@@ -1,0 +1,11 @@
+season,season_label,is_current,first_game_date,last_game_date,games,player_months_file,player_box_url
+2027,2026-27,1,2026-10-20,2026-12-23,453,player_months/player_months_2027.csv,https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_player_boxscores/player_box_2027.csv
+2026,2025-26,0,2025-10-21,2026-06-13,1322,player_months/player_months_2026.csv,https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_player_boxscores/player_box_2026.csv
+2025,2024-25,0,2024-10-22,2025-06-22,1321,player_months/player_months_2025.csv,https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_player_boxscores/player_box_2025.csv
+2024,2023-24,0,2023-10-24,2024-06-17,1319,player_months/player_months_2024.csv,https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_player_boxscores/player_box_2024.csv
+2023,2022-23,0,2022-10-18,2023-06-12,1320,player_months/player_months_2023.csv,https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_player_boxscores/player_box_2023.csv
+2022,2021-22,0,2021-10-19,2022-06-16,1323,player_months/player_months_2022.csv,https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_player_boxscores/player_box_2022.csv
+2021,2020-21,0,2020-12-22,2021-07-20,1171,player_months/player_months_2021.csv,https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_player_boxscores/player_box_2021.csv
+2020,2019-20,0,2019-10-22,2020-10-11,1143,player_months/player_months_2020.csv,https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_player_boxscores/player_box_2020.csv
+2019,2018-19,0,2018-10-16,2019-06-13,1312,player_months/player_months_2019.csv,https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_player_boxscores/player_box_2019.csv
+2018,2017-18,0,2017-10-17,2018-06-08,1312,player_months/player_months_2018.csv,https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_player_boxscores/player_box_2018.csv

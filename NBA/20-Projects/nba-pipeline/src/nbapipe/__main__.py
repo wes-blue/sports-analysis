@@ -1,4 +1,4 @@
-"""Command line: python -m nbapipe run [--dry-run] [--full] (see ../../README.md)."""
+"""Command line: python -m nbapipe run [--dry-run] (see ../../README.md)."""
 
 from __future__ import annotations
 
@@ -20,7 +20,8 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     p = commands.add_parser("run", help="download, calculate, check and publish")
     p.add_argument("--dry-run", action="store_true", help="do everything except publish")
-    p.add_argument("--full", action="store_true", help="recalculate every season, not only changed ones")
+    p.add_argument("--allow-fewer", action="store_true",
+                   help="publish although games disappeared since the last update (skips No shrinking)")
     p.add_argument("--data", type=Path, default=PROJECT / "data", help="published folder")
     p.add_argument("--config", type=Path, default=PROJECT / "config", help="settings folder")
     p.add_argument("--raw", type=Path, help="keep the downloaded files in this folder (never commit them)")
@@ -31,13 +32,11 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--offline needs --raw")
     today = a.today or datetime.now(ZoneInfo("America/New_York")).date()
     try:
-        result = run(Options(a.data, a.config, today, a.raw, a.offline, a.full, a.dry_run))
+        result = run(Options(a.data, a.config, today, a.raw, a.offline, a.dry_run, a.allow_fewer))
     except settings.ConfigError as e:
         print(f"SETTINGS  {e}\nNothing was published.")
         return 4
     print("\n".join(result.checks.lines()))
-    if result.built:
-        print(f"Seasons calculated: {', '.join(map(str, result.built))}")
     if result.changed:
         print(f"Changed files: {', '.join(result.changed)}")
     print(result.message)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections import Counter, defaultdict
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -19,10 +19,11 @@ _PLAYER_SOURCE = {
     "dreb": "defensive_rebounds", "reb": "rebounds", "ast": "assists", "stl": "steals", "blk": "blocks",
     "tov": "turnovers", "pf": "fouls", "pm": "plus_minus",
 }
+POSITIONS = {"G": "G", "PG": "G", "SG": "G", "F": "F", "SF": "F", "PF": "F", "C": "C"}
 # Statistics a team line has (its own; the opponent's come from the other team's line).
 TEAM_LINE = "fgm fga fg3m fg3a ftm fta oreb dreb ast stl blk tov".split()
 EXTRAS = {"paint": "points_in_paint", "fastbreak": "fast_break_points", "offtov": "turnover_points"}
-_NOT_PLAYED = {"STATUS_POSTPONED", "STATUS_CANCELED", "STATUS_CANCELLED", "STATUS_FORFEIT"}
+_NOT_PLAYED = {"STATUS_POSTPONED", "STATUS_CANCELED", "STATUS_CANCELLED", "STATUS_SUSPENDED", "STATUS_FORFEIT"}
 
 
 @dataclass(frozen=True)
@@ -93,25 +94,28 @@ class Season:
     problems: list[Problem] = field(default_factory=list)
 
 
-def number(text: str, what: str) -> int:
+def number(text: str) -> int:
+    """A whole number; blank is 0. Raises ValueError with a readable message for anything else."""
     try:
         value = float(text) if text else 0.0
-    except ValueError as e:
-        raise SourceError(f"{what}: '{text}' is not a number") from e
-    if value != int(value):
-        raise SourceError(f"{what}: '{text}' is not a whole number")
-    return int(value)
+        if value == int(value):
+            return int(value)
+    except (ValueError, OverflowError):
+        pass
+    raise ValueError(f"'{text}' is not a whole number")
 
 
 def is_true(text: str) -> bool:
     return text.strip().lower() == "true"
 
 
-def clean_games(season: int, rows: list[dict[str, str]]) -> tuple[list[Game], dict[str, tuple[str, str]]]:
-    """Games between NBA teams, postponed ones left out."""
+def clean_games(season: int, rows: list[dict[str, str]]
+                ) -> tuple[list[Game], dict[str, tuple[str, str]], list[Problem]]:
+    """Games between NBA teams, those over without a result left out."""
     real = {str(i) for i in TEAM_IDS}
     games: dict[str, Game] = {}
     names: dict[str, tuple[str, str]] = {}
+    problems: list[Problem] = []
     for r in rows:
         if r["home_id"] not in real or r["away_id"] not in real:
             continue
@@ -132,35 +136,45 @@ def clean_games(season: int, rows: list[dict[str, str]]) -> tuple[list[Game], di
             day = date.fromisoformat(r["game_date"])
         except ValueError as e:
             raise SourceError(f"nba_schedule_{season}.csv: game {gid} has no valid date") from e
-        what = f"nba_schedule_{season}.csv game {gid}"
-        scores = (number(r["home_score"], what), number(r["away_score"], what)) if final else (0, 0)
-        if final and (scores[0] == scores[1] or min(scores) <= 0):
-            raise SourceError(f"{what} is final with the score {scores[0]}-{scores[1]}")
+        scores, periods = (0, 0), 4
+        if final or r["status_type_state"] == "post":
+            try:
+                if not final:
+                    raise ValueError(f"unknown status {r['status_type_name']}")
+                scores = number(r["home_score"]), number(r["away_score"])
+                if scores[0] == scores[1] or min(scores) <= 0:
+                    raise ValueError(f"the score is {scores[0]}-{scores[1]}")
+            except ValueError as e:
+                problems.append(Problem(season, gid, r["game_date"], f"{r['away_abbreviation']} at "
+                                        f"{r['home_abbreviation']}", "no final score", str(e)))
+                continue
+            try:
+                periods = max(4, number(r["status_period"]))
+            except ValueError:
+                pass                       # the players' minutes will tell
         time_known = is_true(r["time_valid"]) and "T" in r["game_date_time"]
-        games[gid] = Game(gid, day, kind, final, is_true(r["neutral_site"]),
-                          max(4, number(r["status_period"], what)) if final else 4,
+        games[gid] = Game(gid, day, kind, final, is_true(r["neutral_site"]), periods,
                           r["game_date_time"].split("T")[1][:5] if time_known else "",
                           (r["home_id"], r["away_id"]), scores)
         for side in ("home", "away"):
             names[r[side + "_id"]] = (r[side + "_abbreviation"], r[side + "_display_name"])
-    return sorted(games.values(), key=lambda g: (g.day, g.game_id)), names
+    return sorted(games.values(), key=lambda g: (g.day, g.game_id)), names, problems
 
 
 def clean_season(season: int, schedule: list[dict[str, str]], player_box: list[dict[str, str]],
                  team_box: list[dict[str, str]], config: Config) -> Season:
-    all_games, names = clean_games(season, schedule)
+    all_games, names, problems = clean_games(season, schedule)
     finals = [g for g in all_games if g.final]
     by_id = {g.game_id: g for g in finals}
     abbr = {t: n[0] for t, n in names.items()}
-    problems: list[Problem] = []
 
     def report(game: Game, kind: str, detail: str, team_id: str = "") -> None:
         home, away = game.ids
-        teams = abbr[team_id] if team_id else f"{abbr[away]} at {abbr[home]}"
+        teams = abbr[team_id] if team_id in game.ids else f"{abbr[away]} at {abbr[home]}"
         problems.append(Problem(season, game.game_id, game.day.isoformat(), teams, kind, detail))
 
-    players = _player_lines(season, by_id, player_box, config.id_fixes, report)
-    boxes = _team_boxes(season, by_id, team_box)
+    players = _player_lines(by_id, player_box, config.id_fixes, report)
+    boxes = _team_boxes(season, by_id, team_box, report)
 
     lines_in: dict[tuple[str, str], list[PlayerLine]] = defaultdict(list)
     for p in players:
@@ -184,7 +198,11 @@ def clean_season(season: int, schedule: list[dict[str, str]], player_box: list[d
             _fix_overtime(g, [sum(p.stats[IX["min"]] for p in lines_in[k]) for k in keys], report)
 
         own = [boxes.get(k) for k in keys]
-        if has_box and any(2 * b["fgm"] + b["fg3m"] + b["ftm"] != s for b, s in zip(own, g.scores)):
+        if has_box and any(None in [b[n] for n in TEAM_LINE] for b in own):
+            report(g, "incomplete team statistics", "a team row has blank statistics")
+            has_box = False
+        elif has_box and has_players and any(
+                2 * b["fgm"] + b["fg3m"] + b["ftm"] != s for b, s in zip(own, g.scores)):
             report(g, "incomplete team statistics", "team shooting does not add up to the final score")
             has_box = False
         elif not has_box and has_players:
@@ -201,7 +219,7 @@ def clean_season(season: int, schedule: list[dict[str, str]], player_box: list[d
     return Season(season, finals, [g for g in all_games if not g.final], players, teams, names, rest, problems)
 
 
-def _player_lines(season, by_id, rows, id_fixes, report) -> list[PlayerLine]:
+def _player_lines(by_id, rows, id_fixes, report) -> list[PlayerLine]:
     listed = {(r["game_id"], r["athlete_id"]) for r in rows}
     lines: dict[tuple[str, str], PlayerLine] = {}
     named: set[tuple[str, str, str]] = set()
@@ -216,19 +234,22 @@ def _player_lines(season, by_id, rows, id_fixes, report) -> list[PlayerLine]:
             pid = id_fixes[pid]
         if r["minutes"] == "" or is_true(r["did_not_play"]):
             continue
-        what = f"player_box_{season}.csv game {game.game_id} player {pid}"
-        if not pid:
-            raise SourceError(f"{what}: a row without a player ID")
-        if r["team_id"] not in game.ids:
-            raise SourceError(f"{what}: team {r['team_id']} did not play in this game")
-        s = [0] * len(STATS)
-        for name, column in _PLAYER_SOURCE.items():
-            s[IX[name]] = number(r[column], what)
-        if s[IX["min"]] == 0 and not r["reason"] and not any(s):
-            continue                       # on the bench, but the did-not-play mark is missing
-        if (game.game_id, pid) in lines:
-            raise SourceError(f"{what} is listed twice")
         name = r["athlete_display_name"].strip()
+        s = [0] * len(STATS)
+        try:
+            for stat, column in _PLAYER_SOURCE.items():
+                s[IX[stat]] = number(r[column])
+            if s[IX["min"]] == 0 and not r["reason"] and not any(s):
+                continue                   # on the bench, but the did-not-play mark is missing
+            if not pid:
+                raise ValueError("no player ID")
+            if r["team_id"] not in game.ids:
+                raise ValueError(f"team {r['team_id']} did not play in this game")
+            if (game.game_id, pid) in lines:
+                raise ValueError("listed twice with the same ID")
+        except ValueError as e:
+            report(game, "unusable player line", f"{name or pid}: {e}", r["team_id"])
+            continue
         if (game.game_id, r["team_id"], name.casefold()) in named:
             report(game, "player listed twice", f"{name}, second ID {pid}", r["team_id"])
         named.add((game.game_id, r["team_id"], name.casefold()))
@@ -240,29 +261,29 @@ def _player_lines(season, by_id, rows, id_fixes, report) -> list[PlayerLine]:
         tens = sum(s[IX[n]] >= 10 for n in ("pts", "reb", "ast", "stl", "blk"))
         s[IX["dd"]], s[IX["td"]] = int(tens >= 2), int(tens >= 3)
         s[IX["starts"]] = int(is_true(r["starter"]))
-        letter = r["athlete_position_abbreviation"].strip().upper()[-1:]
-        lines[game.game_id, pid] = PlayerLine(game, pid, name, letter if letter in ("G", "F", "C") else "",
-                                              r["team_id"], s)
+        position = POSITIONS.get(r["athlete_position_abbreviation"].strip().upper(), "")
+        lines[game.game_id, pid] = PlayerLine(game, pid, name, position, r["team_id"], s)
     return sorted(lines.values(), key=lambda p: (p.game.day, p.game.game_id, p.team_id, p.player_id))
 
 
-def _team_boxes(season, by_id, rows) -> dict[tuple[str, str], dict[str, float | None]]:
+def _team_boxes(season, by_id, rows, report) -> dict[tuple[str, str], dict[str, float | None]]:
     boxes: dict[tuple[str, str], dict[str, float | None]] = {}
     for r in rows:
         game = by_id.get(r["game_id"])
         if game is None:
             continue
         key = (r["game_id"], r["team_id"])
-        what = f"team_box_{season}.csv game {key[0]} team {key[1]}"
-        if key[1] not in game.ids:
-            raise SourceError(f"{what}: this team did not play in this game")
-        if key in boxes:
-            raise SourceError(f"{what} is listed twice")
-        box: dict[str, float | None] = {n: number(r[_PLAYER_SOURCE[n]], what) for n in TEAM_LINE}
-        for name, column in EXTRAS.items():
-            blank = r[column] == "" or season == NO_EXTRAS_SEASON
-            box[name] = None if blank else number(r[column], what)
-        boxes[key] = box
+        try:
+            if key[1] not in game.ids:
+                raise ValueError(f"team {key[1]} did not play in this game")
+            if key in boxes:
+                raise ValueError("listed twice")
+            columns = {n: _PLAYER_SOURCE[n] for n in TEAM_LINE} | EXTRAS
+            boxes[key] = {n: number(r[c]) if r[c] else None for n, c in columns.items()}
+            if season == NO_EXTRAS_SEASON:
+                boxes[key] |= {n: None for n in EXTRAS}
+        except ValueError as e:
+            report(game, "unusable team line", str(e), key[1])
     return boxes
 
 
@@ -337,7 +358,3 @@ def gone_errors(problems: list[Problem], known: list[dict[str, str]], seasons: s
     found = {(p.game_id, p.teams, p.kind) for p in problems}
     return [k for k in known if int(k["season"]) in seasons
             and (k["game_id"], k["teams"], k["problem"]) not in found]
-
-
-def positions_unknown(players: list[PlayerLine]) -> Counter:
-    return Counter(p.name for p in players if not p.position)

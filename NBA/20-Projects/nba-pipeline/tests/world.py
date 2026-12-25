@@ -42,7 +42,7 @@ class World:
             "status_type_name": "STATUS_FINAL" if final else "STATUS_SCHEDULED",
             "status_type_completed": str(final).lower(), "status_type_state": "post" if final else "pre",
             "date": tipoff.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "notes_headline": "",
-            "status_period": str(periods) if final else "0", "neutral_site": str(neutral).lower(),
+            "status_period": f"{periods}.0" if final else "0", "neutral_site": str(neutral).lower(),
             "time_valid": "true", "game_date": day.isoformat(),
             "game_date_time": tipoff.strftime("%Y-%m-%dT%H:%M:%S.%f%z"),
             "home_id": home, "home_abbreviation": f"T{home}", "home_display_name": f"Team {home}",

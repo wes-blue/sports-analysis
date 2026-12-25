@@ -31,7 +31,7 @@ PYTHONPATH=src python3 -m nbapipe run --dry-run
 
 | Option | Effect |
 |---|---|
-| `--full` | Recalculates all 10 seasons. Normally only the current season and seasons the source changed are downloaded. |
+| `--allow-fewer` | Publishes although games disappeared since the last update. Use it only after checking that the source removed them on purpose. |
 | `--raw FOLDER` | Keeps the downloaded files. Never commit them. |
 | `--offline` | Uses the files already in the `--raw` folder |
 | `--today YYYY-MM-DD` | Sets the update date, for testing |
@@ -53,20 +53,22 @@ FAIL  Points add up
 ```
 
 1. Wait for the next run. The source often completes a game within a day.
-2. If the error stays, look the game up. If only the source is wrong, add a line to `config/known_source_errors.csv` with the same season, game ID, date, teams and problem.
+2. If the error stays, look the game up. If only the source is wrong, add a line to `config/known_source_errors.csv` with the same season, game ID, date, teams and problem. One game can need two lines.
+
+`ALERT` lines do not stop the update but need someone to look. `NOTE` lines are for information.
 
 ## How it works
 
 | File | Does |
 |---|---|
 | `settings.py` | Columns, addresses, and reading `config/` |
-| `source.py` | Downloads, and skips files that did not change |
+| `source.py` | Downloads and reads the source files |
 | `clean.py` | Decides which games and players count, and finds source errors |
 | `tables.py` | Calculates the tables |
 | `checks.py` | The checks on the finished tables |
 | `second_method.py` | Recalculates everything a different way, written separately from the definitions. Keep it separate: it must not use code from the files above. |
 | `publish.py` | Compares with the published files and replaces them |
-| `run.py` | Puts the steps in order |
+| `run.py` | Puts the steps in order. Every update downloads about 200 MB and recalculates all 10 seasons, so no old result is carried over. |
 
 ## Tests
 

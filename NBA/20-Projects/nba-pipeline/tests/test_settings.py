@@ -4,7 +4,6 @@ from pathlib import Path
 import pytest
 
 from nbapipe import settings
-from nbapipe.checks import CHECK_OF_PROBLEM
 
 PROJECT = Path(__file__).resolve().parents[1]
 
@@ -15,7 +14,6 @@ def test_the_files_in_config_are_valid():
         "pts": 1, "fgm": 2, "fga": -1, "ftm": 1, "fta": -1, "fg3m": 1, "fg3a": 0, "reb": 1, "oreb": 0, "dreb": 0,
         "ast": 2, "stl": 4, "blk": 4, "tov": -2, "pf": 0, "dd": 0, "td": 0}
     assert len(config.known_errors) == 21
-    assert {k["problem"] for k in config.known_errors} <= set(CHECK_OF_PROBLEM)
 
 
 def test_season_names():
@@ -41,13 +39,30 @@ def test_a_mistake_in_the_scoring_file_is_explained(config_dir, old, new, messag
 
 
 def test_the_scoring_file_survives_excel(config_dir, config):
-    """Excel saves a byte order mark, CRLF line ends and trailing empty rows."""
+    """A byte order mark, CRLF line ends, an empty column and row, capitals and spaces."""
     path = config_dir / "fantasy_scoring.csv"
-    text = path.read_text() + ",,\n"
+    text = "".join(line + ",\n" for line in path.read_text().splitlines()) + ",,,\n"
+    text = text.replace("pts,", "PTS ,").replace("ESPN_Points", " ESPN_Points ")
     path.write_bytes(b"\xef\xbb\xbf" + text.replace("\n", "\r\n").encode())
-    again = settings.load_config(config_dir)
-    assert again.scoring == config.scoring
-    assert again.fingerprint == config.fingerprint
+    assert settings.load_config(config_dir) == config
+
+
+def test_a_file_in_another_encoding_is_explained(config_dir):
+    path = config_dir / "fantasy_scoring.csv"
+    path.write_bytes(path.read_text().encode("utf-16"))
+    with pytest.raises(settings.ConfigError, match="CSV UTF-8"):
+        settings.load_config(config_dir)
+
+
+@pytest.mark.parametrize("line, message", [
+    ("2027,1,2026-11-01,T1,point mismatch,x", "unknown problem"),
+    ("2027,4.0E+08,2026-11-01,T1,points mismatch,x", "not a number"),
+])
+def test_a_mistake_in_the_known_errors_is_explained(config_dir, line, message):
+    with (config_dir / "known_source_errors.csv").open("a") as f:
+        f.write(line + "\n")
+    with pytest.raises(settings.ConfigError, match=message):
+        settings.load_config(config_dir)
 
 
 def test_a_second_scoring_set_adds_a_column(config_dir):

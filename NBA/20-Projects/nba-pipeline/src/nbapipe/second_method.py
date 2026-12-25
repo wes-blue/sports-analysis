@@ -18,6 +18,9 @@ EASTERN = ZoneInfo("America/New_York")
 MAX_MESSAGES = 50
 FIRST_SEASON_WITH_EXTRAS = 2019  # points in the paint, on fast breaks and off turnovers
 READ_ERRORS = (OSError, ValueError, TypeError, LookupError, OverflowError, csv.Error, sqlite3.Error)
+UNREADABLE = (ValueError, OverflowError)
+POSITIONS = {"G": "G", "PG": "G", "SG": "G", "F": "F", "SF": "F", "PF": "F", "C": "C"}
+NO_RESULT = ("POSTPONED", "CANCEL", "SUSPEND", "FORFEIT")
 LAST_N = {"LAST5": 5, "LAST10": 10, "LAST20": 20}
 
 # Our name -> source column, for statistics present in both box score files.
@@ -100,6 +103,18 @@ def read_csv(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
+def read_config(path: Path) -> list[dict[str, str]]:
+    """A settings file as Excel may save it: outer spaces and empty rows and columns ignored."""
+    with open(path, encoding="utf-8-sig", newline="") as handle:
+        rows = [[cell.strip() for cell in row] for row in csv.reader(handle)]
+    header, *rows = [row for row in rows if any(row)]
+    if any(any(row[len(header):]) for row in rows):
+        raise ValueError(f"{path.name} has a value outside its columns")
+    header = [h.lower() if h.lower() in ("stat", "meaning", "second_id", "player_id") else h
+              for h in header]
+    return [{h: row[i] if i < len(row) else "" for i, h in enumerate(header) if h} for row in rows]
+
+
 def read_columns(path: Path, columns: list[str]):
     """Yield the named columns of a raw file as tuples of text, one per record."""
     csv.field_size_limit(50_000_000)
@@ -112,17 +127,24 @@ def read_columns(path: Path, columns: list[str]):
         places = [header.index(c) for c in columns]
         for record in reader:
             if record:
-                yield tuple(record[i].strip() for i in places)
+                yield tuple(record[i].strip() if i < len(record) else "" for i in places)
 
 
 def whole(text: str) -> int | None:
-    """'37.0' or '+4' as an integer; blank as None."""
+    """'37.0' or '+4' as an integer; blank as None. Anything else is UNREADABLE."""
     if text == "":
         return None
     number = float(text)
-    if number != int(number):
+    if number != int(number) or abs(number) > 1e15:
         raise ValueError(f"not a whole number: {text!r}")
     return int(number)
+
+
+def whole_or_none(text: str) -> int | None:
+    try:
+        return whole(text)
+    except UNREADABLE:
+        return None
 
 
 def true(text: str) -> bool:
@@ -140,12 +162,13 @@ def label(season: int) -> str:
 
 def read_scoring(config_dir: Path) -> dict[str, dict[str, float]]:
     """Scoring set name -> {statistic: value}."""
-    rows = read_csv(config_dir / "fantasy_scoring.csv")
-    names = [c for c in rows[0] if c not in ("stat", "meaning")]
-    unknown = {r["stat"] for r in rows} - set(PLAYER_SUMS)
-    if unknown:
-        raise ValueError(f"fantasy_scoring.csv has unknown statistics {sorted(unknown)}")
-    return {n: {r["stat"]: float(r[n]) for r in rows if (r[n] or "").strip()} for n in names}
+    rows = read_config(config_dir / "fantasy_scoring.csv")
+    stats = [r["stat"].lower() for r in rows]
+    wrong = sorted({s for s in stats if s not in PLAYER_SUMS or stats.count(s) > 1})
+    if wrong:
+        raise ValueError(f"fantasy_scoring.csv has unknown or repeated statistics: {wrong}")
+    return {name: {stat: float(r[name] or 0) for stat, r in zip(stats, rows)}
+            for name in rows[0] if name not in ("stat", "meaning")}
 
 
 # ---------------------------------------------------------------- one season in SQLite
@@ -159,27 +182,28 @@ def season_type(source_type: str, headline: str) -> str | None:
     return {"3": "POST", "5": "PLAYIN"}.get(source_type)
 
 
-def load_schedule(db: sqlite3.Connection, path: Path, not_overtime: set[str]) -> dict[int, str]:
+def load_schedule(db: sqlite3.Connection, path: Path) -> dict[int, str]:
     """Fill `slate`: each game twice, once per team, final (final=1) or still to play (0).
 
-    Returns the team abbreviations.
+    Games that are over without a usable result are left out. Returns the team abbreviations.
     """
     columns = (
         "game_id date game_date time_valid neutral_site season_type notes_headline status_period "
-        "status_type_completed status_type_state home_id away_id home_score away_score "
+        "status_type_name status_type_state home_id away_id home_score away_score "
         "home_abbreviation away_abbreviation"
     ).split()
     games, teams = [], {}
     for record in read_columns(path, columns):
         g = dict(zip(columns, record))
-        if not (g["home_id"].isdecimal() and g["away_id"].isdecimal()):
+        home, away = whole_or_none(g["home_id"]) or 0, whole_or_none(g["away_id"]) or 0
+        if not (1 <= home <= 30 and 1 <= away <= 30):
             continue
-        home, away = int(g["home_id"]), int(g["away_id"])
-        final = true(g["status_type_completed"])
-        # A game that is over but not completed was postponed or cancelled.
-        if not (1 <= home <= 30 and 1 <= away <= 30) or (
-            not final and g["status_type_state"] == "post"
-        ):
+        status, scores = g["status_type_name"].upper(), [None, None]
+        if final := status == "STATUS_FINAL":
+            scores = [whole_or_none(g["home_score"]) or 0, whole_or_none(g["away_score"]) or 0]
+            if min(scores) <= 0 or scores[0] == scores[1]:
+                continue
+        elif g["status_type_state"] == "post" or any(word in status for word in NO_RESULT):
             continue
         kind = season_type(g["season_type"], g["notes_headline"])
         if kind is None:
@@ -188,10 +212,7 @@ def load_schedule(db: sqlite3.Connection, path: Path, not_overtime: set[str]) ->
         timed = true(g["time_valid"])
         date = start.date().isoformat() if timed else g["game_date"]
         tip = start.strftime("%H:%M") if timed else None
-        periods = whole(g["status_period"]) or 4
-        if g["game_id"] in not_overtime:
-            periods = 4
-        scores = [whole(g["home_score"]), whole(g["away_score"])] if final else [None, None]
+        periods = whole_or_none(g["status_period"]) or 4
         games.append((g["game_id"], date, tip, kind, int(true(g["neutral_site"])), int(final),
                       48 + 5 * max(0, periods - 4), home, away, *scores))
         teams[home], teams[away] = g["home_abbreviation"], g["away_abbreviation"]
@@ -219,67 +240,85 @@ def load_schedule(db: sqlite3.Connection, path: Path, not_overtime: set[str]) ->
 
 
 def load_players(db: sqlite3.Connection, path: Path, fixes: dict[str, str]) -> None:
-    """Fill `pg`: one row per player who played in a final game."""
+    """Fill `pg`: one row per player who played in a final game.
+
+    Games with players on one side only are left out. Overtime is then set to what the
+    players' minutes give, where both teams' minutes agree.
+    """
     stats = list(PLAYER_BOX)
     columns = ["game_id", "athlete_id", "athlete_display_name", "team_id",
                "athlete_position_abbreviation", "starter", "did_not_play", "reason", "minutes",
                *PLAYER_BOX.values()]
-    known = {(g, str(t)) for g, t in db.execute("SELECT gid, team FROM tg")}
-    records = [r for r in read_columns(path, columns) if (r[0], r[3]) in known]
+    known = set(map(tuple, db.execute("SELECT gid, team FROM tg")))
+    finals = {gid for gid, _ in known}
+    records = [r for r in read_columns(path, columns) if r[0] in finals]
     own_id = {(r[0], r[1]) for r in records if r[1] not in fixes}
     rows = []
     for gid, pid, name, team, position, starter, dnp, reason, minutes, *values in records:
-        if pid in fixes:
-            pid = fixes[pid]
-            if (gid, pid) in own_id:
-                continue
-        if minutes == "" or true(dnp):
+        if minutes == "" or true(dnp) or (pid in fixes and (gid, fixes[pid]) in own_id):
             continue
-        numbers = [whole(v) or 0 for v in values]
-        if float(minutes) == 0 and not any(numbers) and not reason:
+        try:
+            pid, team, played = whole(fixes.get(pid, pid)), whole(team), whole(minutes)
+            numbers = [whole(v) or 0 for v in values]
+        except UNREADABLE:
             continue
-        group = position[-1:].upper()
+        if pid is None or (gid, team) not in known:
+            continue
+        if played == 0 and not any(numbers) and not reason:
+            continue
         s = dict(zip(stats, numbers))
         tens = sum(s[c] >= 10 for c in ("pts", "reb", "ast", "stl", "blk"))
-        rows.append((gid, int(pid), name, int(team), group if group in ("G", "F", "C") else None,
-                     int(true(starter)), whole(minutes), *numbers, int(tens >= 2), int(tens >= 3)))
+        rows.append((gid, pid, name, team, POSITIONS.get(position.upper()),
+                     int(true(starter)), played, *numbers, int(tens >= 2), int(tens >= 3)))
     names = ["gid", "pid", "name", "team", "pos", "starter", "min", *stats, "dd", "td"]
     db.execute(f"CREATE TABLE raw_pg ({', '.join(names)}, PRIMARY KEY (gid, pid))")
-    db.executemany(f"INSERT INTO raw_pg VALUES ({','.join('?' * len(names))})", rows)
+    # OR IGNORE keeps the first of repeated rows, here and in load_teams.
+    db.executemany(f"INSERT OR IGNORE INTO raw_pg VALUES ({','.join('?' * len(names))})", rows)
+    db.execute("""DELETE FROM raw_pg WHERE gid IN
+                  (SELECT gid FROM raw_pg GROUP BY gid HAVING COUNT(DISTINCT team) < 2)""")
     carried = ", ".join("p." + n for n in names if n not in ("gid", "team"))
     db.execute(f"""
         CREATE TABLE pg AS SELECT t.gid, t.team, t.opp, t.seq, t.date, t.ym, t.kind, t.site,
                t.rest, {carried}, ROW_NUMBER() OVER (PARTITION BY p.pid ORDER BY t.seq DESC) recency
         FROM raw_pg p JOIN tg t USING (gid, team)""")
+    db.execute("""
+        WITH side AS (SELECT gid, MAX(0, ROUND((SUM(min) - 240) / 25.0)) AS extra
+                      FROM pg GROUP BY gid, team),
+             fits AS (SELECT gid, MIN(extra) AS extra FROM side
+                      GROUP BY gid HAVING MIN(extra) = MAX(extra))
+        UPDATE tg SET mins = 48 + 5 * (SELECT extra FROM fits WHERE fits.gid = tg.gid)
+        WHERE gid IN (SELECT gid FROM fits)""")
 
 
-def load_teams(db: sqlite3.Connection, path: Path, season: int, gaps: list[dict]) -> None:
-    """Fill `tb`: `tg` plus the statistics of the team (o_) and its opponent (d_)."""
+def load_teams(db: sqlite3.Connection, path: Path, season: int) -> None:
+    """Fill `tb`: `tg` plus the statistics of the team (o_) and its opponent (d_).
+
+    Unless both team rows are there and fit the score, both are added up from the players.
+    """
     columns = ["game_id", "team_id", *BOX.values(), *EXTRAS.values()]
-    known = {(g, str(t)): p for g, t, p in db.execute("SELECT gid, team, pts FROM tg")}
-    impossible = {g["game_id"] for g in gaps if g["problem"] == "impossible value"}
-    incomplete = {g["game_id"] for g in gaps if g["problem"] == "incomplete team statistics"}
-    rows, short = [], set()
+    scores = {(g, t): p for g, t, p in db.execute("SELECT gid, team, pts FROM tg")}
+    rows = []
     for gid, team, *values in read_columns(path, columns):
-        if (gid, team) not in known or values[1] == "":
+        try:
+            team, *numbers = map(whole, (team, *values))
+        except UNREADABLE:
             continue
-        numbers = [whole(v) for v in values]
-        s = dict(zip(TEAM_SUMS, numbers))
-        score = known[gid, team]
-        if gid in incomplete and 2 * s["fgm"] + s["fg3m"] + s["ftm"] != score:
-            short.add(gid)
-        for i, name in enumerate(TEAM_SUMS):
-            if name in EXTRAS and (season < FIRST_SEASON_WITH_EXTRAS or (
-                    gid in impossible and (numbers[i] or 0) > score)):
-                numbers[i] = None
-        rows.append((gid, int(team), *numbers))
-    names = ", ".join(TEAM_SUMS)
-    db.execute(f"CREATE TABLE ts (gid, team, {names}, PRIMARY KEY (gid, team))")
-    db.executemany(f"INSERT INTO ts VALUES (?,?{',?' * len(TEAM_SUMS)})", rows)
-    for gid in short:  # add the figures up from the players instead
-        db.execute("DELETE FROM ts WHERE gid = ?", (gid,))
-        db.execute(f"INSERT INTO ts SELECT gid, team, {', '.join(f'SUM({c})' for c in BOX)},"
-                   " NULL, NULL, NULL FROM pg WHERE gid = ? GROUP BY team", (gid,))
+        if (gid, team) not in scores:
+            continue
+        box, extras = numbers[:len(BOX)], numbers[len(BOX):]
+        possible = range(scores[gid, team] + 1 if season >= FIRST_SEASON_WITH_EXTRAS else 0)
+        rows.append((gid, team, *box, *(v if v in possible else None for v in extras)))
+    db.execute(f"CREATE TABLE ts (gid, team, {', '.join(TEAM_SUMS)}, PRIMARY KEY (gid, team))")
+    db.executemany(f"INSERT OR IGNORE INTO ts VALUES (?,?{',?' * len(TEAM_SUMS)})", rows)
+    db.execute(f"DELETE FROM ts WHERE {' + '.join(BOX)} IS NULL")  # any blank statistic
+    db.executescript(f"""
+        CREATE TEMP TABLE short AS SELECT DISTINCT gid FROM pg WHERE gid NOT IN (
+            SELECT gid FROM ts JOIN tg USING (gid, team)
+            WHERE 2 * fgm + fg3m + ftm = pts GROUP BY gid HAVING COUNT(*) = 2);
+        DELETE FROM ts WHERE gid IN short;
+        INSERT INTO ts SELECT gid, team, {', '.join(f'SUM({c})' for c in BOX)}, NULL, NULL, NULL
+        FROM pg WHERE gid IN short GROUP BY gid, team;
+        DELETE FROM ts WHERE gid IN (SELECT gid FROM ts GROUP BY gid HAVING COUNT(*) < 2);""")
     both = ", ".join(f"o.{c} AS o_{c}, d.{c} AS d_{c}" for c in TEAM_SUMS)
     db.execute(f"""
         CREATE TABLE tb AS SELECT t.*, o.gid IS NOT NULL AND d.gid IS NOT NULL AS box,
@@ -385,22 +424,19 @@ def split_filters() -> dict[str, str]:
 class Season:
     """One season's raw files, and the tables recalculated from them."""
 
-    def __init__(self, season: int, raw_dir: Path, config_dir: Path, gaps: list[dict],
+    def __init__(self, season: int, raw_dir: Path, config_dir: Path,
                  schedule_only: bool = False):
         self.season = season
         self.scoring = read_scoring(config_dir)
-        fixes = {r["second_id"].strip(): r["player_id"].strip()
-                 for r in read_csv(config_dir / "player_id_fixes.csv")}
-        gaps = [g for g in gaps if g["season"].strip() == str(season)]
+        fixes = {r["second_id"]: r["player_id"]
+                 for r in read_config(config_dir / "player_id_fixes.csv")}
         self.db = sqlite3.connect(":memory:")
         self.db.row_factory = sqlite3.Row
-        self.teams = load_schedule(
-            self.db, raw_dir / f"nba_schedule_{season}.csv",
-            {g["game_id"] for g in gaps if g["problem"] == "not overtime"})
+        self.teams = load_schedule(self.db, raw_dir / f"nba_schedule_{season}.csv")
         self.teams[0] = "LEAGUE"
         if not schedule_only:
             load_players(self.db, raw_dir / f"player_box_{season}.csv", fixes)
-            load_teams(self.db, raw_dir / f"team_box_{season}.csv", season, gaps)
+            load_teams(self.db, raw_dir / f"team_box_{season}.csv", season)
 
     def close(self) -> None:
         self.db.close()
@@ -612,7 +648,6 @@ def verify(raw_dir: Path, data_dir: Path, config_dir: Path, seasons: list[int],
     rng = random.Random(seed)
     problems: list[str] = []
     try:
-        gaps = read_csv(data_dir / "known_gaps.csv")
         current = max(int(r["season"]) for r in read_csv(data_dir / "seasons.csv"))
         scoring = list(read_scoring(config_dir))
     except READ_ERRORS as error:
@@ -622,7 +657,7 @@ def verify(raw_dir: Path, data_dir: Path, config_dir: Path, seasons: list[int],
     # The current season comes first: it supplies the player names for the others.
     for season in sorted(set(seasons), key=lambda s: (s != current, -s)):
         try:
-            book = Season(season, raw_dir, config_dir, gaps)
+            book = Season(season, raw_dir, config_dir)
         except READ_ERRORS as error:
             problems.append(f"{season}: the raw files could not be read: "
                             f"{type(error).__name__}: {error}")
@@ -641,7 +676,7 @@ def verify(raw_dir: Path, data_dir: Path, config_dir: Path, seasons: list[int],
             upcoming = book.upcoming(today)
             if (raw_dir / f"nba_schedule_{season + 1}.csv").is_file():
                 try:
-                    following = Season(season + 1, raw_dir, config_dir, gaps, schedule_only=True)
+                    following = Season(season + 1, raw_dir, config_dir, schedule_only=True)
                     upcoming += following.upcoming(today)
                     following.close()
                 except READ_ERRORS as error:

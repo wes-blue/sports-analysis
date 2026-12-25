@@ -6,33 +6,34 @@ Rewritten at the end of every session. One page at most.
 
 ## State
 
-Stage 1 (foundation) is done and independently reviewed. It is in draft pull request 16. Stage 2 (data pipeline) is not started. There is no deliverable yet: no pipeline, published data, workflow or workbook.
+Stages 1 (foundation) and 2 (data pipeline) are done and independently reviewed. Everything is in draft pull request 16. The first data files are in `../20-Projects/nba-pipeline/data/`. There is no daily update and no workbook yet.
 
 ## Done
 
 - Stage 1: project folders, rules, README, plan, table definitions, fantasy scoring file, data credit.
+- Stage 2: the pipeline, its tests and the first published tables, through 2026-12-23. All 8 checks pass for all 10 seasons. Every row is calculated twice by separately written code.
 
-## Facts for Stage 2
+## Facts for Stages 3 and 4
 
-- Files answer without a login at `https://github.com/sportsdataverse/sportsdataverse-data/releases/download/<release>/<file>`; releases and file names are in `TABLES.md` section 5. The ten seasons together are about 210 MB. On 2026-12-24 the current files were updated at 12:26 UTC.
-- A trial calculation on 2026-12-25 confirmed that the season types, possessions, fantasy scoring and check rules in `TABLES.md` can be computed for all 10 seasons, and an independent reviewer recalculated the player, team and defense tables from the definitions and matched well-known official figures. The corrections from that review are in `TABLES.md`.
-- In the schedule, `season_type` 2 is regular season, 3 playoffs, 5 play-in; `type_abbreviation` `CC` is the NBA Cup final. Use only `STATUS_FINAL` games.
-- `sc_` columns are not full-game figures. `total_turnovers` and points in the paint are blank for 2017-18. `total_rebounds` includes team rebounds until early 2021.
+- One update downloads about 200 MB, takes well under a minute and always recalculates all 10 seasons.
+- Exit codes: 0 published, 3 nothing new, 4 held, 1 program failure. The workflow must open an issue for 1 and 4, and for every output line that starts with `ALERT`. A game without a result after two days is such a line, so it also covers a source that stopped updating.
+- The workflow needs a manual start with `--allow-fewer` as an option.
+- Python 3.11 or later, no packages. `requirements-dev.txt` is for the tests only.
+- The source files were updated at 12:26 UTC on 2026-12-24.
+- Expect 25 to 40 MB of git growth per season from daily commits.
+- Power Query: set every column type by hand, with `year_month` as text. In October nearly every value looks like a whole number.
+- `known_gaps.csv` rows with the effect `New, not reviewed yet` can appear only if `MAX_NEW_ERRORS_PER_DATE` in `settings.py` is above 0.
 
 ## Next
 
-Stage 2 in `PLAN.md`:
-
-1. 2A, download.
-2. 2B, clean.
-3. 2C, calculate the published tables.
-4. 2D, check.
+Stage 3 in `PLAN.md`: 3A daily run, 3B alerts and upkeep, 3C tests on every change.
 
 ## Waiting on the owner
 
-- Confirm the table list (`TABLES.md`) and the fantasy scoring (`../20-Projects/nba-pipeline/config/fantasy_scoring.csv`).
-- Nothing to merge yet: Stages 2 to 4 are added to the same pull request, and the owner merges it at step 5B.
+- Decide what a new source error does. As approved in 2D, any new error stops the update until someone lists it. In 2025-26 that would have happened 8 times, and the source has corrected none of them. Alternative: publish when at most 2 games of a date are affected, mark them in `known_gaps.csv`, and open an alert.
+- Approve the start of Stage 3.
+- Nothing to merge yet: Stages 3 and 4 are added to the same pull request, and the owner merges it at step 5B.
 
 ## Unfinished work
 
-Branch `agents/great-gates-qp3936`.
+None. Branch `agents/great-gates-qp3936`.

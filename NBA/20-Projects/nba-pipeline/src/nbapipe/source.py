@@ -1,9 +1,10 @@
-"""Download the source files, and only when they changed."""
+"""Download and read the source files."""
 
 from __future__ import annotations
 
 import csv
 import hashlib
+import http.client
 import shutil
 import time
 import urllib.error
@@ -39,9 +40,8 @@ class SourceFile:
         return [str(self.season), self.kind, self.url, self.last_modified, str(self.bytes), self.sha256]
 
 
-def fetch(kind: str, season: int, raw_dir: Path, published: dict[str, str] | None = None) -> SourceFile | None:
-    """Download one file into raw_dir. Returns None, without downloading, when the source still serves
-    the file described by `published` (its row in sources.csv)."""
+def fetch(kind: str, season: int, raw_dir: Path) -> SourceFile:
+    """Download one file into raw_dir."""
     url = source_url(kind, season)
     target = raw_dir / source_name(kind, season)
     for attempt in range(1, ATTEMPTS + 1):
@@ -50,9 +50,6 @@ def fetch(kind: str, season: int, raw_dir: Path, published: dict[str, str] | Non
             with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
                 modified = response.headers.get("Last-Modified", "")
                 length = response.headers.get("Content-Length", "")
-                if (published and modified and modified == published.get("last_modified")
-                        and length == published.get("bytes")):
-                    return None
                 part = target.with_suffix(".part")
                 with part.open("wb") as f:
                     shutil.copyfileobj(response, f, 1024 * 1024)
@@ -65,7 +62,7 @@ def fetch(kind: str, season: int, raw_dir: Path, published: dict[str, str] | Non
             if e.code == 404:
                 raise NotPublished(f"{target.name} does not exist at the source") from e
             error: Exception = e
-        except OSError as e:      # includes URLError, timeouts and dropped connections
+        except (OSError, http.client.HTTPException) as e:      # also timeouts and dropped connections
             error = e
         if attempt < ATTEMPTS:
             time.sleep(3 * attempt)

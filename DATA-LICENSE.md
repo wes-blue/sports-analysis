@@ -43,13 +43,13 @@ This project is not affiliated with, sponsored by or endorsed by nflverse, the N
 
 ## NBA data
 
-No NBA data is published yet. When it is, it will be calculated from [SportsDataverse](https://github.com/sportsdataverse/sportsdataverse-data) files, with this attribution:
+The files in `NBA/20-Projects/nba-pipeline/data/` are calculated from [SportsDataverse](https://github.com/sportsdataverse/sportsdataverse-data) files, with this attribution:
 
 > Data: SportsDataverse (<https://sportsdataverse.org>), CC BY 4.0, <https://creativecommons.org/licenses/by/4.0/>. Source files: <https://github.com/sportsdataverse/sportsdataverse-data>. Originally from ESPN. This repository has modified it.
 
 The CC BY 4.0 licence covers SportsDataverse's compilation. It does not override the terms of the original provider, ESPN. SportsDataverse's [statement on data use](https://github.com/sportsdataverse/sportsdataverse-data/blob/main/DATA-USE.md) says more.
 
-The changes will be selection, cleaning, calculated averages and fantasy points. Raw files are linked to, not copied.
+The changes are selection, cleaning, calculated averages and fantasy points. Raw files are linked to, not copied.
 
 This project's use is non-commercial. It is not affiliated with or endorsed by the NBA, ESPN or SportsDataverse.
 

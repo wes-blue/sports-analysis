@@ -1,18 +1,23 @@
-"""One update: find the seasons, download, clean, calculate, check and publish."""
+"""One update: find the seasons, download, clean, calculate, check and publish.
+
+Every update recalculates all seasons. The files are small enough, and it means that nothing in the
+published folder is ever trusted or carried over."""
 
 from __future__ import annotations
 
 import tempfile
+from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import dataclass, field
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from . import VERSION, checks as chk, clean, publish, settings, source, tables as tab
+from . import VERSION, checks as chk, clean, publish, second_method, settings, source, tables as tab
 
 PUBLISHED, NOTHING_NEW, HELD = 0, 3, 4
-SEASON_TABLES = ("player_seasons", "player_months", "team_seasons", "team_months", "defense_by_position")
 ALL_ROWS = 10**9
+NEW_ERROR = "New, not reviewed yet"
+MAX_WITHOUT_POSITION = 0.01
 
 
 @dataclass
@@ -22,15 +27,14 @@ class Options:
     today: date
     raw_dir: Path | None = None        # keep the downloads here; None = a temporary folder
     offline: bool = False              # use the files already in raw_dir
-    full: bool = False                 # recalculate every season
     dry_run: bool = False
+    allow_fewer: bool = False          # skip the comparison with the last update
 
 
 @dataclass
 class Result:
     code: int
     checks: chk.Checks
-    built: list[int] = field(default_factory=list)
     changed: list[str] = field(default_factory=list)
     message: str = ""
 
@@ -41,7 +45,10 @@ class Built:
     season: int
     tables: dict[str, list[list[str]]]
     problems: list[clean.Problem]
+    lines: int                         # player lines, and how many of them have no position
     no_position: int
+    overdue: list[date]                # dates of games that should have a result by now
+    games_then: dict[str, int]         # games per team up to the date of the last update
 
 
 def run(options: Options) -> Result:
@@ -53,7 +60,8 @@ def run(options: Options) -> Result:
         return _Update(options, raw, staged).run()
 
 
-def build_season(season: int, raw_dir: Path, config: settings.Config, current: bool, today: date) -> Built:
+def build_season(season: int, raw_dir: Path, config: settings.Config, current: bool, today: date,
+                 last_update: str) -> Built:
     rows = {kind: source.read(kind, season, raw_dir) for kind in settings.SOURCES}
     s = clean.clean_season(season, rows["nba_schedule"], rows["player_box"], rows["team_box"], config)
     if not s.games:
@@ -73,7 +81,9 @@ def build_season(season: int, raw_dir: Path, config: settings.Config, current: b
         out["team_form"] = tab.team_form_rows(s)
         out["upcoming_games"] = tab.upcoming_rows(s.games, s.scheduled, s.teams, s.team_names, today)
         out["teams"] = [[t, *n] for t, n in s.team_names.items()]
-    return Built(season, out, s.problems, sum(clean.positions_unknown(s.players).values()))
+    return Built(season, out, s.problems, len(s.players), sum(not p.position for p in s.players),
+                 [g.day for g in s.scheduled if g.day <= today - timedelta(days=2)],
+                 Counter(t for g in s.games if g.day.isoformat() <= last_update for t in g.ids))
 
 
 class _Update:
@@ -82,6 +92,7 @@ class _Update:
         self.config = settings.load_config(options.config_dir)
         self.columns = settings.table_columns(list(self.config.scoring))
         self.published = publish.read_published(options.data_dir, self.columns)
+        self.last_update = (self.published.get("status") or [{}])[0].get("data_through", "")
         self.checks = chk.Checks()
         self.files: dict[tuple[int, str], source.SourceFile] = {}
 
@@ -95,48 +106,41 @@ class _Update:
     def _run(self) -> Result:
         current = self._find_current_season()
         seasons = list(range(current - settings.SEASONS_KEPT + 1, current + 1))
-        build = self._download(seasons, current)
-        tables = self._calculate(seasons, build, current)
+        with ThreadPoolExecutor(4) as pool:
+            list(pool.map(lambda t: self._fetch(*t), [
+                (k, s) for s in seasons for k in settings.SOURCES if (s, k) not in self.files]))
+        tables = self._calculate(seasons, current)
 
         chk.check_tables(self.checks, self.columns, tables)
-        chk.check_shrinking(self.checks, self.columns, tables, self.published)
+        if not self.o.allow_fewer:
+            chk.check_shrinking(self.checks, self.columns, tables, self.published, self.games_then)
         if len(tables["teams"]) != len(settings.TEAM_IDS):
             self.checks.fail("Sources", f"{len(tables['teams'])} teams in the schedule instead of 30")
-
-        # Written with the count the update must reach: a failed check means it is never published.
-        tables["status"] = [[
-            datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            next(r for r in tables["seasons"] if r[0] == str(current))[4], str(current), VERSION,
-            str(len(chk.NAMES)), str(len(tables["known_gaps"])), self.config.fingerprint]]
         names = publish.write_tables(self.staged, self.columns, tables)
         if self.checks.ok:
-            self._second_method(build)
+            self._second_method(seasons)
 
         if not self.checks.ok:
-            return Result(HELD, self.checks, build, message="A check failed. Nothing was published.")
+            return Result(HELD, self.checks, message="A check failed. Nothing was published.")
         changed = publish.changed_files(self.staged, self.o.data_dir, names)
         if not changed:
-            return Result(NOTHING_NEW, self.checks, build, message="Nothing new since the last update.")
+            return Result(NOTHING_NEW, self.checks, message="Nothing new since the last update.")
         if self.o.dry_run:
-            return Result(PUBLISHED, self.checks, build, changed, "Dry run: all checks pass, nothing was published.")
+            return Result(PUBLISHED, self.checks, changed, "Dry run: all checks pass, nothing was published.")
         publish.replace_published(self.staged, self.o.data_dir, names)
-        return Result(PUBLISHED, self.checks, build, changed, f"Published data through {tables['status'][0][1]}.")
+        return Result(PUBLISHED, self.checks, changed, f"Published data through {tables['status'][0][1]}.")
 
     # -- seasons and downloads -------------------------------------------------------------------
 
-    def _fetch(self, kind: str, season: int, unless: dict[str, str] | None = None) -> bool:
-        """Get one file into the raw folder. False when it is the one used last time."""
+    def _fetch(self, kind: str, season: int) -> None:
+        """Get one file into the raw folder."""
         if self.o.offline:
             path = self.raw / settings.source_name(kind, season)
             if not path.is_file():
                 raise source.NotPublished(f"{path.name} is not in the raw folder")
-            found: source.SourceFile | None = source.describe(kind, season, path)
+            self.files[season, kind] = source.describe(kind, season, path)
         else:
-            found = source.fetch(kind, season, self.raw, unless)
-        if found is None:
-            return False
-        self.files[season, kind] = found
-        return True
+            self.files[season, kind] = source.fetch(kind, season, self.raw)
 
     def _find_current_season(self) -> int:
         """The newest season with a final game. Before its first game, a new season only
@@ -148,96 +152,71 @@ class _Update:
             self._fetch("nba_schedule", newest)
         except source.NotPublished:
             return newest - 1
-        games, names = clean.clean_games(newest, source.read("nba_schedule", newest, self.raw))
+        games, names, _ = clean.clean_games(newest, source.read("nba_schedule", newest, self.raw))
         if any(g.final for g in games):
             return newest
         self.next_schedule, self.next_names = games, names
         del self.files[newest, "nba_schedule"]
         return newest - 1
 
-    def _download(self, seasons: list[int], current: int) -> list[int]:
-        """Download what changed. Returns the seasons to recalculate; the others keep their rows."""
-        last: dict[int, dict[str, dict[str, str]]] = {}
-        for r in self.published.get("sources", []):
-            last.setdefault(int(r["season"]), {})[r["kind"]] = r
-        status = (self.published.get("status") or [{}])[0]
-        reuse = (not self.o.full and not self.o.offline
-                 and all(t in self.published for t in SEASON_TABLES + ("seasons", "known_gaps"))
-                 and status.get("pipeline_version") == VERSION
-                 and status.get("settings_fingerprint") == self.config.fingerprint)
-        have = {r["season"] for r in self.published.get("seasons", [])} if reuse else set()
-
-        def known(season: int, kind: str) -> dict[str, str] | None:
-            if season == current or str(season) not in have or set(last.get(season, {})) != set(settings.SOURCES):
-                return None
-            return last[season][kind]
-
-        todo = [(s, k) for s in seasons for k in settings.SOURCES if (s, k) not in self.files]
-        with ThreadPoolExecutor(4) as pool:
-            new = dict(zip(todo, pool.map(lambda t: self._fetch(t[1], t[0], known(*t)), todo)))
-            build = sorted({s for (s, _), is_new in new.items() if is_new} | {current})
-            rest = [t for t, is_new in new.items() if not is_new and t[0] in build]
-            list(pool.map(lambda t: self._fetch(t[1], t[0]), rest))
-        self.last_sources = last
-        return build
-
     # -- tables ----------------------------------------------------------------------------------
 
-    def _calculate(self, seasons: list[int], build: list[int], current: int) -> dict[str, list[list[str]]]:
+    def _calculate(self, seasons: list[int], current: int) -> dict[str, list[list[str]]]:
         with ProcessPoolExecutor() as pool:
-            parts = list(pool.map(build_season, build, *zip(*[
-                (self.raw, self.config, s == current, self.o.today) for s in build])))
-        tables: dict[str, list[list[str]]] = {
-            t: [] for t in self.columns if t not in ("status",)}
+            parts = list(pool.map(build_season, seasons, *zip(*[
+                (self.raw, self.config, s == current, self.o.today, self.last_update) for s in seasons])))
+        self.games_then = {str(part.season): part.games_then for part in parts} if self.last_update else {}
+        tables: dict[str, list[list[str]]] = {t: [] for t in self.columns}
         for part in parts:
             for table, rows in part.tables.items():
                 tables[table] += rows
-            if part.no_position:
+            if part.no_position > MAX_WITHOUT_POSITION * part.lines:
+                self.checks.fail("Values in range", f"{part.season}: {part.no_position} of {part.lines} player "
+                                 "lines have no known position. The source may have new position labels.")
+            elif part.no_position:
                 self.checks.notes.append(f"{part.season}: {part.no_position} player lines without a position")
-        self._known_gaps(parts, tables)
-        for season in set(seasons) - set(build):
-            for table in SEASON_TABLES + ("seasons", "known_gaps"):
-                tables[table] += [list(r.values()) for r in self.published[table] if r["season"] == str(season)]
-        self._is_current(tables["seasons"], current)
+            if part.overdue:
+                self.checks.alerts.append(f"{len(part.overdue)} games since {min(part.overdue)} still have no result")
+        tables["known_gaps"] = self._known_gaps(parts)
         self._one_name_per_player(tables)
         if self.next_schedule:
             tables["upcoming_games"] = tab.upcoming_rows([], self.next_schedule, [], self.next_names, self.o.today)
-        for season in seasons:
-            for kind in settings.SOURCES:
-                f = self.files.get((season, kind))
-                tables["sources"].append(f.row() if f else list(self.last_sources[season][kind].values()))
+        tables["sources"] = [self.files[s, k].row() for s in seasons for k in settings.SOURCES]
+        last_day = max(r[4] for r in tables["seasons"])
+        # A failed check means this row is never published, so it can state that all checks passed.
+        tables["status"] = [[datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), last_day, str(current),
+                             VERSION, str(len(chk.NAMES)), str(len(tables["known_gaps"]))]]
         return {t: tab.sorted_rows(t, self.columns[t], rows) for t, rows in tables.items()}
 
-    def _known_gaps(self, parts: list[Built], tables: dict[str, list[list[str]]]) -> None:
-        known = self.config.known_errors
+    def _known_gaps(self, parts: list[Built]) -> list[list[str]]:
+        """Source errors to publish as known gaps. New ones fail their check, unless there are few."""
         problems = [p for part in parts for p in part.problems]
-        new = clean.new_problems(problems, known)
-        gone = clean.gone_errors(problems, known, {p.season for p in parts})
-        for k in gone:
+        effects = {(k["game_id"], k["teams"], k["problem"]): k["effect"] for k in self.config.known_errors}
+        new = clean.new_problems(problems, self.config.known_errors)
+        per_date = defaultdict(set)
+        for p in new:
+            per_date[p.game_date].add(p.game_id)
+        rows = []
+        for p in problems:
+            effect = effects.get((p.game_id, p.teams, p.kind))
+            if p in new:
+                if len(per_date[p.game_date]) > settings.MAX_NEW_ERRORS_PER_DATE:
+                    self.checks.fail(settings.PROBLEMS[p.kind], p.text())
+                    continue
+                self.checks.alerts.append(f"New source error, published anyway: {p.text()}")
+                effect = NEW_ERROR
+            if effect is not None:
+                rows.append([str(p.season), p.game_id, p.game_date, p.teams, p.kind, effect])
+        for k in clean.gone_errors(problems, self.config.known_errors, {part.season for part in parts}):
             self.checks.notes.append(
                 f"Fixed at the source, can leave known_source_errors.csv: {k['game_id']} {k['teams']} {k['problem']}")
-        accept = len({p.game_id for p in new}) <= settings.MAX_NEW_SOURCE_ERRORS
-        for p in new:
-            if accept:
-                self.checks.notes.append(f"New source error, published anyway: {p.text()}")
-                tables["known_gaps"].append([str(p.season), p.game_id, p.game_date, p.teams, p.kind,
-                                             "New, not reviewed yet"])
-            else:
-                self.checks.fail(chk.CHECK_OF_PROBLEM[p.kind], p.text())
-        built = {str(p.season) for p in parts}
-        tables["known_gaps"] += [[k[c] for c in settings.KNOWN_ERRORS] for k in known
-                                 if k["season"] in built and k not in gone]
-
-    def _is_current(self, rows: list[list[str]], current: int) -> None:
-        at = self.columns["seasons"].index("is_current")
-        for r in rows:
-            r[at] = str(int(r[0] == str(current)))
+        return [list(r) for r in dict.fromkeys(map(tuple, rows))]
 
     def _one_name_per_player(self, tables: dict[str, list[list[str]]]) -> None:
-        latest: dict[str, tuple[int, str]] = {}
+        latest: dict[str, tuple[tuple[int, int], str]] = {}
         cols = self.columns["player_seasons"]
         pid, name, kind = cols.index("player_id"), cols.index("player"), cols.index("season_type")
-        order = {t: i for i, t in enumerate(("REG", "CUP", "PLAYIN", "POST"))}
+        order = {"REG": 0, "CUP": 1, "PLAYIN": 2, "POST": 3}
         for r in tables["player_seasons"]:
             when = (int(r[0]), order[r[kind]])
             if r[pid] not in latest or when > latest[r[pid]][0]:
@@ -247,13 +226,11 @@ class _Update:
             for r in tables[table]:
                 r[name] = latest[r[pid]][1]
 
-    def _second_method(self, build: list[int]) -> None:
-        """Compare every row of the calculated seasons with separately written code."""
-        from . import second_method
+    def _second_method(self, seasons: list[int]) -> None:
+        """Compare every row with separately written code."""
         with ProcessPoolExecutor() as pool:
             jobs = [pool.submit(second_method.verify, self.raw, self.staged, self.o.config_dir, [s], self.o.today,
-                                sample=ALL_ROWS)
-                    for s in build]
+                                sample=ALL_ROWS) for s in seasons]
             for job in jobs:
                 for message in job.result():
                     self.checks.fail("Second method", message)

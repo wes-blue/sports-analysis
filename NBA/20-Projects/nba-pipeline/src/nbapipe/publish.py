@@ -58,16 +58,16 @@ def read_published(folder: Path, columns: dict[str, list[str]]) -> dict[str, lis
 
 
 def changed_files(staged: Path, folder: Path, names: list[str]) -> list[str]:
-    """Files that differ from the published ones, and published files that are no longer produced.
-    status.csv alone is not a change: it holds the time of the update."""
-    changed = [n for n in names if n != "status.csv"
+    """Files that differ from the published ones, and published seasons that are no longer produced.
+    status.csv and sources.csv alone are not a change: they only hold times and fingerprints."""
+    changed = [n for n in names if n not in ("status.csv", "sources.csv")
                and not ((folder / n).is_file() and (folder / n).read_bytes() == (staged / n).read_bytes())]
     return changed + _obsolete(folder, names)
 
 
 def _obsolete(folder: Path, names: list[str]) -> list[str]:
-    present = [p.relative_to(folder).as_posix() for p in folder.rglob("*.csv")] if folder.is_dir() else []
-    return sorted(set(present) - set(names))
+    present = {p.relative_to(folder).as_posix() for p in folder.glob("player_months/player_months_*.csv")}
+    return sorted(present - set(names))
 
 
 def replace_published(staged: Path, folder: Path, names: list[str]) -> None:

@@ -65,7 +65,7 @@ def test_who_played(config):
 def test_second_ids(config):
     w = World(2027, days=2)
     fixes = {"9001": "100", "9002": "101"}
-    fixed = type(config)(config.scoring, fixes, [], "")
+    fixed = type(config)(config.scoring, fixes, [])
     first, second = w.game(0)["game_id"], w.game(15)["game_id"]
     copy = next(p for p in w.player_rows(first) if p["athlete_id"] == "100")
     w.players.append({**copy, "athlete_id": "9001", "plus_minus": "-9"})     # same game: dropped
@@ -92,6 +92,9 @@ def test_an_unlisted_second_id_is_noticed(config):
     ("team stats cut off", ("incomplete team statistics", "T16 at T1")),
     ("impossible extra", ("impossible value", "T1")),
     ("wrong overtime", ("not overtime", "T16 at T1")),
+    ("lost overtime", ("missing overtime", "T16 at T1")),
+    ("one team row", ("no team statistics", "T16 at T1")),
+    ("players of one team", ("no player statistics", "T16 at T1")),
 ])
 def test_each_problem_is_reported_once(config, change, expected):
     w = World(2027, days=1)
@@ -108,6 +111,13 @@ def test_each_problem_is_reported_once(config, change, expected):
         w.team_row(gid, "1")["turnover_points"] = "200"
     if change == "wrong overtime":
         w.game()["status_period"] = "5"
+    if change == "lost overtime":
+        for p in w.player_rows(gid)[::8]:
+            p["minutes"] = "55"
+    if change == "one team row":
+        w.teams.remove(w.team_row(gid, "16"))
+    if change == "players of one team":
+        w.players = [p for p in w.players if (p["game_id"], p["team_id"]) != (gid, "16")]
     s = cleaned(w, config)
     assert kinds(s) == [expected]
     known = [dict(season="2027", game_id=gid, game_date="", teams=expected[1], problem=expected[0], effect="")]
@@ -116,7 +126,7 @@ def test_each_problem_is_reported_once(config, change, expected):
     assert clean.gone_errors([], known, {2027}) == known
 
     line = next(t for t in s.teams if t.game.game_id == gid and t.team_id == "1")
-    if change in ("no team rows", "team stats cut off"):
+    if change in ("no team rows", "one team row", "team stats cut off"):
         assert line.stats["fgm"] == sum(int(p["field_goals_made"]) for p in w.player_rows(gid, "1"))
         assert line.stats["paint"] is None
     if change == "nothing":
@@ -125,6 +135,10 @@ def test_each_problem_is_reported_once(config, change, expected):
         assert line.stats["offtov"] is None and line.stats["paint"] == 40
     if change == "wrong overtime":
         assert line.minutes == 48
+    if change == "lost overtime":
+        assert line.minutes == 53
+    if change == "players of one team":
+        assert line.stats["fgm"] > 0 and not [p for p in s.players if p.game.game_id == gid]
 
 
 def test_real_overtime_counts(config):
@@ -153,10 +167,38 @@ def test_no_extras_in_2017_18(config):
 
 def test_structure_errors_stop(config):
     w = World(2027, days=1)
-    w.teams.append(dict(w.teams[0]))
-    with pytest.raises(SourceError, match="listed twice"):
+    w.games.append(dict(w.games[0]))
+    with pytest.raises(SourceError, match="twice"):
         cleaned(w, config)
+
+
+@pytest.mark.parametrize("column, value", [
+    ("athlete_id", ""), ("team_id", "9"), ("athlete_id", "101"),
+    ("minutes", "12.5"), ("points", "nan"), ("assists", "inf"), ("steals", "abc")])
+def test_an_unusable_player_line_is_left_out(config, column, value):
     w = World(2027, days=1)
-    w.players[0]["points"] = "abc"
-    with pytest.raises(SourceError, match="not a number"):
-        cleaned(w, config)
+    w.player_rows(w.game()["game_id"], "1")[0][column] = value
+    s = cleaned(w, config)
+    found = [p.kind for p in s.problems]
+    assert found.count("unusable player line") == 1
+    assert found.count("points mismatch") == 1
+    assert len(s.players) == 15 * 16 - 1
+
+
+def test_an_unusable_team_line_is_left_out(config):
+    w = World(2027, days=1)
+    w.teams.append(dict(w.teams[0]))                                 # repeated: the first one counts
+    assert kinds(cleaned(w, config)) == [("unusable team line", "T1")]
+    w = World(2027, days=1)
+    w.teams[0]["assists"] = "1.5"
+    assert [k for k, _ in kinds(cleaned(w, config))] == ["unusable team line", "no team statistics"]
+
+
+@pytest.mark.parametrize("change", [{"home_score": "0", "away_score": "0"}, {"home_score": "nan"},
+                                    {"status_type_name": "STATUS_NEW", "status_type_completed": "false"}])
+def test_a_game_without_a_final_score_is_left_out(config, change):
+    w = World(2027, days=1)
+    w.game().update(change)
+    s = cleaned(w, config)
+    assert kinds(s) == [("no final score", "T16 at T1")]
+    assert len(s.games) == 14 and s.scheduled == []

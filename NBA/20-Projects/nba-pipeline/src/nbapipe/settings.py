@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import csv
-import hashlib
 import re
 from dataclasses import dataclass
 from datetime import date
@@ -20,9 +19,28 @@ TEAM_IDS = range(1, 31)          # real NBA teams; every exhibition team is outs
 NO_EXTRAS_SEASON = 2018          # the source has no paint, fast-break or turnover points for 2017-18
 UPCOMING_DAYS = 7
 
-# New single-game source errors that may be published without being listed first.
+# How many games of one date may have a source error that nobody has listed yet.
 # 0 = any new error stops the update (PLAN.md 2D).
-MAX_NEW_SOURCE_ERRORS = 0
+MAX_NEW_ERRORS_PER_DATE = 0
+
+# Kind of source error -> the check it belongs to (TABLES.md sections 1 and 4).
+PROBLEMS = {
+    "player listed twice": "No duplicates",
+    "two games on one date": "One game a day",
+    "no final score": "No missing games",
+    "no statistics": "No missing games",
+    "no player statistics": "No missing games",
+    "no team statistics": "No missing games",
+    "unusable player line": "No missing games",
+    "unusable team line": "No missing games",
+    "points mismatch": "Points add up",
+    "incomplete team statistics": "Points add up",
+    "not overtime": "Values in range",
+    "missing overtime": "Values in range",
+    "impossible value": "Values in range",
+    "impossible player line": "Values in range",
+    "impossible team line": "Values in range",
+}
 
 SEASON_TYPES = ("REG", "CUP", "PLAYIN", "POST")
 SPLITS = ("SEASON", "LAST5", "LAST10", "LAST20", "HOME", "AWAY", "REST0", "REST1", "REST2PLUS")
@@ -41,7 +59,7 @@ REQUIRED_COLUMNS = {
         "turnover_points"
     ).split(),
     "nba_schedule": (
-        "game_id season_type type_abbreviation status_type_name status_period neutral_site time_valid "
+        "game_id season_type type_abbreviation status_type_name status_type_state status_period neutral_site time_valid "
         "game_date game_date_time home_id home_abbreviation home_display_name home_score away_id "
         "away_abbreviation away_display_name away_score"
     ).split(),
@@ -92,8 +110,7 @@ def table_columns(scoring_sets: list[str]) -> dict[str, list[str]]:
         "seasons": ("season season_label is_current first_game_date last_game_date games "
                     "player_months_file player_box_url").split(),
         "teams": ["team_id", "team", "team_name"],
-        "status": ("updated_utc data_through current_season pipeline_version checks_passed known_gaps "
-                   "settings_fingerprint").split(),
+        "status": "updated_utc data_through current_season pipeline_version checks_passed known_gaps".split(),
         "sources": ["season", "kind", "url", "last_modified", "bytes", "sha256"],
         "known_gaps": KNOWN_ERRORS,
     }
@@ -133,24 +150,24 @@ class Config:
     scoring: dict[str, dict[str, float]]       # scoring set -> statistic -> points
     id_fixes: dict[str, str]                   # second ID -> player ID
     known_errors: list[dict[str, str]]
-    fingerprint: str
 
 
 def _read(path: Path) -> list[dict[str, str]]:
     try:
         with path.open(encoding="utf-8-sig", newline="") as f:
-            reader = csv.DictReader(f)
-            rows = [{(k or "").strip(): (v or "").strip() for k, v in r.items() if k is not None}
-                    for r in reader]
-    except OSError as e:
-        raise ConfigError(f"{path.name} cannot be read") from e
-    return [r for r in rows if any(r.values())]
+            header, *lines = [[v.strip() for v in line] for line in csv.reader(f)] or [[]]
+    except (OSError, UnicodeDecodeError, csv.Error) as e:
+        raise ConfigError(f"{path.name} cannot be read. Save it as 'CSV UTF-8 (Comma delimited)'.") from e
+    twice = {c for c in header if c and header.count(c) > 1}
+    if twice:
+        raise ConfigError(f"{path.name}: the column '{min(twice)}' is there twice")
+    return [dict(zip(header, line + [""] * len(header))) for line in lines if any(line)]
 
 
 def load_config(folder: Path) -> Config:
     scoring_rows = _read(folder / "fantasy_scoring.csv")
     if not scoring_rows or "stat" not in scoring_rows[0]:
-        raise ConfigError("fantasy_scoring.csv has no 'stat' column")
+        raise ConfigError("fantasy_scoring.csv has no 'stat' column, or no rows")
     sets = [c for c in scoring_rows[0] if c not in ("stat", "meaning", "")]
     if not sets:
         raise ConfigError("fantasy_scoring.csv has no scoring set (a column after 'meaning')")
@@ -172,14 +189,19 @@ def load_config(folder: Path) -> Config:
                 raise ConfigError(f"fantasy_scoring.csv: '{text}' for {stat} in {name} is not a number")
             scoring[name][stat] = float(text)
 
-    id_fixes = {r["second_id"]: r["player_id"] for r in _read(folder / "player_id_fixes.csv")}
+    id_rows = _read(folder / "player_id_fixes.csv")
+    if any("second_id" not in r or "player_id" not in r for r in id_rows):
+        raise ConfigError("player_id_fixes.csv does not have the expected columns")
+    id_fixes = {r["second_id"]: r["player_id"] for r in id_rows}
+    if not all(i.isdigit() for pair in id_fixes.items() for i in pair):
+        raise ConfigError("player_id_fixes.csv: every second_id and player_id must be a number")
     known = _read(folder / "known_source_errors.csv")
     for r in known:
         if set(KNOWN_ERRORS) - set(r):
             raise ConfigError("known_source_errors.csv does not have the expected columns")
-
-    digest = hashlib.sha256(
-        repr((sorted((n, sorted(v.items())) for n, v in scoring.items()), sets, sorted(id_fixes.items()),
-              sorted(tuple(r[c] for c in KNOWN_ERRORS) for r in known))).encode()
-    ).hexdigest()[:12]
-    return Config(scoring, id_fixes, known, digest)
+        if not (r["season"].isdigit() and r["game_id"].isdigit()):
+            raise ConfigError(f"known_source_errors.csv: season '{r['season']}' or game '{r['game_id']}' "
+                              "is not a number")
+        if r["problem"] not in PROBLEMS:
+            raise ConfigError(f"known_source_errors.csv: unknown problem '{r['problem']}'")
+    return Config(scoring, id_fixes, known)

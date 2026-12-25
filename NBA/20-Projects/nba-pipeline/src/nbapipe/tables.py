@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
 from datetime import date, timedelta
+from math import fsum
 
 from .clean import EXTRAS, IX, STATS, TEAM_LINE, Game, PlayerLine, Season, TeamLine
 from .settings import SEASON_TYPES, SPLITS, UPCOMING_DAYS, season_label
@@ -63,7 +64,7 @@ def player_stats(lines: list[PlayerLine], scoring: Scoring) -> Row:
 
 
 def fantasy(totals: dict[str, int], points: dict[str, float]) -> float:
-    return sum(totals[stat] * value for stat, value in points.items())
+    return fsum(totals[stat] * value for stat, value in points.items())
 
 
 def position_of(lines: list[PlayerLine]) -> str:
@@ -98,9 +99,8 @@ def player_rows(season: Season, scoring: Scoring, monthly: bool) -> list[Row]:
 # ---- teams -------------------------------------------------------------------------------------
 
 
-def _side(own: dict[str, float], opp: dict[str, float], possessions: float, n: int,
+def _side(own: dict[str, float], opp: dict[str, float], points: int, possessions: float, n: int,
           extras: dict[str, tuple[float, int]]) -> Row:
-    points = 2 * own["fgm"] + own["fg3m"] + own["ftm"]
     per_game = [own["oreb"] + own["dreb"], own["oreb"], own["ast"], own["stl"], own["blk"], own["tov"],
                 own["fg3m"], own["fg3a"], own["fta"]]
     return (
@@ -120,7 +120,7 @@ def team_stats(lines: list[TeamLine]) -> Row:
     n = len(box)
     wins = sum(t.won for t in lines)
     points, allowed = sum(t.points for t in box), sum(t.opp_points for t in box)
-    poss, minutes = sum(t.possessions for t in box), sum(t.minutes for t in box)
+    poss, minutes = fsum(t.possessions for t in box), sum(t.minutes for t in box)
 
     def total(which: Callable[[TeamLine], dict]) -> dict[str, float]:
         return {s: sum(which(t)[s] for t in box) for s in TEAM_LINE}
@@ -135,8 +135,8 @@ def team_stats(lines: list[TeamLine]) -> Row:
          ratio(points, n, 2), ratio(allowed, n, 2), ratio(points - allowed, n, 2),
          ratio(poss, minutes, 2, 48), ratio(points, poss, 2, 100), ratio(allowed, poss, 2, 100),
          ratio(points - allowed, poss, 2, 100)]
-        + _side(own, opp, poss, n, extra(lambda t: t.stats))
-        + _side(opp, own, poss, n, extra(lambda t: t.opp))
+        + _side(own, opp, points, poss, n, extra(lambda t: t.stats))
+        + _side(opp, own, allowed, poss, n, extra(lambda t: t.opp))
     )
 
 
@@ -259,7 +259,7 @@ def upcoming_rows(finals: list[Game], scheduled: list[Game], team_lines: list[Te
             return ["", "", ""]
         box = [t for t in last if t.stats is not None]
         return [str(sum(t.won for t in last)), str(len(last)),
-                ratio(sum(t.points - t.opp_points for t in box), sum(t.possessions for t in box), 2, 100)]
+                ratio(sum(t.points - t.opp_points for t in box), fsum(t.possessions for t in box), 2, 100)]
 
     def rest(team_id: str, day: date) -> str:
         before = [d for d in calendar[team_id] if d < day]

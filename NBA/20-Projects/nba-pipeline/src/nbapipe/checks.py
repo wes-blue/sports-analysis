@@ -10,22 +10,6 @@ from .settings import SPLITS
 NAMES = ("Sources", "No duplicates", "One game a day", "No missing games", "Points add up",
          "Values in range", "No shrinking", "Second method")
 
-# Which check a kind of source problem belongs to.
-CHECK_OF_PROBLEM = {
-    "player listed twice": "No duplicates",
-    "two games on one date": "One game a day",
-    "no statistics": "No missing games",
-    "no player statistics": "No missing games",
-    "no team statistics": "No missing games",
-    "points mismatch": "Points add up",
-    "incomplete team statistics": "Points add up",
-    "not overtime": "Values in range",
-    "missing overtime": "Values in range",
-    "impossible value": "Values in range",
-    "impossible player line": "Values in range",
-    "impossible team line": "Values in range",
-}
-
 KEYS = {
     "player_seasons": ("season", "season_type", "player_id", "team_id"),
     "player_months": ("season", "season_type", "year_month", "player_id", "team_id"),
@@ -45,7 +29,8 @@ KEYS = {
 @dataclass
 class Checks:
     failures: dict[str, list[str]] = field(default_factory=lambda: {n: [] for n in NAMES})
-    notes: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)      # for the log only
+    alerts: list[str] = field(default_factory=list)     # someone should look, but the update goes on
 
     def fail(self, name: str, message: str) -> None:
         self.failures[name].append(message)
@@ -65,7 +50,7 @@ class Checks:
             out += [f"      {f}" for f in failures[:limit]]
             if len(failures) > limit:
                 out.append(f"      and {len(failures) - limit} more")
-        return out + [f"NOTE  {n}" for n in self.notes]
+        return out + [f"ALERT {a}" for a in self.alerts] + [f"NOTE  {n}" for n in self.notes]
 
 
 def check_tables(checks: Checks, columns: dict[str, list[str]], tables: dict[str, list[list[str]]]) -> None:
@@ -89,8 +74,10 @@ def _check_numbers(checks: Checks, table: str, cols: list[str], rows: list[list[
     for i, c in enumerate(cols):
         if c.endswith("_pct") or c.endswith("_rate"):
             low, high = 0.0, 1.5 if c.endswith(("efg_pct", "ts_pct")) else 5.0 if c.endswith("ft_rate") else 1.0
-        elif c.startswith("fp_") or c.endswith(signed):
+        elif c.endswith(signed):
             low, high = -400.0, 400.0
+        elif c.startswith("fp_"):
+            continue                        # depends on the scoring file; the second method checks it
         elif c.endswith("_pg") or c.endswith("_rtg") or c == "pace":
             low, high = 0.0, 400.0
         elif c in ("games", "box_games", "wins", "losses", "starts", "minutes", "dd", "td"):
@@ -131,22 +118,42 @@ def _check_totals(checks: Checks, columns, tables) -> None:
             checks.fail("Values in range", f"{table}: unknown split {bad}")
 
 
-def check_shrinking(checks: Checks, columns, tables, published: dict[str, list[dict[str, str]]]) -> None:
-    """No season may have fewer games or box scores than at the last update. Player lines may fall by
-    up to 1%, because the source sometimes removes a line it had wrongly added."""
+def check_shrinking(checks: Checks, columns, tables, published: dict[str, list[dict[str, str]]],
+                    games_then: dict[str, dict[str, int]]) -> None:
+    """Nothing published before may be missing now. `games_then` holds each season's games per team up to
+    the date of the last update, so that new games cannot hide lost ones. Player lines may fall by up to
+    1%, because the source sometimes removes a line it had wrongly added."""
+    new = {t: [dict(zip(columns[t], r)) for r in tables[t]] for t in tables}
+
+    old_status, status = (published.get("status") or [None])[0], new["status"][0]
+    for c in ("current_season", "data_through") if old_status else ():
+        if status[c] < old_status[c]:
+            checks.fail("Sources", f"{c} went back from {old_status[c]} to {status[c]}")
+
     def counts(rows: list[dict[str, str]], column: str) -> Counter:
         total: Counter = Counter()
         for r in rows:
             if r.get("is_total", "1") == "1":
-                total[r["season"]] += int(r[column] or 0)
+                total[r["season"]] += int(r[column])
         return total
 
-    for table, column, allowed in (("seasons", "games", 0), ("team_seasons", "box_games", 0),
-                                   ("player_seasons", "games", 0.01)):
-        old_rows = published.get(table)
-        if not old_rows:
-            continue
-        new = counts([dict(zip(columns[table], r)) for r in tables[table]], column)
-        for season, before in counts(old_rows, column).items():
-            if season in new and new[season] < before * (1 - allowed):
-                checks.fail("No shrinking", f"{season}: {column} in {table} fell from {before} to {new[season]}")
+    before: Counter = Counter()
+    team_names: dict[str, str] = {}
+    for r in published.get("team_seasons", []):
+        if r["season"] in games_then and r["team"] != "LEAGUE":
+            before[r["season"], r["team_id"]] += int(r["games"])
+            team_names[r["team_id"]] = r["team"]
+    lost: dict[str, list[str]] = {}
+    for (season, team), games in before.items():
+        now = games_then[season].get(team, 0)
+        if now < games:
+            lost.setdefault(season, []).append(f"{team_names[team]} {now} instead of {games}")
+    for season, teams in lost.items():
+        checks.fail("No shrinking", f"{season}: games are missing since the last update: {', '.join(teams[:6])}")
+
+    for table, column, allowed in (("team_seasons", "box_games", 0), ("player_seasons", "games", 0.01)):
+        now_counts = counts(new[table], column)
+        for season, games in counts(published.get(table, []), column).items():
+            if season in games_then and now_counts[season] < games * (1 - allowed):
+                checks.fail("No shrinking",
+                            f"{season}: {column} in {table} fell from {games} to {now_counts[season]}")

@@ -23,17 +23,30 @@ Status: defined 2026-12-25.
 | `PLAYIN` | Play-in tournament |
 | `POST` | Playoffs |
 
-**Which games count.** Both teams must have a source team ID from 1 to 30, which leaves out All-Star games, and the game must be final. Postponed games are left out.
+**Which games count.** Both teams must have a source team ID from 1 to 30, which leaves out All-Star games, and the game must be final. Games that are over without a result (postponed, cancelled, suspended or forfeited) are left out.
+
+**Incomplete source data.** These rules always apply. Section 4 decides whether the update may be published with them.
+
+| What the source has | What the pipeline does | `problem` |
+|---|---|---|
+| A final game whose score is tied, 0 or not a whole number, or a finished game with an unknown status | Leaves the game out of everything | `no final score` |
+| A player row with minutes that has no player ID, names a team that did not play in the game, repeats a player ID already listed in the game, or has a number that is not whole | Leaves the row out (of repeated rows, keeps the first) | `unusable player line` |
+| A team row that names a team that did not play in the game, repeats a team already listed, or has a number that is not whole (points in the paint and the like included) | Leaves the row out (of repeated rows, keeps the first) | `unusable team line` |
+| No players with minutes for one or both teams | Leaves out all player rows of the game. Team rows still count when both are there. | `no player statistics`, or `no statistics` when a team row is missing too |
+| Players on both sides, but a team row missing | Adds up both teams' figures from their players. Points in the paint, on fast breaks and off turnovers stay blank. | `no team statistics` |
+| Players on both sides, but a team row whose shooting (2 x FGM + 3PM + FTM) is not the final score, or with any blank statistic | The same | `incomplete team statistics` |
+| Overtime in the schedule that does not fit the players' minutes: both teams' minutes give the same number of overtimes, (minutes - 240) / 25 rounded and never below 0, and the schedule has another number | Uses the number from the players' minutes | `not overtime`, `missing overtime` |
+| Points in the paint, on fast breaks or off turnovers below 0 or above the team's score | Leaves that value blank | `impossible value` |
 
 **Which players count in a game.** Those with minutes recorded and not marked did-not-play. The source rounds minutes, so a player with 0 minutes was on court only briefly and counts as a game played, with one exception: 0 minutes, no statistics and no reason given means the player did not play. The source left the did-not-play mark off about 130 such rows in 2023-24.
 
-**Players with two IDs.** The source gives some players a second ID: Isaiah Canaan, Corey Brewer and Daryl Macon in the same games, Wayne Selden in a later season. `config/player_id_fixes.csv` lists each second ID and the ID it becomes. When the player already has a row in that game, the second-ID row is dropped.
+**Players with two IDs.** The source gives some players a second ID: Isaiah Canaan, Corey Brewer and Daryl Macon in the same games, Wayne Selden and Trevon Scott in another season. `config/player_id_fixes.csv` lists each second ID and the ID it becomes. When the player already has a row in that game, the second-ID row is dropped.
 
 **Player names.** A player has one name in every table: the spelling in the player's latest game. The source changed some spellings between seasons, such as O.G. Anunoby to OG Anunoby.
 
 **Current season.** It changes on the day the new season's first game is final. Until then the previous season stays current and the new season's files are not required.
 
-**Position.** Each game uses the position the source listed for that game, shortened to its last letter: point and shooting guards are `G`, small and power forwards `F`. A row covering several games shows the position listed most often, or the more recent one in a tie. Any other label is left blank and counts in no position group.
+**Position.** Each game uses the position the source listed for that game: `G`, `PG` and `SG` become `G`; `F`, `SF` and `PF` become `F`; `C` stays `C`. A row covering several games shows the position listed most often, or the more recent one in a tie. Any other label is left blank and counts in no position group.
 
 **League rows.** A `LEAGUE` row is calculated from all teams' totals together, not by averaging the teams' averages. Its `games`, `box_games`, `wins` and `losses` are the sums over the teams, so each game counts twice.
 
@@ -141,7 +154,7 @@ Covers the update date (US Eastern) and the six days after it. Empty when nothin
 |---|---|
 | `seasons.csv` | `season`, `season_label`, `is_current`, `first_game_date`, `last_game_date`, `games`, `player_months_file`, `player_box_url` (the SportsDataverse file for that season) |
 | `teams.csv` | `team_id`, `team`, `team_name` |
-| `status.csv` | One row: `updated_utc`, `data_through`, `current_season`, `pipeline_version`, `checks_passed`, `known_gaps`, `settings_fingerprint` (changes when the scoring or the known-errors list changes) |
+| `status.csv` | One row: `updated_utc`, `data_through`, `current_season`, `pipeline_version`, `checks_passed`, `known_gaps` |
 | `sources.csv` | `season`, `kind`, `url`, `last_modified`, `bytes`, `sha256` |
 | `known_gaps.csv` | `season`, `game_id`, `game_date`, `teams`, `problem`, `effect` |
 
@@ -151,7 +164,7 @@ One file: `NBA/20-Projects/nba-pipeline/config/fantasy_scoring.csv`. Each row is
 
 - `ESPN_Points` is ESPN's default points-league scoring, checked 2026-12-25 against [ESPN's explanation](https://www.espn.com.au/fantasy/basketball/story/_/id/30296896/espn-fantasy-default-points-league-scoring-explained): PTS 1, 3PM 1, FGM 2, FGA -1, FTM 1, FTA -1, REB 1, AST 2, STL 4, BLK 4, TOV -2.
 - To change a value, edit its cell. To add a league, add a column with its own name (letters, digits and underscores).
-- Changing the scoring recalculates all 10 seasons at the next update.
+- Every update recalculates all 10 seasons, so a change applies to all of them. Capitals, spaces and empty rows or columns do not matter.
 
 ## 4. Checks
 
@@ -159,14 +172,16 @@ A failed check stops the update and keeps the last good files.
 
 | Check | Passes when |
 |---|---|
-| Sources | Every season has its three files and all the columns used here |
+| Sources | Every season has its three files and all the columns used here, and the source has not gone back to an earlier season or date than the last update |
 | No duplicates | One row per player ID and per player name for each team in each game, one per team per game, and one per key in each published table |
 | One game a day | No team has two final games on one date |
 | No missing games | Every final game has two team rows and players on both sides |
 | Points add up | Each team's player points equal the final score, and so do its team statistics (2 x FGM + 3PM + FTM) |
-| Values in range | Percentages from 0 to 1 (`efg_pct` and `ts_pct` up to 1.5), no negative counts, makes never above attempts, overtime that fits the players' minutes. Points in the paint, on fast breaks and off turnovers are each no more than the team's score. |
-| No shrinking | No season has fewer games or box scores than at the last update, or over 1% fewer player lines |
-| Second method | Every row of the seasons being updated, recalculated by separately written code, matches |
+| Values in range | Percentages from 0 to 1 (`efg_pct` and `ts_pct` up to 1.5), no negative counts, makes never above attempts, overtime that fits the players' minutes, and a known position for at least 99% of a season's player lines. Points in the paint, on fast breaks and off turnovers are each no more than the team's score. |
+| No shrinking | No season has fewer games or box scores than at the last update, or over 1% fewer player lines. Each team also has at least as many games up to the date of the last update as it had then, so new games cannot hide lost ones. |
+| Second method | Every row, recalculated by separately written code, matches |
+
+An alert does not stop the update but asks someone to look: a game from two or more days ago without a result.
 
 **Known source errors.** The checks skip only the games listed in `config/known_source_errors.csv`, which is published as `known_gaps.csv` for the seasons covered. When a listed error is no longer in the source, the update continues and says so. A new problem is never added automatically: the update stops and raises an alert. The starting list, counted twice independently on files of 2026-12-24:
 

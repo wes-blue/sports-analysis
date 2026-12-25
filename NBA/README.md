@@ -2,13 +2,13 @@
 
 AI: read AGENTS.md, then 00-Governance/HANDOFF.md, before you do anything.
 
-NBA statistics that will refresh daily on GitHub and load into an Excel workbook.
+NBA statistics for ten seasons. They will refresh daily on GitHub and load into an Excel workbook.
 
 ## Status
 
-**Being built. There is nothing to download yet.** The data pipeline, published data files, daily updates and workbook do not exist yet.
+**Being built.** The [data files](20-Projects/nba-pipeline/data/) are ready. Daily updates and the workbook do not exist yet. [`status.csv`](20-Projects/nba-pipeline/data/status.csv) shows how recent the data is.
 
-## What it will cover
+## What it covers
 
 - Player statistics by season and by month, and recent form
 - Team statistics, pace and recent form
@@ -17,7 +17,7 @@ NBA statistics that will refresh daily on GitHub and load into an Excel workbook
 - Fantasy points, scored with a [file of scoring values](20-Projects/nba-pipeline/config/fantasy_scoring.csv)
 - Ten seasons: 2017-18 to 2026-27 today, moving forward one season each October
 
-[`00-Governance/TABLES.md`](00-Governance/TABLES.md) defines the planned tables and columns.
+[`00-Governance/TABLES.md`](00-Governance/TABLES.md) defines every table and column.
 
 ## Folders
 
@@ -26,7 +26,7 @@ NBA statistics that will refresh daily on GitHub and load into an Excel workbook
 | [`00-Governance/`](00-Governance/) | The plan, handoff and table definitions |
 | [`05-Archived/`](05-Archived/) | Replaced versions |
 | [`10-Assets/`](10-Assets/) | Files that support testing and checking |
-| [`20-Projects/`](20-Projects/) | Code, tests, settings and, later, the published data |
+| [`20-Projects/`](20-Projects/) | Code, tests, settings and the published data |
 | [`30-Deliverables/`](30-Deliverables/) | The current workbook, once there is one |
 
 ## Data credit

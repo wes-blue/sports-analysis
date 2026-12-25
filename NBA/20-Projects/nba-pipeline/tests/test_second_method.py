@@ -21,14 +21,14 @@ def write(path, rows, columns=None):
 
 
 def game(gid, date, home, away, score=None, kind=2, note="", neutral="false", periods=4,
-         state=None, hour="00"):
+         state=None, status=None, hour="00"):
     """A schedule row. `date` is Eastern; the source gives UTC, so 7 pm falls on the next day."""
     start = dt.datetime.fromisoformat(f"{date}T{hour}:00+00:00") + dt.timedelta(days=hour == "00")
     return {
         "game_id": gid, "date": start.strftime("%Y-%m-%dT%H:%MZ"), "game_date": date,
         "time_valid": "true", "neutral_site": neutral, "season_type": kind,
         "notes_headline": note, "status_period": periods if score else 0,
-        "status_type_completed": "true" if score else "false",
+        "status_type_name": status or ("STATUS_FINAL" if score else "STATUS_SCHEDULED"),
         "status_type_state": state or ("post" if score else "pre"),
         "home_id": home, "away_id": away, "home_abbreviation": f"T{home}",
         "away_abbreviation": f"T{away}",
@@ -59,8 +59,8 @@ SCHEDULE = [
     game("2", "2024-11-30", 1, 3, (110, 120), periods=5),
     game("3", "2024-12-02", 2, 1, (80, 100)),
     game("4", "2024-12-17", 1, 2, (96, 90), note="NBA Cup Championship", neutral="true"),
-    game("5", "2024-12-20", 2, 3, state="post"),  # postponed
-    game("6", "2025-01-19", 3, 2, (100, 98), periods=5),  # not really overtime
+    game("5", "2024-12-20", 2, 3, state="post", status="STATUS_POSTPONED"),
+    game("6", "2025-01-19", 3, 2, (100, 98), periods=5),  # the minutes say no overtime
     game("7", "2025-01-20", 1, 3, hour="20"),
     game("8", "2025-01-21", 3, 1),
     game("9", "2025-02-20", 2, 1),
@@ -72,6 +72,10 @@ PLAYERS = [
     player("2", 10, "Al Old", 1, fg2=5, position="SG", minutes="35.0"),
     player("3", 10, "Al New", 2, fg2=6, position="SF"),
     player("6", 10, "Al New", 2, fg2=4, position="PF", starter="false", rebounds=11, points=8),
+    # Without statistics; the minutes give game 2 its overtime on both sides.
+    player("2", 70, "Gu", 1, minutes="230.0", position=""),
+    player("2", 71, "Hy", 3, minutes="265.0", position=""),
+    player("3", 72, "Io", 1),
     # Second ID 99 of player 20: dropped in game 1, kept as player 20 in game 3.
     player("1", 20, "Bo", 2, fg2=1, position="C"),
     player("1", 99, "Bo B", 2, fg2=1, position="C"),
@@ -93,10 +97,6 @@ TEAMS = [
     team("3", 2, 80), team("3", 1, 100),
     team("6", 3, 100), team("6", 2, 60),  # incomplete: 60 of 98 points
 ]
-GAPS = [
-    ("6", "not overtime"), ("6", "incomplete team statistics"), ("2", "impossible value"),
-    ("4", "no statistics"),
-]
 SCORING = [("pts", 1), ("reb", 0.5), ("tov", -1), ("dd", 5), ("td", 7)]
 
 
@@ -109,19 +109,35 @@ def folders(tmp_path):
     write(config / "fantasy_scoring.csv",
           [{"stat": s, "meaning": "", "Simple": v} for s, v in SCORING])
     write(config / "player_id_fixes.csv", [{"second_id": 99, "player_id": 20, "player": "Bo"}])
-    write(data / "known_gaps.csv", [
-        {"season": 2025, "game_id": g, "game_date": "", "teams": "", "problem": p, "effect": ""}
-        for g, p in GAPS])
     write(data / "seasons.csv", [{"season": 2024}, {"season": 2025}])
     return raw, data, config
 
 
 @pytest.fixture
 def book(folders):
-    raw, data, config = folders
-    season = sm.Season(2025, raw, config, sm.read_csv(data / "known_gaps.csv"))
+    season = sm.Season(2025, folders[0], folders[2])
     yield season
     season.close()
+
+
+@pytest.fixture
+def changed(folders):
+    """Recalculate after changing rows of a raw file, picked by their columns."""
+    raw, _, config = folders
+
+    def build(kind, change, extra=(), **wanted):
+        path = raw / f"{kind}_2025.csv"
+        rows = sm.read_csv(path)
+        chosen = [r for r in rows if all(r[c] == str(v) for c, v in wanted.items())]
+        assert chosen or not wanted
+        for row in chosen:
+            if change is None:
+                rows.remove(row)
+            else:
+                row.update(change)
+        write(path, [*rows, *extra])
+        return sm.Season(2025, raw, config)
+    return build
 
 
 def pick(rows, **wanted):
@@ -180,10 +196,146 @@ def test_team_season(book):
     assert league["margin_pg"] == 0 and league["team_id"] == 0
 
 
-def test_game_without_statistics_counts_in_wins_only(book):
+def test_game_without_statistics_counts_in_wins_only(changed):
+    book = changed("player_box", {"minutes": ""}, game_id=4)
     cup = pick(book.team_table(False), team="T1", season_type="CUP")
     assert (cup["games"], cup["wins"], cup["box_games"]) == (1, 1, 0)
     assert cup["pts_pg"] is None and cup["pace"] is None and cup["opp_fg_pct"] is None
+
+
+def test_missing_team_rows_are_added_up_from_the_players(book):
+    cup = pick(book.team_table(False), team="T1", season_type="CUP")
+    assert (cup["box_games"], cup["pts_pg"], cup["efg_pct"], cup["pace"]) == (1, 96, 1, 1)
+    assert cup["paint_pts_pg"] is None and cup["opp_fg_pct"] is None
+
+
+@pytest.mark.parametrize("change, wanted", [
+    (None, {"team_id": 1}), (None, {}),
+    ({"field_goals_made": 49}, {"team_id": 1}),
+    ({"steals": ""}, {"team_id": 2}),
+    ({"points_in_paint": "12.5"}, {"team_id": 2}),  # an unusable row is a missing row
+    ({"assists": "nan"}, {"team_id": 1}), ({"assists": "inf"}, {"team_id": 1}),
+    ({"assists": "abc"}, {"team_id": 1}), ({"team_id": ""}, {"team_id": 1}),
+    ({"team_id": 3}, {"team_id": 1}),
+])
+def test_faulty_team_rows(changed, change, wanted):
+    """Game 1, the only one of team 2 in November: 10 and 1 attempts, 1 turnover."""
+    row = pick(changed("team_box", change, game_id=1, **wanted).team_table(True),
+               team="T2", year_month="2024-11")
+    assert (row["box_games"], row["pts_pg"], row["pace"]) == (1, 90, 6)
+    assert row["paint_pts_pg"] is None and row["opp_paint_pts_pg"] is None
+
+
+def test_repeated_team_row_keeps_the_first(changed):
+    row = pick(changed("team_box", {}, [team("1", 1, 100, fga=500)]).team_table(True),
+               team="T2", year_month="2024-11")
+    assert row["pace"] == 98 and row["paint_pts_pg"] == 40
+
+
+@pytest.mark.parametrize("value, expected", [
+    (-1, None), (0, 0), (100, 100), (101, None), ("", None)])
+def test_impossible_extras_are_blank(changed, value, expected):
+    book = changed("team_box", {"fast_break_points": value}, game_id=1, team_id=1)
+    row = pick(book.team_table(True), team="T2", year_month="2024-11")
+    assert row["opp_fastbreak_pts_pg"] == expected and row["fastbreak_pts_pg"] == 8
+
+
+@pytest.mark.parametrize("home, away, periods, minutes", [
+    (265, 265, 4, 53), (240, 240, 6, 48), (290, 290, 5, 58), (252, 253, 5, 53),
+    (265, 240, 6, 58), (30, 30, "abc", 48)])
+def test_overtime_follows_the_minutes_when_both_teams_agree(changed, home, away, periods, minutes):
+    changed("nba_schedule", {"status_period": periods}, game_id=1)
+    changed("player_box", {"minutes": home}, game_id=1, team_id=1)
+    book = changed("player_box", {"minutes": away}, game_id=1, athlete_id=20)
+    row = pick(book.team_table(True), team="T2", year_month="2024-11")
+    assert row["pace"] == pytest.approx(48 * 98 / minutes)
+
+
+@pytest.mark.parametrize("team_rows, box_games", [(2, 1), (1, 0)])
+def test_players_on_one_side_only(changed, team_rows, box_games):
+    if team_rows == 1:
+        changed("team_box", None, game_id=1, team_id=1)
+    book = changed("player_box", {"did_not_play": "true"}, game_id=1, team_id=2)
+    assert pick(book.players(False), player_id=10, team="T1")["games"] == 1
+    row = pick(book.team_table(True), team="T2", year_month="2024-11")
+    assert (row["games"], row["box_games"]) == (1, box_games)
+    assert row["opp_paint_pts_pg"] == (40 if box_games else None)
+
+
+@pytest.mark.parametrize("change", [
+    {"home_score": 90}, {"home_score": 0}, {"away_score": "0"}, {"home_score": ""},
+    {"home_score": "99.5"}, {"away_score": "abc"}, {"away_score": "nan"}, {"home_score": "inf"},
+    *({"status_type_name": f"STATUS_{s}"} for s in (
+        "POSTPONED", "CANCELED", "SUSPENDED", "FORFEIT", "MYSTERY", "SCHEDULED")),
+])
+def test_game_without_a_usable_result_is_left_out_of_everything(changed, change):
+    book = changed("nba_schedule", change, game_id=1)
+    row = pick(book.team_table(False), team="T1", season_type="REG")
+    assert (row["games"], row["wins"], row["box_games"]) == (2, 1, 2)
+    assert pick(book.players(False), player_id=10, team="T1")["games"] == 1
+    assert "REST0" not in {r["split"] for r in book.team_form() if r["team"] == "T1"}
+    assert book.upcoming(dt.date(2024, 11, 29)) == []
+
+
+def test_postponed_game_is_not_upcoming(changed):
+    book = changed("nba_schedule", {"status_type_name": "STATUS_POSTPONED"}, game_id=7)
+    (row,) = book.upcoming(TODAY)
+    assert row["game_id"] == "8" and (row["home_rest_days"], row["away_rest_days"]) == (1, 34)
+
+
+@pytest.mark.parametrize("change", [
+    {"athlete_id": ""}, {"athlete_id": "abc"}, {"team_id": 2}, {"team_id": ""},
+    {"points": "12.5"}, {"points": "nan"}, {"assists": "inf"}, {"plus_minus": "abc"},
+    {"minutes": "12.5"}, {"minutes": "--"}, {"athlete_id": 10},
+])
+def test_unusable_player_rows_are_left_out(changed, change):
+    """Player 70 in game 2; made player 10, the row repeats one that stands before it."""
+    rows = changed("player_box", change, game_id=2, athlete_id=70).players(False)
+    assert not [r for r in rows if r["player_id"] == 70]
+    kept = pick(rows, player_id=10, team="T1")
+    assert (kept["games"], kept["minutes"], kept["pts_pg"]) == (2, 65, 15)
+
+
+@pytest.mark.parametrize("label, group", [
+    ("G", "G"), ("PG", "G"), (" sg ", "G"), ("F", "F"), ("SF", "F"), ("pf", "F"), ("C", "C"),
+    ("BIG", None), ("GF", None), ("FC", None), ("", None)])
+def test_position_labels(changed, label, group):
+    """Player 60 scores all 100 points against team 2 in January."""
+    book = changed("player_box", {"athlete_position_abbreviation": label}, athlete_id=60)
+    assert pick(book.players(False), player_id=60)["position"] == group
+    allowed = {r["position"]: r["pts_pg"] * r["box_games"] for r in book.defense()
+               if r["team"] == "T2" and r["season_type"] == "REG"}
+    assert allowed == {p: (20 if p == "G" else 0) + (100 if p == group else 0) for p in "GFC"}
+
+
+def test_rows_that_do_not_count_change_nothing(changed, book):
+    odd = {"game_id": "1", "team_id": 1, "points": "abc", "plus_minus": "--"}
+    extra = [player("1", 10, "Al", 1) | odd | {"minutes": ""},
+             player("1", 10, "Al", 1, dnp="true") | odd | {"minutes": "x"},
+             player("1", "", "", 1) | odd | {"minutes": ""}]
+    assert changed("player_box", {}, extra).players(False) == book.players(False)
+
+
+def test_settings_as_excel_saves_them(folders):
+    raw, _, config = folders
+    normal = sm.read_scoring(config)
+    (config / "fantasy_scoring.csv").write_text(
+        "\ufeff Stat ,MEANING, Simple ,,\r\n PTS,,1,,\r\nReb ,,0.5,,\r\nTov,, -1,,\r\n"
+        "dd,,5,,\r\ntd,,7,,\r\nast,,,,\r\n,,,,\r\n\r\n", encoding="utf-8")
+    assert sm.read_scoring(config) == {"Simple": {**normal["Simple"], "ast": 0}}
+    (config / "player_id_fixes.csv").write_text(
+        "second_id,player_id,player\r\n 99 , 20 ,Bo\r\n,,\r\n", encoding="utf-8")
+    book = sm.Season(2025, raw, config)
+    assert pick(book.players(False), player_id=20)["games"] == 2
+
+
+@pytest.mark.parametrize("rows, message", [
+    ("xyz,,1", "xyz"), ("pts,,1\nPTS,,2", "pts"), ("pts,,1,5", "outside its columns")])
+def test_wrong_settings_are_refused(folders, rows, message):
+    (folders[2] / "fantasy_scoring.csv").write_text(f"stat,meaning,Simple\n{rows}\n",
+                                                    encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        sm.read_scoring(folders[2])
 
 
 def test_incomplete_team_statistics_come_from_the_players(book):
@@ -220,10 +372,10 @@ def test_defense_by_position(book):
     centers = pick(rows, team="T1", season_type="REG", position="C")
     assert centers["box_games"] == 3 and centers["pts_pg"] == pytest.approx(8 / 3)
     guards = pick(rows, team="T2", season_type="REG", position="G")
-    assert guards["box_games"] == 2 and guards["pts_pg"] == 10
-    nobody = pick(rows, team="T2", season_type="REG", position="F")
+    assert guards["box_games"] == 3 and guards["pts_pg"] == pytest.approx(20 / 3)
+    nobody = pick(rows, team="T3", season_type="REG", position="C")
     assert (nobody["box_games"], nobody["pts_pg"], nobody["fg_pct"]) == (2, 0, None)
-    assert pick(rows, team="LEAGUE", season_type="REG", position="C")["box_games"] == 7
+    assert pick(rows, team="LEAGUE", season_type="REG", position="C")["box_games"] == 8
 
 
 def test_upcoming(book):
@@ -347,7 +499,7 @@ def test_next_season_opener(published):
     write(data / "upcoming_games.csv", [], sm.UPCOMING_COLS)
     messages = sm.verify(*published, [2025], dt.date(2025, 10, 20))
     assert len(messages) == 1 and "2 rows missing" in messages[0]
-    season = sm.Season(2026, raw, published[2], [], schedule_only=True)
+    season = sm.Season(2026, raw, published[2], schedule_only=True)
     first, second = season.upcoming(dt.date(2025, 10, 20))
     assert (first["home_wins"], first["home_losses"], first["home_last10_games"]) == (0, 0, None)
     assert (first["home_rest_days"], second["home_rest_days"]) == (None, 1)
