@@ -2940,6 +2940,17 @@
       "owner": "User",
       "target_version": "3.006",
       "status": "Closed"
+    },
+    {
+      "id": "RAID-130",
+      "type": "Question",
+      "title": "Q-030: does the stage 4 test workbook open, refresh and rescore in the owner's Excel?",
+      "detail": "NFL-Workbook-TEST1.xlsx loads six tables from one web address. The opening, the access prompts, the time and the bar after a changed rule can only be seen in desktop Excel. The first refresh of the speed test failed once for an unknown reason.",
+      "rating": "High",
+      "response": "Reviewed twice without Excel. The owner's test is asked in BLOCKERS.csv Q-030; nothing is published before it passes.",
+      "owner": "User",
+      "target_version": "3.006",
+      "status": "Open"
     }
   ],
   "controls": [
