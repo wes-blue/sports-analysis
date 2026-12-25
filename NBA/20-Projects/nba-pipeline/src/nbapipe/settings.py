@@ -19,27 +19,27 @@ TEAM_IDS = range(1, 31)          # real NBA teams; every exhibition team is outs
 NO_EXTRAS_SEASON = 2018          # the source has no paint, fast-break or turnover points for 2017-18
 UPCOMING_DAYS = 7
 
-# How many games of one date may have a source error that nobody has listed yet.
-# 0 = any new error stops the update (PLAN.md 2D).
-MAX_NEW_ERRORS_PER_DATE = 0
+# How many games of one date may have a source error that nobody has listed yet. Up to this many are
+# published with an alert, more stop the update (PLAN.md 2D).
+MAX_NEW_ERRORS_PER_DATE = 2
 
-# Kind of source error -> the check it belongs to (TABLES.md sections 1 and 4).
+# Kind of source error -> the check it belongs to, and what the pipeline does about it (TABLES.md 1 and 4).
 PROBLEMS = {
-    "player listed twice": "No duplicates",
-    "two games on one date": "One game a day",
-    "no final score": "No missing games",
-    "no statistics": "No missing games",
-    "no player statistics": "No missing games",
-    "no team statistics": "No missing games",
-    "unusable player line": "No missing games",
-    "unusable team line": "No missing games",
-    "points mismatch": "Points add up",
-    "incomplete team statistics": "Points add up",
-    "not overtime": "Values in range",
-    "missing overtime": "Values in range",
-    "impossible value": "Values in range",
-    "impossible player line": "Values in range",
-    "impossible team line": "Values in range",
+    "player listed twice": ("No duplicates", "Counted as two players"),
+    "two games on one date": ("One game a day", "Counted on the date the source gives"),
+    "no final score": ("No missing games", "Game left out"),
+    "no statistics": ("No missing games", "Counts in wins and losses only"),
+    "no player statistics": ("No missing games", "Missing from player tables and defense by position"),
+    "no team statistics": ("No missing games", "Team figures added up from the players"),
+    "unusable player line": ("No missing games", "Player line left out"),
+    "unusable team line": ("No missing games", "Team line left out"),
+    "points mismatch": ("Points add up", "Player statistics kept as the source gives them"),
+    "incomplete team statistics": ("Points add up", "Team figures added up from the players"),
+    "not overtime": ("Values in range", "Treated as a game without overtime"),
+    "missing overtime": ("Values in range", "Treated as an overtime game"),
+    "impossible value": ("Values in range", "Value left blank"),
+    "impossible player line": ("Values in range", "Player statistics kept as the source gives them"),
+    "impossible team line": ("Values in range", "Team statistics kept as the source gives them"),
 }
 
 SEASON_TYPES = ("REG", "CUP", "PLAYIN", "POST")

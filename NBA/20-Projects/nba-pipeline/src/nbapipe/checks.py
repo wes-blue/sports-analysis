@@ -31,6 +31,7 @@ class Checks:
     failures: dict[str, list[str]] = field(default_factory=lambda: {n: [] for n in NAMES})
     notes: list[str] = field(default_factory=list)      # for the log only
     alerts: list[str] = field(default_factory=list)     # someone should look, but the update goes on
+    new_errors: list[str] = field(default_factory=list)  # lines for config/known_source_errors.csv
 
     def fail(self, name: str, message: str) -> None:
         self.failures[name].append(message)
@@ -47,10 +48,19 @@ class Checks:
         out = []
         for name, failures in self.failures.items():
             out.append(f"{'FAIL' if failures else 'PASS'}  {name}")
-            out += [f"      {f}" for f in failures[:limit]]
+            out += [f"      {_one_line(f)}" for f in failures[:limit]]
             if len(failures) > limit:
                 out.append(f"      and {len(failures) - limit} more")
-        return out + [f"ALERT {a}" for a in self.alerts] + [f"NOTE  {n}" for n in self.notes]
+        out += [f"ALERT {_one_line(a)}" for a in self.alerts] + [f"NOTE  {_one_line(n)}" for n in self.notes]
+        if self.new_errors:
+            out += ["To accept the source errors, add to config/known_source_errors.csv:",
+                    *map(_one_line, self.new_errors[:limit])]
+        return out
+
+
+def _one_line(text: str) -> str:
+    """Messages quote the source, which must not be able to start a line of its own in the log."""
+    return " ".join(text.split())
 
 
 def check_tables(checks: Checks, columns: dict[str, list[str]], tables: dict[str, list[list[str]]]) -> None:

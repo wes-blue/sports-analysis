@@ -65,16 +65,16 @@ def test_dry_run_publishes_nothing(options):
     assert result.code == PUBLISHED and result.changed and not options.data_dir.exists()
 
 
-def test_a_new_source_error_holds_the_update(options, raw):
+def test_new_source_errors_in_three_games_hold_the_update(options, raw):
     run(options)
     before = snapshot(options.data_dir)
     w = World(2027, days=5)
     gone = w.game(-1)["game_id"]
-    w.players = [p for p in w.players if p["game_id"] != gone]
+    w.players = [p for p in w.players if p["game_id"] not in {g["game_id"] for g in w.games[-3:]}]
     w.write(raw)
     result = run(options)
     assert result.code == HELD
-    assert gone in result.checks.failures["No missing games"][0]
+    assert gone in result.checks.failures["No missing games"][2]
     assert snapshot(options.data_dir) == before
 
 
@@ -234,19 +234,37 @@ def test_damaged_files_are_repaired_and_other_files_kept(options):
     assert now == good
 
 
-def test_a_few_new_errors_can_be_allowed(options, raw, monkeypatch):
-    monkeypatch.setattr(settings, "MAX_NEW_ERRORS_PER_DATE", 1)
+def test_a_few_new_errors_are_published_with_an_alert(options, raw, config_dir):
     w = World(2027)
-    for index in (0, 15):                                   # one game on each of two dates
+    for index in (0, 1, 15):                                # two games on one date, one on another
         w.players.remove(w.player_rows(w.game(index)["game_id"])[7])
     w.write(raw)
     result = run(options)
     assert result.code == PUBLISHED, result.checks.lines()
-    assert [g["effect"] for g in table(options, "known_gaps")] == ["New, not reviewed yet"] * 2
-    assert len(result.checks.alerts) == 2
-    w.players.remove(w.player_rows(w.game(1)["game_id"])[7])  # a second game on the first date
+    assert [g["effect"] for g in table(options, "known_gaps")] == ["New, not reviewed yet"] * 3
+    assert len(result.checks.alerts) == 3
+
+    w.players.remove(w.player_rows(w.game(2)["game_id"])[7])  # a third game on the first date
     w.write(raw)
-    assert run(options).code == HELD
+    result = run(options)
+    assert result.code == HELD
+    assert len(result.checks.failures["Points add up"]) == 3
+
+    lines = result.checks.lines()                           # the lines offered for the list do clear it
+    offered = lines[lines.index("To accept the source errors, add to config/known_source_errors.csv:") + 1:]
+    with (config_dir / "known_source_errors.csv").open("a") as f:
+        f.write("\n".join(offered) + "\n")
+    result = run(options)
+    assert (result.code, result.checks.alerts, result.checks.new_errors) == (PUBLISHED, [], [])
+    assert {g["effect"] for g in table(options, "known_gaps")} == {"Player statistics kept as the source gives them"}
+
+
+def test_source_text_cannot_start_a_line_of_the_log(options, raw):
+    w = World(2027)
+    gid = w.game()["game_id"]
+    w.player_rows(gid)[0].update(athlete_display_name="A\n::add-mask::x", minutes="abc")
+    w.write(raw)
+    assert not [line for line in run(options).checks.lines() if "\n" in line or line.startswith("::")]
 
 
 def test_both_methods_agree_on_every_kind_of_fault(options, raw, monkeypatch):

@@ -1,0 +1,105 @@
+# NBA: the daily update. Guide: NBA/20-Projects/nba-pipeline/README.md
+#
+# Downloads, recalculates and checks everything, then commits the data files to main if they changed.
+# A problem opens an issue labelled nba-pipeline-alert.
+
+name: nba-daily
+
+on:
+  schedule:                              # UTC: 9:17 am and 1:17 pm US Eastern, an hour later in summer time
+    - cron: "17 14 * 1-6,10-12 *"
+    - cron: "17 18 * 1-6,10-12 *"
+    - cron: "17 14 1,16 7-9 *"           # off-season: twice a month
+  push:                                  # a change of the scoring, the lists or the program
+    branches: [main]
+    paths:
+      - "NBA/20-Projects/nba-pipeline/config/**"
+      - "NBA/20-Projects/nba-pipeline/src/**"
+      - ".github/workflows/nba-daily.yml"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only check: calculate everything, publish nothing"
+        type: boolean
+        default: false
+      allow_fewer:
+        description: "Publish although games disappeared"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nba-daily
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+    working-directory: NBA/20-Projects/nba-pipeline
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write                    # commit the data files
+      issues: write                      # the alert issue
+    env:
+      # Anything started from another branch only checks.
+      DRY_RUN: ${{ inputs.dry_run == true || github.ref != 'refs/heads/main' }}
+      LOG: ${{ github.workspace }}/../nba-update.log
+    steps:
+      - name: Check out the newest version
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false     # only the last steps get the token
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Update
+        id: update
+        env:
+          PYTHONPATH: src
+          ALLOW_FEWER: ${{ inputs.allow_fewer == true }}
+        run: |
+          set +e
+          args=(run)
+          [[ "$DRY_RUN" == true ]] && args+=(--dry-run)
+          [[ "$ALLOW_FEWER" == true ]] && args+=(--allow-fewer)
+          quiet="$(python -c 'import secrets; print(secrets.token_hex(16))')"
+          echo "::stop-commands::$quiet"   # text from the source must not act as a workflow command
+          python -m nbapipe "${args[@]}" 2>&1 | tee "$LOG"
+          code=${PIPESTATUS[0]}
+          echo "::$quiet::"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          { echo '```text'; tr -d '`' < "$LOG" | cut -c1-400 | head -n 100; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish
+        if: env.DRY_RUN == 'false'
+        env:
+          CODE: ${{ steps.update.outputs.code }}
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/publish.sh
+
+      - name: Alert
+        if: ${{ !cancelled() && env.DRY_RUN == 'false' }}
+        env:
+          CODE: ${{ steps.update.outputs.code }}
+          JOB_STATUS: ${{ job.status }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GUIDE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/main/NBA/20-Projects/nba-pipeline/README.md#when-an-alert-opens
+        run: scripts/alert.sh
+
+      - name: Result
+        if: ${{ !cancelled() }}
+        env:
+          CODE: ${{ steps.update.outputs.code }}
+        run: '[[ "$CODE" == 0 || "$CODE" == 3 ]]'

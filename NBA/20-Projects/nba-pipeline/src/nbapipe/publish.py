@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import io
 import os
 import shutil
 from pathlib import Path
@@ -12,6 +13,12 @@ Table = list[list[str]]
 
 def file_for(table: str, season: str = "") -> str:
     return f"player_months/player_months_{season}.csv" if table == "player_months" else f"{table}.csv"
+
+
+def csv_line(values: list[str]) -> str:
+    out = io.StringIO()
+    csv.writer(out, lineterminator="").writerow(values)
+    return out.getvalue()
 
 
 def write_tables(folder: Path, columns: dict[str, list[str]], tables: dict[str, Table]) -> list[str]:

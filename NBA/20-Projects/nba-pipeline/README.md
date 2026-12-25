@@ -8,6 +8,7 @@ Downloads the SportsDataverse files, cleans them, calculates the tables, checks 
 |---|---|
 | `config/` | The files a person may edit |
 | `src/nbapipe/` | The program (Python 3.11 or later, nothing to install) |
+| `scripts/` | The steps of the daily workflow that commit the files and open the alert |
 | `tests/` | Tests, using an invented league |
 | `data/` | The published tables. Never edit them by hand. |
 
@@ -43,19 +44,37 @@ PYTHONPATH=src python3 -m nbapipe run --dry-run
 | 4 | Held: a check failed or a settings file has a mistake. The published files are unchanged. |
 | 1 | The program itself failed. The published files are unchanged unless it stopped while copying. |
 
-## When an update is held
+## Daily update
 
-The output names the check and the game, for example:
+[`nba-daily.yml`](../../../.github/workflows/nba-daily.yml) runs the pipeline on GitHub and commits the new files to `main`:
+
+- twice a day from October to June, about 9:17 am and 1:17 pm US Eastern (an hour later in summer time)
+- on the 1st and 16th from July to September
+- right after a change to `config/` or `src/` on `main`
+
+To start it by hand: **Actions**, **nba-daily**, **Run workflow**.
+
+## When an alert opens
+
+A problem opens one issue, "NBA update needs attention". It closes by itself when a later run finds no problem.
+
+| The issue says | Do |
+|---|---|
+| The update was held | Wait for the next run, because the source often corrects itself within a day. Then see below. |
+| The update went through, but someone should look | See below. The data is published. |
+| The update failed, or a later step failed | Open the run from the link. If the next run fails too, the program needs a fix. |
+
+**Source errors.** The issue ends with lines such as:
 
 ```
-FAIL  Points add up
-      2026 game 401810760 on 2026-03-05, CHI: points mismatch (players 101, final score 105)
+2026,401810760,2026-03-05,CHI,points mismatch,Player statistics kept as the source gives them
 ```
 
-1. Wait for the next run. The source often completes a game within a day.
-2. If the error stays, look the game up. If only the source is wrong, add a line to `config/known_source_errors.csv` with the same season, game ID, date, teams and problem. One game can need two lines.
+Look the game up. If only the source is wrong, [edit `config/known_source_errors.csv`](https://github.com/wes-blue/sports-analysis/edit/main/NBA/20-Projects/nba-pipeline/config/known_source_errors.csv), paste the lines at the end and commit. The update then runs again and closes the issue. Without this, errors in one or two games of a date are published anyway and the issue stays open; more than that keep the update held.
 
-`ALERT` lines do not stop the update but need someone to look. `NOTE` lines are for information.
+**Games still have no result.** The source has stopped updating, or it never completed a game. Compare with the [source files](https://github.com/sportsdataverse/sportsdataverse-data/releases).
+
+**No shrinking.** Games disappeared from the source. If that is right, start the update by hand with "Publish although games disappeared".
 
 ## How it works
 

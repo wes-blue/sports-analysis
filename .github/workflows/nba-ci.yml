@@ -1,0 +1,60 @@
+# NBA: tests on every pull request that touches the pipeline, and a trial update that publishes nothing.
+# It can only read: no secrets, and never pull_request_target.
+
+name: nba-ci
+
+on:
+  pull_request:
+    paths:
+      - "NBA/20-Projects/nba-pipeline/**"
+      - ".github/workflows/nba-*.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nba-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: NBA/20-Projects/nba-pipeline
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pytest
+
+  trial-update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Real download, all calculations and checks
+        env:
+          PYTHONPATH: src
+        run: |
+          set +e
+          python -m nbapipe run --dry-run
+          code=$?
+          [[ "$code" == 0 || "$code" == 3 ]]

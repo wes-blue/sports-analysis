@@ -200,8 +200,11 @@ class _Update:
         for p in problems:
             effect = effects.get((p.game_id, p.teams, p.kind))
             if p in new:
+                check, usual_effect = settings.PROBLEMS[p.kind]
+                self.checks.new_errors.append(publish.csv_line(
+                    [str(p.season), p.game_id, p.game_date, p.teams, p.kind, usual_effect]))
                 if len(per_date[p.game_date]) > settings.MAX_NEW_ERRORS_PER_DATE:
-                    self.checks.fail(settings.PROBLEMS[p.kind], p.text())
+                    self.checks.fail(check, p.text())
                     continue
                 self.checks.alerts.append(f"New source error, published anyway: {p.text()}")
                 effect = NEW_ERROR
