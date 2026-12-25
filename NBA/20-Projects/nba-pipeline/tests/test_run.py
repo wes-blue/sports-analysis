@@ -1,0 +1,441 @@
+"""Whole updates, from source files to the published folder."""
+
+import csv
+import http.client
+import http.server
+import threading
+from datetime import date
+from pathlib import Path
+
+import pytest
+from world import World
+
+from nbapipe import __main__ as cli
+from nbapipe import settings, source
+from nbapipe.run import HELD, NOTHING_NEW, PUBLISHED, Options, run
+
+TODAY = date(2026, 10, 28)
+
+
+@pytest.fixture(autouse=True)
+def two_seasons(monkeypatch):
+    monkeypatch.setattr(settings, "SEASONS_KEPT", 2)
+
+
+@pytest.fixture
+def raw(tmp_path):
+    folder = tmp_path / "raw"
+    for w in (World(2026), World(2027, scheduled_days=2)):
+        w.write(folder)
+    return folder
+
+
+@pytest.fixture
+def options(tmp_path, raw, config_dir):
+    return Options(tmp_path / "data", config_dir, TODAY, raw, offline=True)
+
+
+def table(options, name) -> list[dict]:
+    with (options.data_dir / f"{name}.csv").open(encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def snapshot(folder: Path) -> dict[str, bytes]:
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+
+
+def test_publish_then_nothing_new(options):
+    result = run(options)
+    assert (result.code, result.checks.lines()) == (PUBLISHED, [f"PASS  {n}" for n in result.checks.failures])
+    expected = {f"{t}.csv" for t in settings.table_columns(["x"]) if t != "player_months"}
+    assert set(snapshot(options.data_dir)) == expected | {
+        "player_months/player_months_2026.csv", "player_months/player_months_2027.csv"}
+    status = table(options, "status")[0]
+    assert (status["data_through"], status["current_season"], status["checks_passed"]) == ("2026-10-26", "2027", "8")
+    assert [r["is_current"] for r in table(options, "seasons")] == ["1", "0"]
+    assert len(table(options, "upcoming_games")) == 30
+    before = snapshot(options.data_dir)
+    assert run(options).code == NOTHING_NEW
+    assert snapshot(options.data_dir) == before
+
+
+def test_dry_run_publishes_nothing(options):
+    options.dry_run = True
+    result = run(options)
+    assert result.code == PUBLISHED and result.changed and not options.data_dir.exists()
+
+
+def test_new_source_errors_in_three_games_hold_the_update(options, raw):
+    run(options)
+    before = snapshot(options.data_dir)
+    w = World(2027, days=5)
+    gone = w.game(-1)["game_id"]
+    w.players = [p for p in w.players if p["game_id"] not in {g["game_id"] for g in w.games[-3:]}]
+    w.write(raw)
+    result = run(options)
+    assert result.code == HELD
+    assert gone in result.checks.failures["No missing games"][2]
+    assert snapshot(options.data_dir) == before
+
+
+def test_a_listed_source_error_is_published_as_a_known_gap(options, raw, config_dir):
+    w = World(2027)
+    gone = w.game(-1)["game_id"]
+    w.players = [p for p in w.players if p["game_id"] != gone]
+    w.write(raw)
+    with (config_dir / "known_source_errors.csv").open("a") as f:
+        f.write(f"2027,{gone},2026-10-26,T{w.game(-1)['away_id']} at T{w.game(-1)['home_id']},"
+                "no player statistics,Missing\n2026,1,2026-01-01,T1,points mismatch,Fixed since\n")
+    result = run(options)
+    assert result.code == PUBLISHED, result.checks.lines()
+    assert [(g["game_id"], g["problem"]) for g in table(options, "known_gaps")] == [(gone, "no player statistics")]
+    assert any("Fixed at the source" in n for n in result.checks.notes)
+
+
+def test_a_season_that_shrinks_holds_the_update(options, raw):
+    run(options)
+    World(2026, days=3).write(raw)
+    result = run(options)
+    assert result.code == HELD and "2026" in result.checks.failures["No shrinking"][0]
+
+
+def test_a_broken_file_holds_the_update(options, raw):
+    path = raw / "team_box_2027.csv"
+    path.write_text(path.read_text().replace("turnover_points", "renamed", 1))
+    result = run(options)
+    assert result.code == HELD and "turnover_points" in result.checks.failures["Sources"][0]
+    path.write_text(path.read_text()[:-40])
+    assert run(options).code == HELD
+
+
+def test_before_opening_night(options, raw):
+    """The old season stays current; the new one only supplies the upcoming games."""
+    World(2027, days=0, scheduled_days=3).write(raw)
+    World(2025).write(raw)
+    options.today = date(2026, 10, 19)
+    assert run(options).code == PUBLISHED
+    assert [r["season"] for r in table(options, "seasons")] == ["2026", "2025"]
+    upcoming = table(options, "upcoming_games")
+    assert len(upcoming) == 45
+    assert {(r["home_wins"], r["home_last10_games"]) for r in upcoming} == {("0", "")}
+
+
+def test_a_new_season_moves_the_window(options, raw):
+    World(2025).write(raw)
+    options.today = date(2026, 6, 30)
+    assert run(options).code == PUBLISHED
+    options.today = TODAY
+    assert run(options).code == PUBLISHED
+    assert [r["season"] for r in table(options, "seasons")] == ["2027", "2026"]
+    assert not (options.data_dir / "player_months" / "player_months_2025.csv").exists()
+
+
+def test_one_name_per_player(options, raw):
+    w = World(2027)
+    for p in w.players:
+        if p["athlete_id"] == "100":
+            p["athlete_display_name"] = "New Spelling"
+    w.write(raw)
+    run(options)
+    for name in ("player_seasons", "player_months/player_months_2026", "player_form"):
+        assert {r["player"] for r in table(options, name) if r["player_id"] == "100"} == {"New Spelling"}
+
+
+def test_a_changed_scoring_file_applies_to_every_season(options, config_dir):
+    run(options)
+    old = table(options, "player_seasons")
+    path = config_dir / "fantasy_scoring.csv"
+    path.write_text(path.read_text().replace("ast,,2", "ast,,3"))
+    assert run(options).code == PUBLISHED
+    new = table(options, "player_seasons")
+    assert {r["season"] for r in new} == {"2026", "2027"}
+    for a, b in zip(old, new, strict=True):
+        assert float(b["fp_ESPN_Points_pg"]) == pytest.approx(float(a["fp_ESPN_Points_pg"]) + float(a["ast_pg"]), abs=0.02)
+
+
+# -- faults that a review found ------------------------------------------------------------------
+
+
+def test_the_scoring_file_as_excel_saves_it(options, config_dir):
+    run(options)
+    path = config_dir / "fantasy_scoring.csv"
+    text = "".join(line + ",\n" for line in path.read_text().splitlines()) + ",,,\n"
+    path.write_bytes(b"\xef\xbb\xbf" + text.replace("pts,", "PTS ,").replace("\n", "\r\n").encode())
+    result = run(options)
+    assert result.code == NOTHING_NEW, result.checks.lines()
+
+
+def test_a_vanished_season_is_not_mistaken_for_the_off_season(options, raw):
+    World(2025).write(raw)
+    run(options)
+    before = snapshot(options.data_dir)
+    (raw / "nba_schedule_2027.csv").unlink()
+    result = run(options)
+    assert result.code == HELD
+    assert "went back from 2027 to 2026" in result.checks.failures["Sources"][0]
+    assert snapshot(options.data_dir) == before
+
+
+def test_new_games_do_not_hide_lost_ones(options, raw):
+    run(options)
+    w = World(2027, days=6)
+    lost = w.games.pop(0)["game_id"]
+    w.write(raw)
+    options.today = date(2026, 11, 1)
+    result = run(options)
+    assert result.code == HELD, lost
+    assert result.checks.failures["No shrinking"] == [
+        "2027: games are missing since the last update: T1 3 instead of 4, T16 3 instead of 4"]
+    options.allow_fewer = True
+    assert run(options).code == PUBLISHED
+
+
+def test_a_corrected_date_does_not_hold_the_update(options, raw):
+    w = World(2027, start=date(2026, 10, 27))
+    options.today = date(2026, 11, 5)
+    w.write(raw)
+    assert run(options).code == PUBLISHED
+    w.game(20).update(game_date="2026-11-01", date="2026-11-02T00:30Z", game_date_time="2026-11-01T19:30:00.000-0500")
+    w.write(raw)
+    result = run(options)
+    assert result.code == PUBLISHED, result.checks.lines()
+
+
+def test_a_game_without_a_result_is_an_alert(options, raw):
+    options.today = date(2026, 10, 29)                      # yesterday's games may still be on their way
+    assert run(options).checks.alerts == []
+    options.today = date(2026, 10, 30)
+    late = "Games since 2026-10-28 still have no result. The source may be late."
+    assert run(options).checks.alerts == [late]
+    options.today = date(2026, 10, 31)                      # the same words every day: one alert, not many
+    assert run(options).checks.alerts == [late]
+
+
+def test_one_game_that_never_gets_a_result_can_be_accepted(options, raw, config_dir):
+    w = World(2027)
+    w.game().update(status_type_name="STATUS_SCHEDULED", status_type_state="pre", status_type_completed="false")
+    gid = w.game()["game_id"]
+    w.players = [p for p in w.players if p["game_id"] != gid]
+    w.teams = [t for t in w.teams if t["game_id"] != gid]
+    w.write(raw)
+    result = run(options)
+    assert result.code == PUBLISHED and len(result.checks.alerts) == 1
+    assert table(options, "known_gaps")[0]["problem"] == "no result"
+    with (config_dir / "known_source_errors.csv").open("a") as f:
+        f.write(result.checks.new_errors[0] + "\n")
+    result = run(options)
+    assert (result.code, result.checks.alerts) == (PUBLISHED, [])
+
+
+def test_a_season_that_does_not_start_or_stops_is_an_alert(options, raw):
+    World(2025).write(raw)
+    (raw / "nba_schedule_2027.csv").unlink()
+    options.today = date(2026, 10, 25)
+    assert run(options).checks.alerts == []
+    options.today = date(2026, 11, 1)
+    assert "no new game since 2025-10-26" in run(options).checks.alerts[0]
+    options.today = date(2026, 6, 10)
+    assert "no new game since 2025-10-26" in run(options).checks.alerts[0]
+    options.today = date(2026, 6, 11)
+    assert run(options).checks.alerts == []
+
+
+def test_too_many_new_errors_in_total_hold_the_update(options, raw):
+    w = World(2027, days=12)
+    options.today = date(2026, 11, 12)
+    for day in range(11):                                   # one game on each of 11 dates
+        w.players.remove(w.player_rows(w.game(15 * day)["game_id"])[7])
+    w.write(raw)
+    result = run(options)
+    assert result.code == HELD
+    assert len(result.checks.failures["Points add up"]) == len(result.checks.new_errors) == 11
+
+
+def test_new_position_labels_hold_the_update(options, raw):
+    w = World(2027)
+    for p in w.players:
+        if p["athlete_position_abbreviation"] == "C":
+            p["athlete_position_abbreviation"] = "BIG"
+    w.write(raw)
+    result = run(options)
+    assert result.code == HELD and "position labels" in result.checks.failures["Values in range"][0]
+
+
+def test_damaged_files_are_repaired_and_other_files_kept(options):
+    run(options)
+    good = snapshot(options.data_dir)
+    for name in ("player_seasons.csv", "defense_by_position.csv"):
+        path = options.data_dir / name
+        path.write_text("".join(line for line in path.read_text().splitlines(True) if not line.startswith("2026")))
+    (options.data_dir / "player_months" / "player_months_2026.csv").unlink()
+    (options.data_dir / "team_form.csv").write_text("nonsense\n")
+    (options.data_dir / "mine.csv").write_text("keep\n")
+    assert run(options).code == PUBLISHED
+    now = snapshot(options.data_dir)
+    assert now.pop("mine.csv") == b"keep\n"
+    del now["status.csv"], good["status.csv"]
+    assert now == good
+
+
+def test_a_few_new_errors_are_published_with_an_alert(options, raw, config_dir):
+    w = World(2027)
+    for index in (0, 1, 15):                                # two games on one date, one on another
+        w.players.remove(w.player_rows(w.game(index)["game_id"])[7])
+    w.write(raw)
+    result = run(options)
+    assert result.code == PUBLISHED, result.checks.lines()
+    assert [g["effect"] for g in table(options, "known_gaps")] == ["New, not reviewed yet"] * 3
+    assert len(result.checks.alerts) == 3
+
+    w.players.remove(w.player_rows(w.game(2)["game_id"])[7])  # a third game on the first date
+    w.write(raw)
+    result = run(options)
+    assert result.code == HELD
+    assert len(result.checks.failures["Points add up"]) == 3
+
+    lines = result.checks.lines()                           # the lines offered for the list do clear it
+    offered = lines[lines.index("To accept the source errors, add to config/known_source_errors.csv:") + 1:]
+    with (config_dir / "known_source_errors.csv").open("a") as f:
+        f.write("\n".join(offered) + "\n")
+    result = run(options)
+    assert (result.code, result.checks.alerts, result.checks.new_errors) == (PUBLISHED, [], [])
+    assert {g["effect"] for g in table(options, "known_gaps")} == {"Player statistics kept as the source gives them"}
+
+
+def test_source_text_cannot_start_a_line_of_the_log(options, raw):
+    w = World(2027)
+    gid = w.game()["game_id"]
+    w.player_rows(gid)[0].update(athlete_display_name="A\n::add-mask::x", minutes="abc")
+    w.write(raw)
+    assert not [line for line in run(options).checks.lines() if "\n" in line or line.startswith("::")]
+
+
+def test_both_methods_agree_on_every_kind_of_fault(options, raw, monkeypatch):
+    """One fault in each of many games: published, listed as known gaps, and calculated the same twice."""
+    monkeypatch.setattr(settings, "MAX_NEW_ERRORS_PER_DATE", 99)
+    monkeypatch.setattr(settings, "MAX_NEW_ERRORS", 99)
+    w = World(2027, days=6, scheduled_days=2)
+    options.today = date(2026, 11, 2)
+    games = iter(list(w.games))
+
+    def next_game():
+        g = next(games)
+        return g, g["game_id"], g["home_id"], g["away_id"]
+
+    for column, value in (("athlete_id", ""), ("team_id", "99"), ("minutes", "12.5"), ("points", "nan"),
+                          ("assists", "inf"), ("steals", "abc"), ("fouls", ""), ("points", "1"),
+                          ("athlete_position_abbreviation", "BIG")):
+        _, gid, home, _ = next_game()
+        w.player_rows(gid, home)[2][column] = value
+    _, gid, home, _ = next_game()                                          # the same player twice
+    w.players.append({**w.player_rows(gid, home)[3], "points": "50"})
+    for column, value in (("team_id", "99"), ("assists", "1.5"), ("assists", ""), ("field_goals_made", ""),
+                          ("field_goals_made", "3"), ("points_in_paint", "12.5"), ("points_in_paint", "-1"),
+                          ("fast_break_points", "400"), ("turnover_points", "")):
+        _, gid, _, away = next_game()
+        w.team_row(gid, away)[column] = value
+    _, gid, home, _ = next_game()
+    w.teams.append({**w.team_row(gid, home), "assists": "99"})             # the same team twice
+    for sides in ((0,), (0, 1)):                                           # team rows gone
+        g, gid, *ids = next_game()
+        w.teams = [t for t in w.teams if (t["game_id"], t["team_id"]) not in [(gid, ids[i]) for i in sides]]
+    for sides in ((1,), (0, 1)):                                           # players gone
+        g, gid, *ids = next_game()
+        w.players = [p for p in w.players if (p["game_id"], p["team_id"]) not in [(gid, ids[i]) for i in sides]]
+    g, gid, home, away = next_game()                                       # players gone, team row off or blank
+    w.players = [p for p in w.players if p["game_id"] != gid]
+    w.team_row(gid, home)["field_goals_made"] = "3"
+    g, gid, home, away = next_game()
+    w.players = [p for p in w.players if p["game_id"] != gid]
+    w.team_row(gid, home)["assists"] = ""
+    g, gid, *_ = next_game()                                               # nothing but the score
+    w.players = [p for p in w.players if p["game_id"] != gid]
+    w.teams = [t for t in w.teams if t["game_id"] != gid]
+    for change in ({"home_score": "0", "away_score": "0"}, {"home_score": "100", "away_score": "100"},
+                   {"home_score": "nan"}, {"home_score": ""}, {"status_period": "5"}, {"status_period": "6"},
+                   {"status_period": ""}, {"status_type_name": "STATUS_NEW"},
+                   {"status_type_name": "STATUS_SUSPENDED"}, {"status_type_name": "STATUS_POSTPONED"}):
+        next_game()[0].update(change)
+    for team_minutes in ("55", "80"):                                      # overtime missing in the schedule
+        _, gid, home, away = next_game()
+        for team in (home, away):
+            w.player_rows(gid, team)[0]["minutes"] = team_minutes
+    _, gid, home, _ = next_game()                                          # only one team's minutes say overtime
+    w.player_rows(gid, home)[0]["minutes"] = "55"
+    w.games[-1]["status_type_name"], w.games[-1]["status_type_state"] = "STATUS_SUSPENDED", "in"
+    w.games[-20]["status_type_name"], w.games[-20]["status_type_state"] = "STATUS_IN_PROGRESS", "in"
+    w.write(raw)
+
+    result = run(options)
+    assert result.checks.failures["Second method"] == []
+    assert result.code == PUBLISHED, result.checks.lines()
+    found = {g["problem"] for g in table(options, "known_gaps")}
+    assert found == set(settings.PROBLEMS) - {"player listed twice", "two games on one date", "no result"}
+
+
+# -- downloads -----------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def server(raw, monkeypatch):
+    """Serves the raw folder."""
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *args):
+            super().__init__(*args, directory=str(raw))
+
+        def log_message(self, *args):
+            pass
+
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    monkeypatch.setattr(source, "source_url", lambda kind, season:
+                        f"http://127.0.0.1:{httpd.server_port}/{settings.source_name(kind, season)}")
+    monkeypatch.setattr(source.time, "sleep", lambda s: None)
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    yield httpd
+    httpd.shutdown()
+
+
+def test_download_and_publish(options, raw, server, tmp_path):
+    options.offline = False
+    options.raw_dir = tmp_path / "downloads"
+    result = run(options)
+    assert result.code == PUBLISHED, result.checks.lines()
+    rows = table(options, "sources")
+    assert len(rows) == 6 and all(r["last_modified"].endswith("GMT") for r in rows)
+    assert run(options).code == NOTHING_NEW
+
+
+@pytest.mark.parametrize("error", [http.client.IncompleteRead(b""), ConnectionResetError(), TimeoutError()])
+def test_a_dropped_download_is_tried_again(raw, server, tmp_path, monkeypatch, error):
+    real, calls = source.urllib.request.urlopen, []
+
+    def flaky(*args, **kwargs):
+        calls.append(1)
+        if len(calls) < 3:
+            raise error
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(source.urllib.request, "urlopen", flaky)
+    assert source.fetch("team_box", 2026, tmp_path).bytes == (raw / "team_box_2026.csv").stat().st_size
+    assert len(calls) == 3
+
+
+def test_a_missing_file_holds_the_update(options, raw, server, tmp_path):
+    (raw / "team_box_2026.csv").unlink()
+    options.offline, options.raw_dir = False, tmp_path / "other"
+    result = run(options)
+    assert result.code == HELD and "team_box_2026.csv does not exist" in result.checks.failures["Sources"][0]
+
+
+# -- command line --------------------------------------------------------------------------------
+
+
+def test_command_line(options, capsys, config_dir):
+    arguments = ["run", "--offline", "--raw", str(options.raw_dir), "--data", str(options.data_dir),
+                 "--config", str(config_dir), "--today", TODAY.isoformat()]
+    assert cli.main(arguments) == PUBLISHED
+    assert "PASS  Second method" in capsys.readouterr().out
+    (config_dir / "fantasy_scoring.csv").write_text("stat,meaning,X\npts,,a\n")
+    assert cli.main(arguments) == HELD
+    assert "not a number" in capsys.readouterr().out

@@ -1,0 +1,18 @@
+stat,meaning,ESPN_Points
+pts,Points scored,1
+fgm,Field goals made,2
+fga,Field goals attempted,-1
+ftm,Free throws made,1
+fta,Free throws attempted,-1
+fg3m,Three-pointers made,1
+fg3a,Three-pointers attempted,0
+reb,Rebounds,1
+oreb,Offensive rebounds (already counted in reb),0
+dreb,Defensive rebounds (already counted in reb),0
+ast,Assists,2
+stl,Steals,4
+blk,Blocks,4
+tov,Turnovers,-2
+pf,Personal fouls,0
+dd,Double-double (1 per game when reached),0
+td,Triple-double (1 per game when reached),0

@@ -44,6 +44,7 @@ GitHub Actions downloads the statistics, scores them, runs the checks, publishes
 | `NFL/05-excel/` | How to get the workbook | No |
 | `NFL/06-qa/` | Test fixtures and evidence the checks read | Yes |
 | `NFL/maintainer/` | How the project is run (plans, decisions, reviews). You can ignore it. | Yes |
+| [`NBA/`](NBA/README.md) | The NBA project (being built: data files that update daily, no workbook yet) | Yes, if you only want the NFL workbook |
 | `.github/workflows/` | The scheduled workflows | Yes |
 | `.claude/` | Instructions for Claude sessions | Yes |
 | `LICENSE`, `DATA-LICENSE.md` | Licences and attribution | |

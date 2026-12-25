@@ -1,0 +1,103 @@
+# NBA pipeline
+
+Downloads the SportsDataverse files, cleans them, calculates the tables, checks them and publishes them to `data/`. The tables, rules and checks are defined in [`TABLES.md`](../../00-Governance/TABLES.md).
+
+## Folders
+
+| Folder | Holds |
+|---|---|
+| `config/` | The files a person may edit |
+| `src/nbapipe/` | The program (Python 3.11 or later, nothing to install) |
+| `scripts/` | The steps of the daily workflow that commit the files and open the alert |
+| `tests/` | Tests, using an invented league |
+| `data/` | The published tables. Never edit them by hand. |
+
+## Files to edit
+
+| File | To |
+|---|---|
+| `config/fantasy_scoring.csv` | Change the fantasy scoring, or add a column for another league |
+| `config/known_source_errors.csv` | Accept a source error that stopped an update |
+| `config/player_id_fixes.csv` | Join two IDs of the same player |
+
+## Run it
+
+From this folder:
+
+```bash
+PYTHONPATH=src python3 -m nbapipe run --dry-run
+```
+
+`--dry-run` does everything except publish. Leave it out to update `data/`.
+
+| Option | Effect |
+|---|---|
+| `--allow-fewer` | Publishes although games disappeared since the last update. Use it only after checking that the source removed them on purpose. |
+| `--raw FOLDER` | Keeps the downloaded files. Never commit them. |
+| `--offline` | Uses the files already in the `--raw` folder |
+| `--today YYYY-MM-DD` | Sets the update date, for testing |
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Published, or a dry run whose checks all passed |
+| 3 | Nothing new |
+| 4 | Held: a check failed or a settings file has a mistake. The published files are unchanged. |
+| 1 | The program itself failed. The published files are unchanged unless it stopped while copying. |
+
+## Daily update
+
+[`nba-daily.yml`](../../../.github/workflows/nba-daily.yml) runs the pipeline on GitHub and commits the new files to `main`:
+
+- twice a day from October to June, about 9:17 am and 1:17 pm US Eastern (an hour later in summer time)
+- on the 1st and 16th from July to September
+- right after a change to `config/` or `src/` on `main`
+
+To start it by hand: **Actions**, **nba-daily**, **Run workflow**.
+
+## When an alert opens
+
+A problem opens one issue, "NBA update needs attention". It closes by itself when a later run finds no problem.
+
+| The issue says | Do |
+|---|---|
+| A settings file has a mistake | Correct the file it names in `config/`. The update then runs again. |
+| The update was held | Wait for the next run, because the source often corrects itself within a day. Then see below. |
+| The update went through, but someone should look | See below. The data is published. |
+| The update failed, or a later step failed | Open the run from the link. If the next run fails too, the program needs a fix. |
+
+**Source errors.** The issue ends with lines such as:
+
+```
+2026,401810760,2026-03-05,CHI,points mismatch,Player statistics kept as the source gives them
+```
+
+Look the game up. If only the source is wrong, [edit `config/known_source_errors.csv`](https://github.com/wes-blue/sports-analysis/edit/main/NBA/20-Projects/nba-pipeline/config/known_source_errors.csv), paste the lines at the end and commit. The update then runs again and closes the issue. Without this, errors in one or two games of a date are published and the issue stays open. Three games of a date, or more than ten in total, keep the update held.
+
+**Games still have no result, or no new game.** The source is late or has stopped updating. Compare with the [source files](https://github.com/sportsdataverse/sportsdataverse-data/releases). There is nothing to change here.
+
+**No shrinking, or "went back".** Games disappeared from the source. If that is right, start the update by hand and tick "Publish although games disappeared".
+
+**Second method, or "no known position".** The program needs a fix. The published files stay as they are until then.
+
+## How it works
+
+| File | Does |
+|---|---|
+| `settings.py` | Columns, addresses, and reading `config/` |
+| `source.py` | Downloads and reads the source files |
+| `clean.py` | Decides which games and players count, and finds source errors |
+| `tables.py` | Calculates the tables |
+| `checks.py` | The checks on the finished tables |
+| `second_method.py` | Recalculates everything a different way, written separately from the definitions. Keep it separate: it must not use code from the files above. |
+| `publish.py` | Compares with the published files and replaces them |
+| `run.py` | Puts the steps in order. Every update downloads about 200 MB and recalculates all 10 seasons, so no old result is carried over. |
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+```
+
+```bash
+python3 -m pytest
+```

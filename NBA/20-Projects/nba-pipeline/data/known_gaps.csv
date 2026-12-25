@@ -1,0 +1,22 @@
+season,game_id,game_date,teams,problem,effect
+2026,401810150,2025-11-29,CHI,points mismatch,Player statistics kept as the source gives them
+2026,401810372,2026-01-07,CHI,points mismatch,Player statistics kept as the source gives them
+2026,401810547,2026-01-31,CHI,points mismatch,Player statistics kept as the source gives them
+2026,401810560,2026-02-01,CHI,points mismatch,Player statistics kept as the source gives them
+2026,401810577,2026-02-03,CHI,points mismatch,Player statistics kept as the source gives them
+2026,401810633,2026-02-11,CHI,points mismatch,Player statistics kept as the source gives them
+2026,401810660,2026-02-20,ATL,impossible value,Points off turnovers left blank
+2026,401810760,2026-03-05,CHI,points mismatch,Player statistics kept as the source gives them
+2025,401704652,2024-10-25,NO at POR,incomplete team statistics,Team figures added up from the players
+2021,401267209,2020-12-29,PHI,points mismatch,Player statistics kept as the source gives them
+2021,401326988,2021-05-18,CHA at IND,no statistics,Counts in wins and losses only
+2021,401326989,2021-05-18,WSH at BOS,no statistics,Counts in wins and losses only
+2021,401326990,2021-05-19,SA at MEM,no statistics,Counts in wins and losses only
+2021,401326991,2021-05-19,GS at LAL,no statistics,Counts in wins and losses only
+2021,401326993,2021-05-20,IND at WSH,no statistics,Counts in wins and losses only
+2021,401326994,2021-05-21,MEM at GS,no statistics,Counts in wins and losses only
+2020,401161182,2020-01-06,BKN,points mismatch,Player statistics kept as the source gives them
+2020,401161505,2020-02-25,SAC at GS,not overtime,Treated as a game without overtime
+2020,401161536,2020-03-01,GS at PHX,two games on one date,Probably played a day earlier; counts in March 2020
+2019,401070917,2018-11-18,NY at ORL,no player statistics,Missing from player tables and defense by position
+2018,400975285,2017-12-31,BKN at BOS,no statistics,Counts in wins and losses only
