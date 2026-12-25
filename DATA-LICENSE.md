@@ -41,6 +41,18 @@ Neither nflverse nor this repository gives any warranty for the data: the licenc
 
 This project is not affiliated with, sponsored by or endorsed by nflverse, the NFL or ESPN. The licence itself says it gives no permission to suggest any such connection (Section 2(a)(6)).
 
+## NBA data
+
+No NBA data is published yet. When it is, it will be calculated from [SportsDataverse](https://github.com/sportsdataverse/sportsdataverse-data) files, with this attribution:
+
+> Data: SportsDataverse (<https://sportsdataverse.org>), CC BY 4.0, <https://creativecommons.org/licenses/by/4.0/>. Source files: <https://github.com/sportsdataverse/sportsdataverse-data>. Originally from ESPN. This repository has modified it.
+
+The CC BY 4.0 licence covers SportsDataverse's compilation. It does not override the terms of the original provider, ESPN. SportsDataverse's [statement on data use](https://github.com/sportsdataverse/sportsdataverse-data/blob/main/DATA-USE.md) says more.
+
+The changes will be selection, cleaning, calculated averages and fantasy points. Raw files are linked to, not copied.
+
+This project's use is non-commercial. It is not affiliated with or endorsed by the NBA, ESPN or SportsDataverse.
+
 ## How this relates to the code licence
 
 The repository's [`LICENSE`](LICENSE) is the MIT licence. It covers the software and its documentation written here: the pipeline code and tests, the workbook generators, the GitHub Actions workflows and the documents.

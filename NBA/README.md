@@ -1,1 +1,36 @@
+# NBA
 
+AI: read AGENTS.md, then 00-Governance/HANDOFF.md, before you do anything.
+
+NBA statistics that will refresh daily on GitHub and load into an Excel workbook.
+
+## Status
+
+**Being built. There is nothing to download yet.** The data pipeline, published data files, daily updates and workbook do not exist yet.
+
+## What it will cover
+
+- Player statistics by season and by month, and recent form
+- Team statistics, pace and recent form
+- What each team allows to guards, forwards and centers
+- Upcoming games
+- Fantasy points, scored with a [file of scoring values](20-Projects/nba-pipeline/config/fantasy_scoring.csv)
+- Ten seasons: 2017-18 to 2026-27 today, moving forward one season each October
+
+[`00-Governance/TABLES.md`](00-Governance/TABLES.md) defines the planned tables and columns.
+
+## Folders
+
+| Folder | Holds |
+|---|---|
+| [`00-Governance/`](00-Governance/) | The plan, handoff and table definitions |
+| [`05-Archived/`](05-Archived/) | Replaced versions |
+| [`10-Assets/`](10-Assets/) | Files that support testing and checking |
+| [`20-Projects/`](20-Projects/) | Code, tests, settings and, later, the published data |
+| [`30-Deliverables/`](30-Deliverables/) | The current workbook, once there is one |
+
+## Data credit
+
+Data: SportsDataverse ([sportsdataverse.org](https://sportsdataverse.org)), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The data originally comes from ESPN. See [`DATA-LICENSE.md`](../DATA-LICENSE.md#nba-data).
+
+This is a non-commercial project. It is not affiliated with or endorsed by the NBA, ESPN or SportsDataverse.

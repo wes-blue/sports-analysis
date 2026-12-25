@@ -1,6 +1,6 @@
 # NBA plan
 
-Draft for the owner's approval. Refer to any item by number and letter, for example 2C.
+Approved by the owner on 2026-12-25. Refer to any item by number and letter, for example 2C.
 
 **Goal:** NBA statistics refreshed daily by GitHub Actions and loaded into Excel with Refresh All, for player, team, fantasy and 10-season trend analysis.
 
@@ -35,7 +35,7 @@ Draft for the owner's approval. Refer to any item by number and letter, for exam
 **2B. Clean**
 - Keep only games between NBA teams (IDs 1-30), which removes All-Star games.
 - Tag regular season, play-in, playoffs and the NBA Cup final. The Cup final stays out of regular-season averages.
-- Drop players flagged did-not-play or with blank minutes. Keep players with under a minute played.
+- Drop players who did not play. Keep players with under a minute played. `TABLES.md` has the exact rule.
 - Use the US Eastern game date, never UTC. Exclude postponed games.
 
 **2C. Calculate the published tables**
@@ -43,10 +43,12 @@ Draft for the owner's approval. Refer to any item by number and letter, for exam
 - Player form: last 5, 10 and 20 games, home and away, days of rest.
 - Team seasons and team months, 10 seasons: scoring, offense, defense, and pace (estimated from box scores, adjusted for overtime).
 - Defense by position: what each team allows to guards, forwards and centers, by the source's listed position.
+- Team form: the same splits as player form.
 - Upcoming games: the next 7 days, with both teams' form and rest.
+- Exact columns: `TABLES.md`.
 
 **2D. Check**
-- Block publishing on duplicates, or on any missing game, blank game or points mismatch that is not in a list of known source errors (at the start: 2 missing games, 6 blank play-in games from 2021, 35 mismatches). Show these gaps in the data notes.
+- Block publishing on duplicates, or on any missing game, blank game or points mismatch that is not in a list of known source errors (at the start: 2 missing games, 6 blank play-in games from 2021, 35 mismatches, 1 wrong date). Show these gaps in the data notes.
 - Recalculate a sample of results by a second, independent method.
 
 *Done when: all 10 seasons build and every check passes.*

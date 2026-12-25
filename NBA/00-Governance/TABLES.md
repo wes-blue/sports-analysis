@@ -1,0 +1,179 @@
+# Table definitions
+
+What the pipeline will publish, what each column means and which checks must pass. The code follows this file; change it here first.
+
+Status: defined 2026-12-25, not built yet.
+
+## 1. Rules for every table
+
+- Plain CSV files in `NBA/20-Projects/nba-pipeline/data/`: comma-separated, UTF-8, one header row. Once published, a file's address and column names do not change. New columns are added at the end.
+- A blank means "does not apply or not known". A real zero is written as `0`.
+- `season` is the year the season ends: 2027 means 2026-27. `season_label` spells it out.
+- Dates are US Eastern (`YYYY-MM-DD`).
+- Columns ending in `_pg` are per game played. Columns ending in `_pct` are fractions: 0.475 means 47.5%.
+- Percentages come from totals (all makes divided by all attempts), not from averaging each game's percentage.
+
+**Season types**
+
+| `season_type` | Games |
+|---|---|
+| `REG` | Regular season |
+| `CUP` | The NBA Cup final only, from 2023-24. It does not count in regular-season statistics. Every other Cup game is `REG`. |
+| `PLAYIN` | Play-in tournament |
+| `POST` | Playoffs |
+
+**Which games count.** Both teams must have a source team ID from 1 to 30, which leaves out All-Star games, and the game must be final. Postponed games are left out.
+
+**Which players count in a game.** Those with minutes recorded and not marked did-not-play. The source rounds minutes, so a player with 0 minutes was on court only briefly and counts as a game played, with one exception: 0 minutes, no statistics and no reason given means the player did not play. The source left the did-not-play mark off about 130 such rows in 2023-24.
+
+**Position.** Each game uses the position the source listed for that game, shortened to its last letter: point and shooting guards are `G`, small and power forwards `F`. A row covering several games shows the position listed most often.
+
+**League rows.** A `LEAGUE` row is calculated from all teams' totals together, not by averaging the teams' averages.
+
+## 2. The tables
+
+| File | One row is | Seasons |
+|---|---|---|
+| `player_seasons.csv` | a player, season, season type and team | 10 |
+| `player_months/player_months_<season>.csv` | the same, per calendar month | 10, one file each |
+| `player_form.csv` | a player and a split, such as the last 10 games | Current |
+| `team_seasons.csv` | a team, season and season type | 10 |
+| `team_months.csv` | the same, per calendar month | 10 |
+| `team_form.csv` | a team and a split | Current |
+| `defense_by_position.csv` | a team, season, season type and opposing position | 10 |
+| `upcoming_games.csv` | a scheduled game in the next 7 days | Current |
+| `seasons.csv`, `teams.csv` | a season; a team | Lists for the workbook |
+| `status.csv`, `sources.csv`, `known_gaps.csv` | the last update; a source file; a known source error | Data notes |
+
+Game-by-game logs are not published here. The workbook loads one chosen season of them straight from SportsDataverse.
+
+### 2.1 `player_seasons.csv` and `player_months`
+
+| Columns | Meaning |
+|---|---|
+| `season`, `season_label`, `season_type` | See section 1 |
+| `year_month`, `month` | Months files only: `2026-12` and `12` |
+| `player_id`, `player`, `position` | Source ID, name, and group: `G`, `F` or `C` |
+| `team_id`, `team` | Team, or `0` and `TOT` for a traded player's combined row |
+| `is_total` | `1` on exactly one row per player, season, season type (and month): the `TOT` row for a traded player, otherwise the only row. Filter on `1` to count each player once. |
+| `games`, `starts`, `minutes` | Games played, games started, total minutes |
+| `min_pg`, `pts_pg`, `reb_pg`, `ast_pg`, `fg3m_pg`, `stl_pg`, `blk_pg`, `tov_pg` | Per game |
+| `pra_pg`, `pr_pg`, `pa_pg`, `ra_pg`, `sb_pg` | Combinations: points + rebounds + assists, points + rebounds, points + assists, rebounds + assists, steals + blocks |
+| `oreb_pg`, `dreb_pg`, `pf_pg`, `plus_minus_pg` | Per game |
+| `fgm_pg`, `fga_pg`, `fg3a_pg`, `ftm_pg`, `fta_pg` | Shooting volume per game |
+| `fg_pct`, `fg3_pct`, `ft_pct` | Shooting percentages. Blank when there were no attempts. |
+| `efg_pct` | (FGM + 0.5 x 3PM) / FGA |
+| `ts_pct` | True shooting: PTS / (2 x (FGA + 0.44 x FTA)) |
+| `dd`, `td` | Games with a double-double, and with a triple-double, from points, rebounds, assists, steals and blocks. A triple-double also counts as a double-double. |
+| `fp_<scoring>_pg` | Fantasy points per game, one column per scoring set, for example `fp_ESPN_Points_pg` |
+
+### 2.2 `player_form.csv`
+
+Key and team columns as above, plus `last_game_date`, `split`, `games`, `starts`, `minutes`, and the same per-game, percentage, `dd`, `td` and fantasy columns.
+
+| `split` | Games counted |
+|---|---|
+| `SEASON` | All games this season, every season type |
+| `LAST5`, `LAST10`, `LAST20` | Any season type. The player's own most recent games played. `games` is lower when there are not enough yet. |
+| `HOME`, `AWAY` | Games at a neutral site count in neither |
+| `REST0`, `REST1`, `REST2PLUS` | Full days off the team had before the game: none (back-to-back), one, or two and more. Counts every game that season, of any season type. The team's first game of the season counts in none. |
+
+A split with no games has no row. `team` is the team of the player's latest game, so a traded player shows the new team after playing for it.
+
+### 2.3 `team_seasons.csv` and `team_months.csv`
+
+| Columns | Meaning |
+|---|---|
+| `season`, `season_label`, `season_type`, `team_id`, `team` | Plus `year_month` and `month` in the months file. `team_id` 0 and `LEAGUE` is the league average. |
+| `games`, `wins`, `losses` | Final games, from the schedule |
+| `box_games` | Games with team statistics, the number the averages divide by. Lower than `games` only for the known gaps. |
+| `pts_pg`, `opp_pts_pg`, `margin_pg` | Points scored, allowed and the difference |
+| `pace` | Estimated possessions per 48 minutes |
+| `off_rtg`, `def_rtg`, `net_rtg` | Points scored and allowed per 100 possessions, and the difference |
+| `reb_pg`, `oreb_pg`, `ast_pg`, `stl_pg`, `blk_pg`, `tov_pg`, `fg3m_pg`, `fg3a_pg`, `fta_pg` | Team statistics per game |
+| `fg_pct`, `fg3_pct`, `ft_pct`, `efg_pct`, `ts_pct` | Shooting |
+| `tov_rate`, `oreb_rate`, `ft_rate` | Turnovers per possession; share of available offensive rebounds taken; free throws made per field goal attempted |
+| `paint_pts_pg`, `fastbreak_pts_pg`, `pts_off_tov_pg` | Blank for 2017-18, which the source does not cover |
+| `opp_` + any of the statistics above, from `reb_pg` to `pts_off_tov_pg` | The same, for the team's opponents |
+
+**Possessions** are estimated from the box score: FGA - OREB + TOV + 0.44 x FTA, averaged over both teams. Pace adjusts for overtime. Turnovers are the players' own, the only figure the source has for all 10 seasons, so pace runs slightly below official figures.
+
+### 2.4 `team_form.csv`
+
+The team columns, statistics and `opp_` columns of 2.3, with the splits of 2.2 and `last_game_date`.
+
+### 2.5 `defense_by_position.csv`
+
+What a team's opponents produced, by the opposing player's position group.
+
+| Columns | Meaning |
+|---|---|
+| `season`, `season_label`, `season_type`, `team_id`, `team`, `position` | `team` is the defending team. `LEAGUE` rows hold the average for each position. |
+| `box_games` | Games with player statistics |
+| `pts_pg`, `reb_pg`, `ast_pg`, `fg3m_pg`, `stl_pg`, `blk_pg`, `tov_pg`, `pra_pg` | Allowed per game to all players in the group together |
+| `fg_pct`, `fg3_pct` | Shooting allowed |
+| `fp_<scoring>_pg` | Fantasy points allowed per game |
+
+Position is the source's listing, not who guarded whom. The source stopped listing point guard, shooting guard, small forward and power forward for most players in 2024-25, so only guard, forward and center can be compared across 10 seasons.
+
+### 2.6 `upcoming_games.csv`
+
+| Columns | Meaning |
+|---|---|
+| `game_id`, `game_date`, `tipoff_et`, `season_type`, `neutral_site` | `tipoff_et` is blank while the time is not set |
+| `home_team_id`, `home_team`, `away_team_id`, `away_team` | |
+| `home_wins`, `home_losses`, `away_wins`, `away_losses` | Regular-season record so far |
+| `home_last10_wins`, `home_last10_games`, `home_last10_net_rtg`, and the same for `away_` | The last 10 games of any season type this season |
+| `home_rest_days`, `away_rest_days` | Full days off since the team's previous game, counting games still to be played. 0 is a back-to-back. |
+
+Covers the update date and the six days after it. Empty when nothing is scheduled.
+
+### 2.7 Lists and data notes
+
+| File | Columns |
+|---|---|
+| `seasons.csv` | `season`, `season_label`, `is_current`, `first_game_date`, `last_game_date`, `games`, `player_months_file`, `player_box_url` (the SportsDataverse file for that season) |
+| `teams.csv` | `team_id`, `team`, `team_name` |
+| `status.csv` | One row: `updated_utc`, `data_through`, `current_season`, `pipeline_version`, `checks_passed`, `known_gaps` |
+| `sources.csv` | `season`, `kind`, `url`, `last_modified`, `bytes`, `sha256` |
+| `known_gaps.csv` | `season`, `game_id`, `game_date`, `teams`, `problem`, `effect` |
+
+## 3. Fantasy scoring
+
+One file: `NBA/20-Projects/nba-pipeline/config/fantasy_scoring.csv`. Each row is a statistic. Each column after `meaning` is a scoring set, and its header becomes the column name in the tables.
+
+- `ESPN_Points` is ESPN's default points-league scoring, checked 2026-12-25 against [ESPN's explanation](https://www.espn.com.au/fantasy/basketball/story/_/id/30296896/espn-fantasy-default-points-league-scoring-explained): PTS 1, 3PM 1, FGM 2, FGA -1, FTM 1, FTA -1, REB 1, AST 2, STL 4, BLK 4, TOV -2.
+- To change a value, edit its cell. To add a league, add a column with its own name (letters, digits and underscores).
+- Changing the scoring recalculates all 10 seasons at the next update.
+
+## 4. Checks
+
+A failed check stops the update and keeps the last good files.
+
+| Check | Passes when |
+|---|---|
+| Sources | Every season has its three files and all the columns used here |
+| No duplicates | One row per player per game, one per team per game, and one per key in each published table |
+| One game a day | No team has two final games on one date |
+| No missing games | Every final game has two team rows and players on both sides |
+| Points add up | Each team's player points equal the final score |
+| Values in range | Percentages from 0 to 1, no negative counts, makes never above attempts |
+| No shrinking | Finished seasons never lose games, and the current season never has fewer than at the last update |
+| Second method | A sample of results, recalculated by separate code, matches |
+
+**Known source errors.** The one-game-a-day, missing-games and points checks skip only the games listed in `config/known_source_errors.csv`, which is published as `known_gaps.csv`. A new problem is never added automatically: the update stops and raises an alert. The starting list, counted on 2026-12-24:
+
+- 2 games without player statistics: Brooklyn and Boston on 2017-12-31, which also lacks team statistics, and New York and Orlando on 2018-11-18.
+- 6 play-in games of 2021 with empty player rows and no team rows.
+- 35 team-games where player points differ from the final score, 25 of them in 2018-19 and 7 in 2025-26. The published figures use the source's player statistics as they are.
+- 1 game, Golden State at Phoenix, that the source dates 2020-03-01, when Golden State also played Washington. It is probably a day late. It is kept as dated, so it counts in March.
+
+## 5. Source files
+
+From the [SportsDataverse releases](https://github.com/sportsdataverse/sportsdataverse-data/releases), one file per season:
+
+| Release | File | Used for |
+|---|---|---|
+| `espn_nba_player_boxscores` | `player_box_<season>.csv` | Player statistics |
+| `espn_nba_team_boxscores` | `team_box_<season>.csv` | Team statistics |
+| `espn_nba_schedules` | `nba_schedule_<season>.csv` | Final scores, season types, dates, overtime, upcoming games |
