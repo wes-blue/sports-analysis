@@ -77,6 +77,9 @@ def _mashup(queries: list[Query]) -> bytes:
             "FillColumnNames": "s[" + ",".join(f'"{c}"' for c in q.columns) + "]", "RecoveryTargetRow": "l1",
             "RecoveryTargetColumn": "l1", "RecoveryTargetSheet": "s" + q.name, "FillToDataModelEnabled": "l0",
             "FillObjectType": "sTable", "FillErrorCount": "l0", "AddedToDataModel": "l0",
+            "RelationshipInfoContainer": 's{"columnCount":1,"keyColumnNames":[],"queryRelationships":[],"columnIdentities":[%s],'
+                                         '"ColumnCount":1,"KeyColumnNames":[],"ColumnIdentities":[%s],"RelationshipInfo":[]}'
+                                         % ((f'"Section1/{q.name}/AutoRemovedColumns1.{{Result,0}}"',) * 2),
         }
         lines = "".join(f'<Entry Type="{k}" Value={quoteattr(v)} />' for k, v in entries.items())
         items.append(f"<Item><ItemLocation><ItemType>Formula</ItemType><ItemPath>Section1/{q.name}</ItemPath>"

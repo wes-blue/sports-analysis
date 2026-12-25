@@ -26,7 +26,7 @@ def invented_source(season: int) -> list[dict[str, str]]:
         for side in (0, 1):
             for p in range(9):
                 n = {k: str(rng.randrange(0, 13)) for k in fill.COUNTS}
-                n |= {"min": f"{rng.randrange(1, 40)}.0", "plus_minus": str(rng.randrange(-20, 20)), "fga": "14", "fg3a": "0" if p == 1 else "13", "fta": "12"}
+                n |= {"min": f"{rng.randrange(1, 40)}.0", "plus_minus": f"{rng.randrange(-20, 20):+d}", "fga": "14", "fg3a": "0" if p == 1 else "13", "fta": "12"}
                 rows.append({
                     "game_id": str(500 + g), "season": str(season), "season_type": "25"[g > 27],
                     "game_date": str(date(season - 1, 11, 1) + timedelta(days=g // 3)),
@@ -47,9 +47,11 @@ def invented_source(season: int) -> list[dict[str, str]]:
     second = {r["player_id"]: r["second_id"] for r in fill.read(fill.PIPELINE / "config" / "player_id_fixes.csv")}
     first = next(iter(second))
     rows[7] |= {"athlete_id": first}
-    rows.append(rows[7] | {"athlete_id": second[first]})                     # listed twice, under two IDs
-    rows[30] |= {"athlete_id": second[first]}                                # only the second ID
-    rows[40] |= {"team_score": "", "opponent_team_score": ""}
+    rows.insert(0, rows[7] | {"athlete_id": second[first], "plus_minus": "+3"})  # listed twice, under two IDs
+    rows[20] |= {"athlete_id": second[first]}                                # again, but not in the game under the first ID
+    rows.append(rows[20] | {"athlete_id": first, "minutes": "", "did_not_play": "true"})
+    rows[40] |= {"athlete_id": second[first]}                                # only the second ID
+    rows[50] |= {"team_score": "", "opponent_team_score": ""}
     return rows
 
 

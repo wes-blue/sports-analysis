@@ -43,7 +43,8 @@ def tables(game_log: list[dict], pipeline: Path = PIPELINE) -> dict[str, list[di
     raw = {name: read(data / file) for name, file in TABLES.items()}
     raw["PlayerMonths"] = [r for s in raw["Seasons"] for r in read(data / s["player_months_file"])]
     raw["Players"] = [{"player": p, "player_id": i} for p, i in sorted({(r["player"], r["player_id"]) for r in raw["PlayerSeasons"]})]
-    for r in raw["UpcomingGames"]:
+    for i, r in enumerate(raw["UpcomingGames"], start=1):
+        r["game_order"] = str(i)
         r["game"] = " ".join(filter(None, [r["game_date"], r["tipoff_et"], r["away_team"], "at", r["home_team"]]))
     out = {n: [{c: typed(c, v) for c, v in r.items()} for r in rows] for n, rows in raw.items()}
     return out | {"GameLog": game_log}
@@ -63,7 +64,10 @@ def game_log(source: list[dict[str, str]], pipeline: Path = PIPELINE) -> list[di
     second_ids = {r["second_id"]: r["player_id"] for r in read(pipeline / "config" / "player_id_fixes.csv")}
     scoring = read(pipeline / "config" / "fantasy_scoring.csv")
     nba, kept = {str(i) for i in range(1, 31)}, {}
+    listed = {(r["game_id"], r["athlete_id"]) for r in source}
     for r in source:
+        if (r["game_id"], second_ids.get(r["athlete_id"])) in listed:       # listed under both IDs: the first counts
+            continue
         if not {r["team_id"], r["opponent_team_id"]} <= nba or r["season_type"] not in ("2", "3", "5"):
             continue
         n = {k: int(float(r[c])) if r[c] not in ("", "--") else 0 for k, c in COUNTS.items()}

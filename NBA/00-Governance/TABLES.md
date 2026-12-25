@@ -158,6 +158,8 @@ Covers the update date (US Eastern) and the six days after it. Empty when nothin
 | `sources.csv` | `season`, `kind`, `url`, `last_modified`, `bytes`, `sha256` |
 | `known_gaps.csv` | `season`, `game_id`, `game_date`, `teams`, `problem`, `effect` |
 
+In the workbook, `UpcomingGames` has two more columns: `game`, the label for the list on the Matchup sheet, and `game_order`, which counts up by date and time.
+
 ### 2.8 `GameLog`, only in the workbook
 
 One row per player and game of the season picked on the Start sheet. The rules for which players count are those of section 1. Known source errors are not marked here, and the NBA Cup final shows as `REG`.

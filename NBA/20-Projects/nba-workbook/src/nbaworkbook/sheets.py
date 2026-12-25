@@ -17,6 +17,7 @@ from . import VERSION
 from .queries import DATES, TEXT, Query
 
 NO_DATA = "No data yet. Click Data > Refresh All."
+TYPE_A_NAME = "Pick a name from the list, or type the full name. Microsoft 365 shortens the list while you type."
 REPO = "https://github.com/wes-blue/sports-analysis"
 
 # label, key in the tables. "" is the chosen fantasy scoring.
@@ -207,22 +208,26 @@ class Book:
         column(6, "Game statistics", [s[0] for s in PLAYER_STATS if not is_share(s[1])], "GameStatList")
 
         # One value per row, each with a name the other sheets use
-        first_game = '((UpcomingGames[home_team_id]=PlayerTeamID)+(UpcomingGames[away_team_id]=PlayerTeamID))'
+        # The lowest game_order of the team, so that sorting the sheet changes nothing
+        first_game = ('1000-SUMPRODUCT(LARGE(((UpcomingGames[home_team_id]=PlayerTeamID)+(UpcomingGames[away_team_id]=PlayerTeamID))'
+                      '*(1000-UpcomingGames[game_order]),1))')
         values = [
             ("CurrentSeason", '=IFERROR(INDEX(Seasons[season],MATCH(1,Seasons[is_current],0)),"")'),
+            ("SeasonLabel", '=IFERROR(INDEX(Seasons[season_label],MATCH(1,Seasons[is_current],0)),"This season")'),
+            ("TeamsPlayed", '=COUNTIFS(TeamSeasons[season],CurrentSeason,TeamSeasons[season_type],"REG",TeamSeasons[team],"<>LEAGUE")'),
             ("ScoringKey", '="fp_"&IF(COUNTIF(ScoringList,ScoringPick)>0,ScoringPick,INDEX(ScoringList,1))&"_pg"'),
             ("PlayerID", '=IFERROR(INDEX(Players[player_id],MATCH(PlayerPick,Players[player],0)),"")'),
             ("PlayerRow", '=IFERROR(MATCH(PlayerID,PlayerForm[player_id],0),"")'),
             ("PlayerTeamID", '=IFERROR(INDEX(PlayerForm[team_id],PlayerRow),"")'),
             ("PlayerPosition", '=IFERROR(INDEX(PlayerForm[position],PlayerRow)&"",IFERROR(INDEX(PlayerSeasons[position],MATCH(PlayerID,PlayerSeasons[player_id],0))&"",""))'),
             ("PlayerGames", '=IF(PlayerID="",0,COUNTIFS(GameLog[player_id],PlayerID))'),
-            ("NextGameRow", f'=IF(PlayerTeamID="","",IFERROR(MATCH(1,INDEX({first_game},0),0),""))'),
+            ("NextGameRow", f'=IF(PlayerTeamID="","",IFERROR(MATCH({first_game},UpcomingGames[game_order],0),""))'),
             ("NextOpponentID", '=IFERROR(IF(INDEX(UpcomingGames[home_team_id],NextGameRow)=PlayerTeamID,INDEX(UpcomingGames[away_team_id],NextGameRow),INDEX(UpcomingGames[home_team_id],NextGameRow)),"")'),
             ("NextOpponent", '=IFERROR(INDEX(Teams[team],MATCH(NextOpponentID,Teams[team_id],0)),"")'),
             ("AwayPickID", '=IFERROR(INDEX(Teams[team_id],MATCH(AwayPick,Teams[team_name],0)),"")'),
             ("HomePickID", '=IFERROR(INDEX(Teams[team_id],MATCH(HomePick,Teams[team_name],0)),"")'),
             ("OwnPick", '=AND(AwayPickID<>"",HomePickID<>"",AwayPickID<>HomePickID)'),
-            ("GameRow", '=IF(OwnPick,"",IFERROR(MATCH(GamePick,UpcomingGames[game],0),IF(COUNT(UpcomingGames[game_date])>0,1,"")))'),
+            ("GameRow", '=IF(OwnPick,"",IFERROR(MATCH(GamePick,UpcomingGames[game],0),IFERROR(MATCH(MIN(UpcomingGames[game_order]),UpcomingGames[game_order],0),"")))'),
             ("AwayID", '=IF(OwnPick,AwayPickID,IFERROR(INDEX(UpcomingGames[away_team_id],GameRow)&"",""))'),
             ("HomeID", '=IF(OwnPick,HomePickID,IFERROR(INDEX(UpcomingGames[home_team_id],GameRow)&"",""))'),
             ("AwayName", '=IFERROR(INDEX(Teams[team_name],MATCH(AwayID,Teams[team_id],0)),"Away team")'),
@@ -233,7 +238,7 @@ class Book:
             ("TrendScale", '=IF(OR(RIGHT(TrendKey,4)="_pct",RIGHT(TrendKey,5)="_rate"),100,1)'),
             *((f"TrendID{i}", f'=IF(TrendTeams,IFERROR(INDEX(Teams[team_id],MATCH(TrendPick{i},Teams[team_name],0)),""),IFERROR(INDEX(Players[player_id],MATCH(TrendPick{i},Players[player],0)),""))') for i in (1, 2, 3)),
         ]
-        shown = {"OwnPick": False, "TrendTeams": False, "PlayerGames": 0, "ScoringKey": f"fp_{self.scoring[0]}_pg", "TrendKey": "pts_pg", "TrendType": "REG", "TrendScale": 1,
+        shown = {"OwnPick": False, "TrendTeams": False, "PlayerGames": 0, "TeamsPlayed": 0, "SeasonLabel": "This season", "ScoringKey": f"fp_{self.scoring[0]}_pg", "TrendKey": "pts_pg", "TrendType": "REG", "TrendScale": 1,
                  "AwayName": "Away team", "HomeName": "Home team"}
         for i, (name, formula) in enumerate(values, start=2):
             ws.write_string(i, 8, name)
@@ -299,13 +304,14 @@ class Book:
 
         self.heading(ws, 22, ["About the data", "", ""])
         for i, line in enumerate([
-            "Data: SportsDataverse (sportsdataverse.org), CC BY 4.0, originally from ESPN. This project calculates the averages and points.",
+            "Data: SportsDataverse (sportsdataverse.org), originally from ESPN, under the licence below. This project calculates the averages and points.",
             "Pace and ratings are estimates from the box score. Compare them with each other, not with other sites.",
             "A non-commercial project, not affiliated with or endorsed by the NBA, ESPN or SportsDataverse.",
         ]):
             ws.merge_range(23 + i, 1, 23 + i, 3, line, text)
         ws.write_url(26, 1, f"{REPO}/blob/main/NBA/00-Governance/TABLES.md", link, "What every column means")
         ws.write_url(27, 1, f"{REPO}/tree/main/NBA", link, "Project page")
+        ws.write_url(28, 1, "https://creativecommons.org/licenses/by/4.0/", link, "Licence of the data: CC BY 4.0")
 
     # ---- Player
     def _player_sheet(self) -> None:
@@ -321,7 +327,7 @@ class Book:
         labels = [s[0] for s in PLAYER_STATS]
 
         ws.write_string(3, 1, "Player", self.fmt(bold=True))
-        self.pick(ws, "PlayerPick", 3, 2, "LeBron James", "=PlayerList", "Pick a name from the list. Type the start of the name to find it.", last=6)
+        self.pick(ws, "PlayerPick", 3, 2, "LeBron James", "=PlayerList", TYPE_A_NAME, last=6)
         ws.write_formula(3, 8, (
             f'=IF(COUNT(Status[data_through])=0,"{NO_DATA}",IF(PlayerID="","This name is not in the list.",'
             'IFERROR(INDEX({"Guard","Forward","Center"},MATCH(PlayerPosition,{"G","F","C"},0)),"Position unknown")'
@@ -342,7 +348,8 @@ class Book:
 
         # This season
         row = 6
-        self.heading(ws, row, ["This season, per game", "Games", *labels])
+        self.heading(ws, row, ["", "Games", *labels])
+        ws.write_formula(row, 1, '=SeasonLabel&", per game"', self.fmt(bg_color=BLUE, font_color="white", bold=True), "This season, per game")
         for i, (split, label) in enumerate(SPLITS):
             r, style = row + 1 + i, {"bg_color": PALE, "bold": True} if i == 0 else {}
             ws.write_string(r, 0, split)
@@ -444,15 +451,15 @@ class Book:
 
     def _rank_colors(self, ws, area: str) -> None:
         cell = area.split(":")[0]
-        self.shade(ws, area, f"=AND(ISNUMBER({cell}),{cell}<=5)", GREEN)
-        self.shade(ws, area, f"=AND(ISNUMBER({cell}),{cell}>=26)", RED)
+        self.shade(ws, area, f"=AND(TeamsPlayed>=30,ISNUMBER({cell}),{cell}<=5)", GREEN)
+        self.shade(ws, area, f"=AND(TeamsPlayed>=30,ISNUMBER({cell}),{cell}>=26)", RED)
 
     # ---- Matchup
     def _matchup_sheet(self) -> None:
         ws = self.matchup
         self.title(ws, "Matchup", 12)
         ws.set_column(0, 0, None, None, {"hidden": True})
-        ws.set_column(1, 1, 31)
+        ws.set_column(1, 1, 34)
         ws.set_column(2, 12, 10.5)
         ws.set_row(2, None, None, {"hidden": True})
         bold, note, mid = self.fmt(bold=True), self.fmt(font_color=GREY, italic=True), self.fmt(align="center")
@@ -477,8 +484,9 @@ class Book:
             ws.write_formula(8, first, f"={name}", head, text)
         ws.write_blank(8, 1, None, head)
         ws.write_string(8, 10, "League", head)
-        self.heading(ws, 9, ["Regular season, per game", "Season", "Rank", "Last 10", "Away", "Season", "Rank", "Last 10", "Home", "Average"])
+        self.heading(ws, 9, ["", "Season", "Rank", "Last 10", "Away", "Season", "Rank", "Last 10", "Home", "Average"])
 
+        ws.write_formula(9, 1, '=SeasonLabel&" regular season, per game"', self.fmt(bg_color=BLUE, font_color="white", bold=True), "This season regular season, per game")
         sides = ((2, "AwayID", "AWAY", "away"), (6, "HomeID", "HOME", "home"))
         ws.write_string(10, 1, "Wins and losses")
         ws.write_string(11, 1, "Days off before the game")
@@ -508,7 +516,7 @@ class Book:
                     self._rank_colors(ws, f"{xl_col_to_name(first + 1)}{r + 1}:{xl_col_to_name(first + 1)}{r + 1}")
             ws.write_formula(r, 10, f'=IFERROR(AVERAGEIFS({season_col},TeamSeasons[team],"LEAGUE",{now}),"")', self.num(share, bg_color=PALE), "")
         end = top + len(TEAM_STATS)
-        ws.write_string(end, 1, "Rank 1 is the best of 30 (for pace and three-pointers attempted: the highest). Green: top 5. Red: bottom 5. Last 10, away and home count all games this season.", note)
+        ws.write_string(end, 1, "Rank 1 is the best of 30 (for pace and three-pointers attempted: the highest). Green: top 5. Red: bottom 5, once all 30 have played. Last 10, away and home count all games this season.", note)
 
         # What each team allows, by position
         row = end + 3
@@ -552,7 +560,7 @@ class Book:
             ("Compare", "Players", "Players,Teams", "Pick one of the two.", "TrendKind"),
             ("Statistic", "Points", '=IF($C$4="Teams",TeamStatList,PlayerStatList)', "Pick a statistic from the list.", "TrendStat"),
             ("Games", "Regular season", "Regular season,Playoffs", "Pick one of the two.", "TrendGames"),
-            ("First", "LeBron James", '=IF($C$4="Teams",TeamList,PlayerList)', "Pick a name from the list. Type the start of the name to find it.", "TrendPick1"),
+            ("First", "LeBron James", '=IF($C$4="Teams",TeamList,PlayerList)', TYPE_A_NAME, "TrendPick1"),
             ("Second", "Stephen Curry", '=IF($C$4="Teams",TeamList,PlayerList)', "Pick a name from the list, or clear the cell.", "TrendPick2"),
             ("Third", "Kevin Durant", '=IF($C$4="Teams",TeamList,PlayerList)', "Pick a name from the list, or clear the cell.", "TrendPick3"),
         ]
@@ -588,7 +596,7 @@ class Book:
                 ws.write_formula(r, 1 + k, f'=IFERROR(IF(TrendTeams,{team},{player}),"")', one, "")
             league = value("TeamSeasons", 'TeamSeasons[team],"LEAGUE"', f"TeamSeasons[season],$A{r + 1}")
             ws.write_formula(r, 5, f'=IF(OR(NOT(TrendTeams),TrendKey="wins",TrendKey="losses"),"",IFERROR({league},""))', one, "")
-        ws.write_string(TREND_ROW + SEASONS, 1, "The newest season is still being played until June.", note)
+        ws.write_string(TREND_ROW + SEASONS, 1, "The newest season counts the games played so far.", note)
 
         chart = self.wb.add_chart({"type": "line"})
         for k, color in enumerate((BLUE, "#D9822B", "#3A9D5D")):

@@ -49,6 +49,7 @@ CASES = {
     "teams": {"TrendKind": "Teams", "TrendPick1": teams[1], "TrendPick2": teams[20], "TrendPick3": "LeBron James",
               "TrendStat": "Offensive rebound %", "AwayPick": teams[7], "HomePick": teams[22]},
 }
+SORTED = ("traded", "retired", "teams")
 
 
 def log_for(picks) -> list[dict]:
@@ -75,6 +76,8 @@ def books(tmp_path_factory):
         rows = T | {"GameLog": log_for(picks)}
         first = picks.get("TrendPick1", "LeBron James")
         rows["PlayerMonths"] = [r for r in T["PlayerMonths"] if r["player"] in (first, "Aaron Gordon")]
+        if name in SORTED:                              # a person sorted the data sheets in another way
+            rows = {q: random.Random(5).sample(t, len(t)) for q, t in rows.items()}
         fill.write(folder / "book.xlsx", rows, picks)
         return rows, openpyxl.load_workbook(fill.calculate(folder / "book.xlsx", folder), data_only=True)
     with ThreadPoolExecutor(4) as pool:
@@ -108,7 +111,7 @@ def test_player(case):
     pid = next(p["player_id"] for p in T["Players"] if p["player"] == name)
     keys = [k or FANTASY for _, k in PLAYER_STATS]
     season = one("PlayerForm", player_id=pid, split="SEASON")
-    for r, (split, label) in enumerate(SPLITS, start=row_of(ws, "This season") + 1):
+    for r, (split, label) in enumerate(SPLITS, start=row_of(ws, f"{SEASONS[NOW]}, per game") + 1):
         assert ws.cell(r, 2).value == label
         want = one("PlayerForm", player_id=pid, split=split)
         for c, key in enumerate(["games", *keys], start=3):
@@ -141,7 +144,7 @@ def test_player(case):
         for c, key in enumerate(["games", *keys], start=3):
             same(ws.cell(r, c), want.get(key), (name, year, key))
 
-    games = [g for g in rows["GameLog"] if g["player_id"] == pid]
+    games = sorted((g for g in rows["GameLog"] if g["player_id"] == pid), key=lambda g: -g["game_order"])
     top = row_of(ws, "Latest games") + 1
     for i in range(20):
         want = games[i] if i < len(games) else {}
@@ -174,6 +177,7 @@ def test_matchup(case):
     names = {i: n for n, i in TEAM_IDS.items()}
     assert f"{names[away]} at {names[home]}" in title and ("your own pick" in title) == (game is None)
     assert (ws["C9"].value, ws["G9"].value) == (names[away], names[home])
+    assert ws["B10"].value == f"{SEASONS[NOW]} regular season, per game"
     now = [r for r in T["TeamSeasons"] if r["season"] == NOW and r["season_type"] == "REG"]
     top = row_of(ws, "Wins and losses")
     for first, team, split, side in ((3, away, "AWAY", "away"), (7, home, "HOME", "home")):

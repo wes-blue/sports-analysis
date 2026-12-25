@@ -34,10 +34,11 @@ let
     Counts = {"min", "pts", "reb", "ast", "fg3m", "stl", "blk", "tov", "oreb", "dreb", "pf", "plus_minus", "fgm", "fga", "fg3a", "ftm", "fta"},
     Source = Read("https://github.com", Text.AfterDelimiter(Season[player_box_url], "https://github.com/")),
     Renamed = Table.RenameColumns(Table.SelectColumns(Source, List.Transform(Names, each _{0})), List.Select(Names, each _{0} <> _{1})),
-    // The older files write "--" for a missing number
+    // The older files write "--" for a missing number; plus_minus is written as "+7"
     DashToBlank = Table.ReplaceValue(Renamed, "--", "", Replacer.ReplaceValue, Counts),
-    BlankToNull = Table.ReplaceValue(DashToBlank, "", null, Replacer.ReplaceValue, Table.ColumnNames(DashToBlank)),
-    Typed = Table.TransformColumnTypes(
+    NoPlus = Table.ReplaceValue(DashToBlank, "+", "", Replacer.ReplaceText, {"plus_minus"}),
+    BlankToNull = Table.ReplaceValue(NoPlus, "", null, Replacer.ReplaceValue, Table.ColumnNames(NoPlus)),
+    Typed = Table.Buffer(Table.TransformColumnTypes(
         BlankToNull,
         List.Transform(Counts & {"season", "team_score", "opponent_score"}, each {_, Int64.Type}) & {{"game_date", type date}}
             & List.Transform(
@@ -45,7 +46,7 @@ let
                 each {_, type text}
             ),
         "en-US"
-    ),
+    )),
 
     // NBA teams only, no preseason, and only players who played. A blank count is 0.
     TeamIds = List.Buffer(List.Transform({1 .. 30}, each Text.From(_))),
@@ -59,12 +60,14 @@ let
     ),
     Filled = Table.ReplaceValue(Played, null, 0, Replacer.ReplaceValue, Counts),
 
-    // The source lists a few players under two IDs
+    // The source lists a few players under two IDs. Where both are in one game, the row of the first ID counts.
     Fixes = ReadOwn("config/player_id_fixes.csv"),
     SecondIds = List.Buffer(Fixes[second_id]),
     FirstIds = List.Buffer(Fixes[player_id]),
     OneId = (id) => let at = List.PositionOf(SecondIds, id) in if at < 0 then id else FirstIds{at},
-    SameId = Table.Distinct(Table.TransformColumns(Filled, {{"player_id", OneId, type text}}), {"game_id", "player_id"}),
+    FirstListed = List.Buffer(Table.TransformRows(Table.SelectRows(Typed, each List.Contains(FirstIds, [player_id])), each [game_id] & "/" & [player_id])),
+    OnceEach = Table.SelectRows(Filled, each not List.Contains(SecondIds, [player_id]) or not List.Contains(FirstListed, [game_id] & "/" & OneId([player_id]))),
+    SameId = Table.Distinct(Table.TransformColumns(OnceEach, {{"player_id", OneId, type text}}), {"game_id", "player_id"}),
 
     Labelled = Table.TransformColumns(
         SameId,
@@ -113,7 +116,7 @@ let
 
     // game_order counts up through the season, so the workbook can find a player's latest games
     Ascending = Table.Sort(WithPoints, {{"game_date", Order.Ascending}, {"game_id", Order.Ascending}, {"team", Order.Ascending}, {"player", Order.Ascending}}),
-    Ordered = Table.AddIndexColumn(Ascending, "game_order", 1, 1, Int64.Type),
+    Ordered = Table.TransformColumnTypes(Table.AddIndexColumn(Ascending, "game_order", 1, 1), {{"game_order", Int64.Type}}, "en-US"),
     First = {@HEADER@},
     Result = Table.SelectColumns(Ordered, First & List.Transform(Sets, each "fp_" & Text.Trim(_)))
 in

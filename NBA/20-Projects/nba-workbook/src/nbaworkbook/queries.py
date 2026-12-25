@@ -89,10 +89,12 @@ def queries(branch: str = "main", pipeline: Path = PIPELINE) -> list[Query]:
     for name, file in TABLES.items():
         columns = header(data / file)
         if name == "UpcomingGames":
-            label = (',\n    // The label for the list on the Matchup sheet\n    Labelled = Table.AddColumn(Typed, "game", '
+            label = (',\n    // The label for the list on the Matchup sheet, and the order of the games\n    Labelled = Table.AddColumn(Typed, "game", '
                      'each Date.ToText([game_date], "yyyy-MM-dd") & (if [tipoff_et] = null then "" else " " & [tipoff_et]) '
-                     '& " " & [away_team] & " at " & [home_team], type text)')
-            found[name] = Query(name, [*columns, "game"], _table(f'Read("{file}")', columns, "Labelled", label))
+                     '& " " & [away_team] & " at " & [home_team], type text),\n'
+                     '    Ordered = Table.TransformColumnTypes(Table.AddIndexColumn(Labelled, "game_order", 1, 1), '
+                     '{{"game_order", Int64.Type}}, "en-US")')
+            found[name] = Query(name, [*columns, "game", "game_order"], _table(f'Read("{file}")', columns, "Ordered", label))
         else:
             found[name] = Query(name, columns, _table(f'Read("{file}")', columns))
     months = header(next(iter(sorted((data / "player_months").glob("*.csv"), reverse=True))))

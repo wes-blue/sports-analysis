@@ -25,7 +25,7 @@ const convert = (v, type) => { if (v === null) return null; if (type === "Int64.
 const T = (n, f) => v => v === null ? null : f(need(v, "string", n));
 const contents = [];
 const lib = {
-  "#duration": (d, h, m, s) => ({ k: "duration" }), "Int64.Type": "Int64.Type", "QuoteStyle.Csv": 1, "Order.Ascending": 0, "Order.Descending": 1, "Replacer.ReplaceValue": "RV",
+  "#duration": (d, h, m, s) => ({ k: "duration" }), "Int64.Type": "Int64.Type", "QuoteStyle.Csv": 1, "Order.Ascending": 0, "Order.Descending": 1, "Replacer.ReplaceValue": "RV", "Replacer.ReplaceText": "RT",
   "Web.Contents": (site, o) => { const p = get(o, "RelativePath"); contents.push(site + "/" + p); let f;
     if (site === "https://raw.githubusercontent.com") { const b = "wes-blue/sports-analysis/main/NBA/20-Projects/nba-pipeline/"; p.startsWith(b) || err("wrong address " + p); f = path.join(repo, p.slice(b.length)); }
     else if (site === "https://github.com") { p.startsWith("sportsdataverse/sportsdataverse-data/releases/download/") || err("wrong address " + p); f = path.join(source, path.basename(p)); } else err("site " + site);
@@ -35,14 +35,17 @@ const lib = {
   "Table.ColumnNames": t => [...need(t, "table", "ColumnNames").cols], "Table.Column": (t, n) => get(need(t, "table", "Table.Column"), n), "Table.RowCount": t => t.rows.length,
   "Table.SelectColumns": (t, c) => { c = isL(c) ? c : [c]; has(t, c, "SelectColumns"); return table(c, t.rows.map(r => new Map(c.map(n => [n, r.get(n)]))), t.types); },
   "Table.RenameColumns": (t, p) => { const m = new Map(p); has(t, [...m.keys()], "RenameColumns"); const cols = t.cols.map(c => m.get(c) ?? c); return table(cols, t.rows.map(r => new Map(t.cols.map((c, i) => [cols[i], r.get(c)])))); },
-  "Table.ReplaceValue": (t, a, b, rep, cols) => { rep === "RV" || err("replacer"); has(t, cols, "ReplaceValue"); const s = new Set(cols); return table(t.cols, t.rows.map(r => new Map(t.cols.map(c => [c, s.has(c) && eq(r.get(c), a) ? b : r.get(c)]))), t.types); },
+  "Table.ReplaceValue": (t, a, b, rep, cols) => { rep === "RV" || rep === "RT" || err("replacer"); has(t, cols, "ReplaceValue"); const s = new Set(cols); return table(t.cols, t.rows.map(r => new Map(t.cols.map(c => [c, !s.has(c) ? r.get(c) : rep === "RT" ? need(r.get(c), "string", "ReplaceText").replaceAll(a, b) : eq(r.get(c), a) ? b : r.get(c)]))), t.types); },
   "Table.TransformColumnTypes": (t, p, culture) => { culture === "en-US" || err("culture"); has(t, p.map(x => x[0]), "TransformColumnTypes"); const m = new Map(p); return table(t.cols, t.rows.map(r => new Map(t.cols.map(c => [c, m.has(c) ? convert(r.get(c), m.get(c)) : r.get(c)]))), { ...t.types, ...Object.fromEntries(p) }); },
   "Table.SelectRows": (t, f) => table(t.cols, need(t, "table", "SelectRows").rows.filter(r => { const v = f(rec(r)); return typeof v === "boolean" ? v : err("SelectRows: the condition is " + kind(v)); }), t.types),
   "Table.TransformColumns": (t, ops) => { ops = isL(ops[0]) ? ops : [ops]; has(t, ops.map(o => o[0]), "TransformColumns"); const m = new Map(ops.map(o => [o[0], o[1]])); return table(t.cols, t.rows.map(r => new Map(t.cols.map(c => [c, m.has(c) ? m.get(c)(r.get(c)) : r.get(c)]))), { ...t.types, ...Object.fromEntries(ops.map(o => [o[0], o[2]])) }); },
   "Table.AddColumn": (t, n, f, type) => { t.cols.includes(n) && err(`column '${n}' exists`); return table([...t.cols, n], t.rows.map(r => new Map([...r, [n, f(rec(r))]])), { ...t.types, [n]: type }); },
   "Table.Distinct": (t, c) => { c = c ?? t.cols; has(t, c, "Distinct"); const s = new Set(); return table(t.cols, t.rows.filter(r => { const k = JSON.stringify(c.map(n => r.get(n))); return s.has(k) ? false : (s.add(k), true); }), t.types); },
   "Table.Sort": (t, by) => { by = isL(by[0]) ? by : [by]; has(t, by.map(b => b[0]), "Sort"); return table(t.cols, [...t.rows].sort((a, b) => { for (const [n, d] of by) { const c = cmp(a.get(n), b.get(n)); if (c) return d ? -c : c; } return 0; }), t.types); },
-  "Table.AddIndexColumn": (t, n, s, i, type) => table([...t.cols, n], t.rows.map((r, j) => new Map([...r, [n, s + i * j]])), { ...t.types, [n]: type }),
+  "Table.Buffer": t => t,
+  "Table.TransformRows": (t, f) => t.rows.map(r => f(rec(r))),
+  // Excel 2019 does not know the fifth argument, the type
+  "Table.AddIndexColumn": (t, n, s, i, ...more) => more.length ? err("AddIndexColumn: too many arguments for Excel 2019") : table([...t.cols, n], t.rows.map((r, j) => new Map([...r, [n, s + i * j]])), t.types),
   "Table.Combine": ts => { const cols = [...new Set(ts.flatMap(t => t.cols))]; return table(cols, ts.flatMap(t => t.rows.map(r => new Map(cols.map(c => [c, r.has(c) ? r.get(c) : null]))))); },
   "List.Transform": (l, f) => need(l, "list", "List.Transform").map(x => f(x)), "List.Select": (l, f) => l.filter(x => f(x) === true), "List.Contains": (l, v) => l.some(x => eq(x, v)), "List.PositionOf": (l, v) => l.findIndex(x => eq(x, v)),
   "List.Intersect": ls => ls.reduce((a, b) => a.filter(x => b.some(y => eq(x, y)))), "List.Difference": (a, b) => a.filter(x => !b.some(y => eq(x, y))), "List.Buffer": l => need(l, "list", "Buffer"), "List.Count": l => l.length, "List.Skip": (l, n) => l.slice(n),
