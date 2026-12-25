@@ -60,6 +60,7 @@ A problem opens one issue, "NBA update needs attention". It closes by itself whe
 
 | The issue says | Do |
 |---|---|
+| A settings file has a mistake | Correct the file it names in `config/`. The update then runs again. |
 | The update was held | Wait for the next run, because the source often corrects itself within a day. Then see below. |
 | The update went through, but someone should look | See below. The data is published. |
 | The update failed, or a later step failed | Open the run from the link. If the next run fails too, the program needs a fix. |
@@ -70,11 +71,13 @@ A problem opens one issue, "NBA update needs attention". It closes by itself whe
 2026,401810760,2026-03-05,CHI,points mismatch,Player statistics kept as the source gives them
 ```
 
-Look the game up. If only the source is wrong, [edit `config/known_source_errors.csv`](https://github.com/wes-blue/sports-analysis/edit/main/NBA/20-Projects/nba-pipeline/config/known_source_errors.csv), paste the lines at the end and commit. The update then runs again and closes the issue. Without this, errors in one or two games of a date are published anyway and the issue stays open; more than that keep the update held.
+Look the game up. If only the source is wrong, [edit `config/known_source_errors.csv`](https://github.com/wes-blue/sports-analysis/edit/main/NBA/20-Projects/nba-pipeline/config/known_source_errors.csv), paste the lines at the end and commit. The update then runs again and closes the issue. Without this, errors in one or two games of a date are published and the issue stays open. Three games of a date, or more than ten in total, keep the update held.
 
-**Games still have no result.** The source has stopped updating, or it never completed a game. Compare with the [source files](https://github.com/sportsdataverse/sportsdataverse-data/releases).
+**Games still have no result, or no new game.** The source is late or has stopped updating. Compare with the [source files](https://github.com/sportsdataverse/sportsdataverse-data/releases). There is nothing to change here.
 
-**No shrinking.** Games disappeared from the source. If that is right, start the update by hand with "Publish although games disappeared".
+**No shrinking, or "went back".** Games disappeared from the source. If that is right, start the update by hand and tick "Publish although games disappeared".
+
+**Second method, or "no known position".** The program needs a fix. The published files stay as they are until then.
 
 ## How it works
 

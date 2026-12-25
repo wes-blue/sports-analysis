@@ -31,7 +31,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: nba-daily
+  group: nba-daily-${{ (inputs.dry_run == true || github.ref != 'refs/heads/main') && 'trial' || 'publish' }}
   cancel-in-progress: false
 
 defaults:
@@ -64,6 +64,7 @@ jobs:
 
       - name: Update
         id: update
+        timeout-minutes: 12              # shorter than the job's limit, so that a hung update still alerts
         env:
           PYTHONPATH: src
           ALLOW_FEWER: ${{ inputs.allow_fewer == true }}

@@ -205,7 +205,50 @@ def test_a_game_without_a_result_is_an_alert(options, raw):
     options.today = date(2026, 10, 29)                      # yesterday's games may still be on their way
     assert run(options).checks.alerts == []
     options.today = date(2026, 10, 30)
-    assert run(options).checks.alerts == ["15 games since 2026-10-28 still have no result"]
+    late = "Games since 2026-10-28 still have no result. The source may be late."
+    assert run(options).checks.alerts == [late]
+    options.today = date(2026, 10, 31)                      # the same words every day: one alert, not many
+    assert run(options).checks.alerts == [late]
+
+
+def test_one_game_that_never_gets_a_result_can_be_accepted(options, raw, config_dir):
+    w = World(2027)
+    w.game().update(status_type_name="STATUS_SCHEDULED", status_type_state="pre", status_type_completed="false")
+    gid = w.game()["game_id"]
+    w.players = [p for p in w.players if p["game_id"] != gid]
+    w.teams = [t for t in w.teams if t["game_id"] != gid]
+    w.write(raw)
+    result = run(options)
+    assert result.code == PUBLISHED and len(result.checks.alerts) == 1
+    assert table(options, "known_gaps")[0]["problem"] == "no result"
+    with (config_dir / "known_source_errors.csv").open("a") as f:
+        f.write(result.checks.new_errors[0] + "\n")
+    result = run(options)
+    assert (result.code, result.checks.alerts) == (PUBLISHED, [])
+
+
+def test_a_season_that_does_not_start_or_stops_is_an_alert(options, raw):
+    World(2025).write(raw)
+    (raw / "nba_schedule_2027.csv").unlink()
+    options.today = date(2026, 10, 25)
+    assert run(options).checks.alerts == []
+    options.today = date(2026, 11, 1)
+    assert "no new game since 2025-10-26" in run(options).checks.alerts[0]
+    options.today = date(2026, 6, 10)
+    assert "no new game since 2025-10-26" in run(options).checks.alerts[0]
+    options.today = date(2026, 6, 11)
+    assert run(options).checks.alerts == []
+
+
+def test_too_many_new_errors_in_total_hold_the_update(options, raw):
+    w = World(2027, days=12)
+    options.today = date(2026, 11, 12)
+    for day in range(11):                                   # one game on each of 11 dates
+        w.players.remove(w.player_rows(w.game(15 * day)["game_id"])[7])
+    w.write(raw)
+    result = run(options)
+    assert result.code == HELD
+    assert len(result.checks.failures["Points add up"]) == len(result.checks.new_errors) == 11
 
 
 def test_new_position_labels_hold_the_update(options, raw):
@@ -270,6 +313,7 @@ def test_source_text_cannot_start_a_line_of_the_log(options, raw):
 def test_both_methods_agree_on_every_kind_of_fault(options, raw, monkeypatch):
     """One fault in each of many games: published, listed as known gaps, and calculated the same twice."""
     monkeypatch.setattr(settings, "MAX_NEW_ERRORS_PER_DATE", 99)
+    monkeypatch.setattr(settings, "MAX_NEW_ERRORS", 99)
     w = World(2027, days=6, scheduled_days=2)
     options.today = date(2026, 11, 2)
     games = iter(list(w.games))
@@ -326,7 +370,7 @@ def test_both_methods_agree_on_every_kind_of_fault(options, raw, monkeypatch):
     assert result.checks.failures["Second method"] == []
     assert result.code == PUBLISHED, result.checks.lines()
     found = {g["problem"] for g in table(options, "known_gaps")}
-    assert found == set(settings.PROBLEMS) - {"player listed twice", "two games on one date"}
+    assert found == set(settings.PROBLEMS) - {"player listed twice", "two games on one date", "no result"}
 
 
 # -- downloads -----------------------------------------------------------------------------------

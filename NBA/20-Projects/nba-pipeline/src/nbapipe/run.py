@@ -47,7 +47,6 @@ class Built:
     problems: list[clean.Problem]
     lines: int                         # player lines, and how many of them have no position
     no_position: int
-    overdue: list[date]                # dates of games that should have a result by now
     games_then: dict[str, int]         # games per team up to the date of the last update
 
 
@@ -81,8 +80,10 @@ def build_season(season: int, raw_dir: Path, config: settings.Config, current: b
         out["team_form"] = tab.team_form_rows(s)
         out["upcoming_games"] = tab.upcoming_rows(s.games, s.scheduled, s.teams, s.team_names, today)
         out["teams"] = [[t, *n] for t, n in s.team_names.items()]
-    return Built(season, out, s.problems, len(s.players), sum(not p.position for p in s.players),
-                 [g.day for g in s.scheduled if g.day <= today - timedelta(days=2)],
+    overdue = [clean.Problem(season, g.game_id, g.day.isoformat(),
+                             " at ".join(s.team_names[t][0] for t in reversed(g.ids)), "no result",
+                             "the game should be over") for g in s.scheduled if g.day <= today - timedelta(days=2)]
+    return Built(season, out, s.problems + overdue, len(s.players), sum(not p.position for p in s.players),
                  Counter(t for g in s.games if g.day.isoformat() <= last_update for t in g.ids))
 
 
@@ -175,38 +176,52 @@ class _Update:
                                  "lines have no known position. The source may have new position labels.")
             elif part.no_position:
                 self.checks.notes.append(f"{part.season}: {part.no_position} player lines without a position")
-            if part.overdue:
-                self.checks.alerts.append(f"{len(part.overdue)} games since {min(part.overdue)} still have no result")
-        tables["known_gaps"] = self._known_gaps(parts)
+        last_day = max(r[4] for r in tables["seasons"])
+        self._no_recent_games(last_day)
+        tables["known_gaps"] = self._known_gaps(parts, last_day)
         self._one_name_per_player(tables)
         if self.next_schedule:
             tables["upcoming_games"] = tab.upcoming_rows([], self.next_schedule, [], self.next_names, self.o.today)
         tables["sources"] = [self.files[s, k].row() for s in seasons for k in settings.SOURCES]
-        last_day = max(r[4] for r in tables["seasons"])
         # A failed check means this row is never published, so it can state that all checks passed.
         tables["status"] = [[datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), last_day, str(current),
                              VERSION, str(len(chk.NAMES)), str(len(tables["known_gaps"]))]]
         return {t: tab.sorted_rows(t, self.columns[t], rows) for t, rows in tables.items()}
 
-    def _known_gaps(self, parts: list[Built]) -> list[list[str]]:
-        """Source errors to publish as known gaps. New ones fail their check, unless there are few."""
+    def _no_recent_games(self, last_day: str) -> None:
+        today = self.o.today
+        in_season = (11, 1) <= (today.month, today.day) or (today.month, today.day) <= (6, 10)
+        if in_season and (today - date.fromisoformat(last_day)).days > settings.MAX_DAYS_WITHOUT_GAMES:
+            self.checks.alerts.append(f"There has been no new game since {last_day}. The source may have stopped updating.")
+
+    def _known_gaps(self, parts: list[Built], last_day: str) -> list[list[str]]:
+        """Source errors to publish as known gaps. New ones fail their check, unless there are few.
+        A game without a result is never more than an alert."""
         problems = [p for part in parts for p in part.problems]
         effects = {(k["game_id"], k["teams"], k["problem"]): k["effect"] for k in self.config.known_errors}
         new = clean.new_problems(problems, self.config.known_errors)
         per_date = defaultdict(set)
         for p in new:
-            per_date[p.game_date].add(p.game_id)
+            if p.kind != "no result":
+                per_date[p.game_date].add(p.game_id)
+        too_many = sum(map(len, per_date.values())) > settings.MAX_NEW_ERRORS
+        waiting = [p.game_date for p in new if p.kind == "no result" and p.game_date >= last_day]
+        if waiting:
+            self.checks.alerts.append(f"Games since {min(waiting)} still have no result. The source may be late.")
         rows = []
         for p in problems:
             effect = effects.get((p.game_id, p.teams, p.kind))
             if p in new:
+                if p.kind == "no result" and p.game_date >= last_day:
+                    continue
                 check, usual_effect = settings.PROBLEMS[p.kind]
                 self.checks.new_errors.append(publish.csv_line(
                     [str(p.season), p.game_id, p.game_date, p.teams, p.kind, usual_effect]))
-                if len(per_date[p.game_date]) > settings.MAX_NEW_ERRORS_PER_DATE:
-                    self.checks.fail(check, p.text())
-                    continue
-                self.checks.alerts.append(f"New source error, published anyway: {p.text()}")
+                if too_many or len(per_date[p.game_date]) > settings.MAX_NEW_ERRORS_PER_DATE:
+                    if p.kind != "no result":
+                        self.checks.fail(check, p.text())
+                        continue
+                self.checks.alerts.append(f"New source error: {p.text()}")
                 effect = NEW_ERROR
             if effect is not None:
                 rows.append([str(p.season), p.game_id, p.game_date, p.teams, p.kind, effect])

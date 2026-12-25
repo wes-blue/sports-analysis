@@ -181,9 +181,9 @@ A failed check stops the update and keeps the last good files.
 | No shrinking | No season has fewer games or box scores than at the last update, or over 1% fewer player lines. Each team also has at least as many games up to the date of the last update as it had then, so new games cannot hide lost ones. |
 | Second method | Every row, recalculated by separately written code, matches |
 
-An alert does not stop the update but asks someone to look: a new source error that was published, or a game from two or more days ago without a result.
+An alert does not stop the update but asks someone to look: a new source error that was published, a game from two or more days ago without a result (`no result`, which can be added to the list too), or no new game for more than 8 days between November 1 and June 10.
 
-**Known source errors.** The checks skip only the games listed in `config/known_source_errors.csv`, which is published as `known_gaps.csv` for the seasons covered. When a listed error is no longer in the source, the update continues and says so. New errors in one or two games of a date are published, with the effect `New, not reviewed yet` in `known_gaps.csv` and an alert, until someone adds them to the list. New errors in three or more games of a date stop the update. The starting list, counted twice independently on files of 2026-12-24:
+**Known source errors.** The checks skip only the games listed in `config/known_source_errors.csv`, which is published as `known_gaps.csv` for the seasons covered. When a listed error is no longer in the source, the update continues and says so. New errors in one or two games of a date are published, with the effect `New, not reviewed yet` in `known_gaps.csv` and an alert, until someone adds them to the list. New errors in three or more games of a date, or in more than ten games together, stop the update. The starting list, counted twice independently on files of 2026-12-24:
 
 - `no statistics`: Brooklyn at Boston on 2017-12-31, and the 6 play-in games of 2021. Only the final score is known.
 - `no player statistics`: New York at Orlando on 2018-11-18.

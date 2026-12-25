@@ -7,12 +7,16 @@ set -euo pipefail
 
 label=nba-pipeline-alert
 touch "$LOG"
-details="$(grep -vE '^(PASS|NOTE|Changed files|Published data|Nothing new|Dry run)' "$LOG" | tr -d '`' | tail -n 60 | cut -c1-400 || true)"
+all="$(grep -vE '^(PASS|NOTE|Changed files|Published data|Nothing new|Dry run)' "$LOG" | tr -d '`' | cut -c1-400 || true)"
+details="$(head -n 120 <<< "$all")"
 
-if [[ "$CODE" == 4 ]]; then
+if grep -q '^SETTINGS' "$LOG"; then
+  state="**A settings file has a mistake.** The published files are unchanged."
+elif [[ "$CODE" == 4 ]]; then
   state="**The update was held.** The published files are unchanged."
 elif [[ "$CODE" != 0 && "$CODE" != 3 ]]; then
   state="**The update failed.** The published files are unchanged."
+  details="$(tail -n 60 <<< "$all")"       # the reason is at the end
 elif [[ "$JOB_STATUS" != success ]]; then
   state="**The update was calculated, but a later step failed.** The new files may not be published."
 elif grep -q '^ALERT' "$LOG"; then
@@ -31,8 +35,9 @@ if [[ -z "$state" ]]; then
   exit 0
 fi
 
-last_report='[.body, (.comments[] | select(.author.login | startswith("github-actions")) | .body)] | last'
-mark="<!-- $(printf '%s\n%s' "$state" "$details" | sha256sum | cut -c1-16) -->"
+last_report='[.body, (.comments[] | select(.author.login | IN("github-actions", "github-actions[bot]")) | .body)] | last'
+# Compare everything, not only what is shown, without the name of the temporary folder.
+mark="<!-- $(printf '%s\n%s' "$state" "$all" | sed 's#/tmp/nba-[A-Za-z0-9_]*#/tmp/nba#g' | sha256sum | cut -c1-16) -->"
 body="$state
 
 \`\`\`text

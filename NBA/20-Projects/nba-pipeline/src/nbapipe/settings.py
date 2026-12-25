@@ -19,15 +19,21 @@ TEAM_IDS = range(1, 31)          # real NBA teams; every exhibition team is outs
 NO_EXTRAS_SEASON = 2018          # the source has no paint, fast-break or turnover points for 2017-18
 UPCOMING_DAYS = 7
 
-# How many games of one date may have a source error that nobody has listed yet. Up to this many are
-# published with an alert, more stop the update (PLAN.md 2D).
+# How many games may have a source error that nobody has listed yet, on one date and in total. Up to
+# this many are published with an alert, more stop the update (PLAN.md 2D).
 MAX_NEW_ERRORS_PER_DATE = 2
+MAX_NEW_ERRORS = 10
+
+# Alert when there has been no game for longer than this between 1 November and 10 June. The longest
+# normal break, around the All-Star game, is 7 days.
+MAX_DAYS_WITHOUT_GAMES = 8
 
 # Kind of source error -> the check it belongs to, and what the pipeline does about it (TABLES.md 1 and 4).
 PROBLEMS = {
     "player listed twice": ("No duplicates", "Counted as two players"),
     "two games on one date": ("One game a day", "Counted on the date the source gives"),
     "no final score": ("No missing games", "Game left out"),
+    "no result": ("No missing games", "Not counted until the source has a result"),    # only ever an alert
     "no statistics": ("No missing games", "Counts in wins and losses only"),
     "no player statistics": ("No missing games", "Missing from player tables and defense by position"),
     "no team statistics": ("No missing games", "Team figures added up from the players"),

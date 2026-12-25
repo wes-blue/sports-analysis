@@ -18,8 +18,13 @@ remote_git() {
   git -c "http.${GITHUB_SERVER_URL:-https://github.com}/.extraheader=AUTHORIZATION: basic $auth" "$@"
 }
 
+start="$(git rev-parse HEAD)"
 for attempt in 1 2 3 4; do
   remote_git fetch -q --depth=1 origin main
+  if ! git diff --quiet "$start" FETCH_HEAD -- "$data" "$data/../config" "$data/../src"; then
+    echo "::notice::The NBA files on main changed during this run. The next run publishes."
+    exit 0
+  fi
   git reset -q FETCH_HEAD                      # start from the newest main; the files on disk stay
   if [[ "$CODE" == 0 ]]; then
     git add -A -- "$data/*.csv"

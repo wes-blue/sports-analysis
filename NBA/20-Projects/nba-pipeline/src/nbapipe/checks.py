@@ -45,16 +45,17 @@ class Checks:
         return self.passed == len(NAMES)
 
     def lines(self, limit: int = 20) -> list[str]:
+        def some(mark: str, texts: list[str], limit: int = limit) -> list[str]:
+            more = [f"{mark}and {len(texts) - limit} more"] if len(texts) > limit else []
+            return [mark + _one_line(t) for t in texts[:limit]] + more
+
         out = []
         for name, failures in self.failures.items():
-            out.append(f"{'FAIL' if failures else 'PASS'}  {name}")
-            out += [f"      {_one_line(f)}" for f in failures[:limit]]
-            if len(failures) > limit:
-                out.append(f"      and {len(failures) - limit} more")
-        out += [f"ALERT {_one_line(a)}" for a in self.alerts] + [f"NOTE  {_one_line(n)}" for n in self.notes]
+            out += [f"{'FAIL' if failures else 'PASS'}  {name}", *some("      ", failures)]
+        out += some("ALERT ", self.alerts) + some("NOTE  ", self.notes)
         if self.new_errors:
             out += ["To accept the source errors, add to config/known_source_errors.csv:",
-                    *map(_one_line, self.new_errors[:limit])]
+                    *some("", self.new_errors, 2 * limit)]
         return out
 
 

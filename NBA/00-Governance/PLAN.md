@@ -50,7 +50,7 @@ Approved by the owner on 2026-12-25. Refer to any item by number and letter, for
 
 **2D. Check**
 - Block publishing on duplicates, or on any missing game, blank game or points mismatch that is not in a list of known source errors (at the start: 2 missing games, 6 blank play-in games from 2021, 9 points mismatches, 1 wrong date, 1 wrong overtime, 1 impossible value, 1 game with incomplete team statistics). Show these gaps in the data notes.
-- New errors in one or two games of a date are published, marked in the data notes and raised as an alert. More than that stops the update. (Decided by the owner on 2026-12-25.)
+- New errors in one or two games of a date are published, marked in the data notes and raised as an alert. Three or more on a date, or more than ten in total, stop the update. (Decided by the owner on 2026-12-25.)
 - Recalculate the results by a second, independently written method and compare every row.
 
 *Done when: all 10 seasons build and every check passes.*

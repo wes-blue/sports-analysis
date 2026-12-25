@@ -93,6 +93,16 @@ def test_a_refused_push_is_tried_again(repo):
     assert "::error::" in publish(repo, check=False)
 
 
+def test_an_older_run_does_not_undo_a_newer_change_of_the_nba_files(repo):
+    new_data(repo)
+    (repo / "else" / DATA / "new_table.csv").write_text("c\n")
+    sh("git", "add", ".", cwd=repo / "else")
+    sh("git", "commit", "-qm", "a new table", cwd=repo / "else")
+    sh("git", "push", "-q", cwd=repo / "else")
+    assert "The next run publishes" in publish(repo)
+    assert server(repo, "log", "-1", "--format=%s", "main") == "a new table"
+
+
 @pytest.mark.parametrize("code", [1, 3, 4])
 def test_files_of_an_update_without_a_result_are_not_committed(repo, code):
     new_data(repo)
@@ -193,6 +203,22 @@ def test_an_alert_line_opens_the_issue_although_the_update_went_through(alert):
     (1, "success", "The update failed"), ("", "failure", "The update failed"), (0, "failure", "a later step failed")])
 def test_a_failure_is_reported(alert, code, status, words):
     assert words in alert(code, "Traceback\nValueError: x\n", status)["body"]
+
+
+def test_a_settings_mistake_is_named(alert):
+    assert "A settings file has a mistake" in alert(4, "SETTINGS  fantasy_scoring.csv: 'x' is not a number\n")["body"]
+
+
+def test_a_second_problem_is_not_hidden_by_a_long_list(alert):
+    alerts = "".join(f"ALERT number {i}\n" for i in range(200))
+    s = alert(4, "FAIL  Sources\n      one\n" + alerts)
+    assert "FAIL  Sources" in s["body"]
+    assert len(alert(4, "FAIL  Sources\n      one\n" + alerts + "ALERT one more\n")["comments"]) == 1
+
+
+def test_a_temporary_folder_does_not_repeat_the_report(alert):
+    alert(1, "Traceback\nOSError: /tmp/nba-abc_12/raw/x.csv\n")
+    assert alert(1, "Traceback\nOSError: /tmp/nba-zzz9/raw/x.csv\n")["comments"] == []
 
 
 def test_text_cannot_leave_the_block(alert):
