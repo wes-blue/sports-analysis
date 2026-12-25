@@ -3,6 +3,7 @@
 import base64
 import io
 import re
+import shutil
 import struct
 import zipfile
 
@@ -13,6 +14,7 @@ from nbaworkbook.__main__ import build
 from nbaworkbook.package import section
 from nbaworkbook.queries import ORDER, PIPELINE, TEXT, queries
 
+DELIVERED = PIPELINE.parents[1] / "30-Deliverables" / FILE_NAME
 CLASSIC = set("""AND AVERAGEIFS COUNT COUNTIF COUNTIFS IF IFERROR INDEX ISNA ISNUMBER LARGE LEFT LEN LOWER MATCH MAX
     MID MIN NA NOT OR RIGHT SUBSTITUTE SUMIFS SUMPRODUCT TEXT""".split())
 
@@ -110,9 +112,13 @@ def test_the_same_input_gives_the_same_file(file, tmp_path):
     assert (tmp_path / "again.xlsx").read_bytes() == file.read_bytes()
 
 
+def test_the_delivered_workbook_is_what_this_code_builds(parts):
+    with zipfile.ZipFile(DELIVERED) as z:
+        assert {n: z.read(n) for n in z.namelist()} == parts
+
+
 def test_a_second_scoring_set_is_carried_along(tmp_path):
     """The column names come from the published files, so a rebuilt workbook has the new set at once."""
-    import shutil
     pipeline = tmp_path / "nba-pipeline"
     shutil.copytree(PIPELINE / "config", pipeline / "config")
     shutil.copytree(PIPELINE / "data", pipeline / "data")
