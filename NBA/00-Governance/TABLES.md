@@ -26,6 +26,10 @@ Status: defined 2026-12-25, not built yet.
 
 **Which players count in a game.** Those with minutes recorded and not marked did-not-play. The source rounds minutes, so a player with 0 minutes was on court only briefly and counts as a game played, with one exception: 0 minutes, no statistics and no reason given means the player did not play. The source left the did-not-play mark off about 130 such rows in 2023-24.
 
+**Players listed twice.** The source gives three players a second ID that repeats their games: 4412182 is Isaiah Canaan (2490589), 4415554 is Corey Brewer (3191) and 4610145 is Daryl Macon (4066243). Rows with the second ID are dropped.
+
+**Current season.** It changes on the day the new season's first game is final. Until then the previous season stays current and the new season's files are not required.
+
 **Position.** Each game uses the position the source listed for that game, shortened to its last letter: point and shooting guards are `G`, small and power forwards `F`. A row covering several games shows the position listed most often.
 
 **League rows.** A `LEAGUE` row is calculated from all teams' totals together, not by averaging the teams' averages.
@@ -73,7 +77,7 @@ Key and team columns as above, plus `last_game_date`, `split`, `games`, `starts`
 
 | `split` | Games counted |
 |---|---|
-| `SEASON` | All games this season, every season type |
+| `SEASON` | All games this season, every season type. It therefore differs from the `REG` row in `player_seasons.csv` once a player has played in the Cup final, play-in or playoffs. Compare recent form with `SEASON`. |
 | `LAST5`, `LAST10`, `LAST20` | Any season type. The player's own most recent games played. `games` is lower when there are not enough yet. |
 | `HOME`, `AWAY` | Games at a neutral site count in neither |
 | `REST0`, `REST1`, `REST2PLUS` | Full days off the team had before the game: none (back-to-back), one, or two and more. Counts every game that season, of any season type. The team's first game of the season counts in none. |
@@ -90,17 +94,17 @@ A split with no games has no row. `team` is the team of the player's latest game
 | `pts_pg`, `opp_pts_pg`, `margin_pg` | Points scored, allowed and the difference |
 | `pace` | Estimated possessions per 48 minutes |
 | `off_rtg`, `def_rtg`, `net_rtg` | Points scored and allowed per 100 possessions, and the difference |
-| `reb_pg`, `oreb_pg`, `ast_pg`, `stl_pg`, `blk_pg`, `tov_pg`, `fg3m_pg`, `fg3a_pg`, `fta_pg` | Team statistics per game |
+| `reb_pg`, `oreb_pg`, `ast_pg`, `stl_pg`, `blk_pg`, `tov_pg`, `fg3m_pg`, `fg3a_pg`, `fta_pg` | Team statistics per game. `reb_pg` is offensive plus defensive rebounds. The source's own total is not used, because until early 2021 it includes team rebounds. |
 | `fg_pct`, `fg3_pct`, `ft_pct`, `efg_pct`, `ts_pct` | Shooting |
 | `tov_rate`, `oreb_rate`, `ft_rate` | Turnovers per possession; share of available offensive rebounds taken; free throws made per field goal attempted |
-| `paint_pts_pg`, `fastbreak_pts_pg`, `pts_off_tov_pg` | Blank for 2017-18, which the source does not cover |
+| `paint_pts_pg`, `fastbreak_pts_pg`, `pts_off_tov_pg` | Blank for all of 2017-18. Otherwise averaged over the games that have the figure. |
 | `opp_` + any of the statistics above, from `reb_pg` to `pts_off_tov_pg` | The same, for the team's opponents |
 
-**Possessions** are estimated from the box score: FGA - OREB + TOV + 0.44 x FTA, averaged over both teams. Pace adjusts for overtime. Turnovers are the players' own, the only figure the source has for all 10 seasons, so pace runs slightly below official figures.
+**Possessions** are estimated from the box score: FGA - OREB + TOV + 0.44 x FTA, averaged over both teams. Pace adjusts for overtime. Turnovers are the players' own, the only figure the source has for all 10 seasons, so `tov_pg` is about 0.7 below official figures. With this simple estimate, pace runs about 2 above Basketball-Reference and the ratings about 2 below. Compare these columns with each other, not with other sites.
 
 ### 2.4 `team_form.csv`
 
-The team columns, statistics and `opp_` columns of 2.3, with the splits of 2.2 and `last_game_date`.
+The team columns, statistics and `opp_` columns of 2.3, with the splits of 2.2 and `last_game_date`. There are no `LEAGUE` rows.
 
 ### 2.5 `defense_by_position.csv`
 
@@ -114,7 +118,7 @@ What a team's opponents produced, by the opposing player's position group.
 | `fg_pct`, `fg3_pct` | Shooting allowed |
 | `fp_<scoring>_pg` | Fantasy points allowed per game |
 
-Position is the source's listing, not who guarded whom. The source stopped listing point guard, shooting guard, small forward and power forward for most players in 2024-25, so only guard, forward and center can be compared across 10 seasons.
+Position is the source's listing, not who guarded whom. In 2024-25 the source stopped listing point guard, shooting guard, small forward and power forward for most players, and moved some forwards to guard. Compare a team with the `LEAGUE` row of the same season, not with its own figure from another season.
 
 ### 2.6 `upcoming_games.csv`
 
@@ -153,20 +157,22 @@ A failed check stops the update and keeps the last good files.
 | Check | Passes when |
 |---|---|
 | Sources | Every season has its three files and all the columns used here |
-| No duplicates | One row per player per game, one per team per game, and one per key in each published table |
+| No duplicates | One row per player ID and per player name for each team in each game, one per team per game, and one per key in each published table |
 | One game a day | No team has two final games on one date |
 | No missing games | Every final game has two team rows and players on both sides |
 | Points add up | Each team's player points equal the final score |
-| Values in range | Percentages from 0 to 1, no negative counts, makes never above attempts |
+| Values in range | Percentages from 0 to 1, no negative counts, makes never above attempts. Points in the paint, on fast breaks and off turnovers are each no more than the team's score. |
 | No shrinking | Finished seasons never lose games, and the current season never has fewer than at the last update |
 | Second method | A sample of results, recalculated by separate code, matches |
 
-**Known source errors.** The one-game-a-day, missing-games and points checks skip only the games listed in `config/known_source_errors.csv`, which is published as `known_gaps.csv`. A new problem is never added automatically: the update stops and raises an alert. The starting list, counted on 2026-12-24:
+**Known source errors.** The checks skip only the games listed in `config/known_source_errors.csv`, which is published as `known_gaps.csv`. A new problem is never added automatically: the update stops and raises an alert. The starting list, counted twice independently on files of 2026-12-24:
 
 - 2 games without player statistics: Brooklyn and Boston on 2017-12-31, which also lacks team statistics, and New York and Orlando on 2018-11-18.
 - 6 play-in games of 2021 with empty player rows and no team rows.
-- 35 team-games where player points differ from the final score, 25 of them in 2018-19 and 7 in 2025-26. The published figures use the source's player statistics as they are.
+- 9 team-games where player points differ from the final score by 2 to 9: Brooklyn on 2020-01-06, Philadelphia on 2020-12-29 and 7 Chicago games in 2025-26. The published figures use the source's player statistics as they are.
 - 1 game, Golden State at Phoenix, that the source dates 2020-03-01, when Golden State also played Washington. It is probably a day late. It is kept as dated, so it counts in March.
+- 1 game, Sacramento at Golden State on 2020-02-25, that the source marks as overtime although the players' minutes add up to a normal game. It is treated as a normal game.
+- 1 value, Atlanta on 2026-02-20, with 200 points off turnovers in a 97-point game. The value is left blank.
 
 ## 5. Source files
 

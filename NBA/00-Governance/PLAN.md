@@ -35,6 +35,7 @@ Approved by the owner on 2026-12-25. Refer to any item by number and letter, for
 **2B. Clean**
 - Keep only games between NBA teams (IDs 1-30), which removes All-Star games.
 - Tag regular season, play-in, playoffs and the NBA Cup final. The Cup final stays out of regular-season averages.
+- Drop the second copies of three players the source lists twice.
 - Drop players who did not play. Keep players with under a minute played. `TABLES.md` has the exact rule.
 - Use the US Eastern game date, never UTC. Exclude postponed games.
 
@@ -48,7 +49,7 @@ Approved by the owner on 2026-12-25. Refer to any item by number and letter, for
 - Exact columns: `TABLES.md`.
 
 **2D. Check**
-- Block publishing on duplicates, or on any missing game, blank game or points mismatch that is not in a list of known source errors (at the start: 2 missing games, 6 blank play-in games from 2021, 35 mismatches, 1 wrong date). Show these gaps in the data notes.
+- Block publishing on duplicates, or on any missing game, blank game or points mismatch that is not in a list of known source errors (at the start: 2 missing games, 6 blank play-in games from 2021, 9 points mismatches, 1 wrong date, 1 wrong overtime, 1 impossible value). Show these gaps in the data notes.
 - Recalculate a sample of results by a second, independent method.
 
 *Done when: all 10 seasons build and every check passes.*
