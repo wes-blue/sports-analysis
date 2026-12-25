@@ -1,0 +1,371 @@
+"""Second method: hand-calculated results on a small invented season."""
+
+import csv
+import datetime as dt
+
+import pytest
+
+from nbapipe import second_method as sm
+
+TODAY = dt.date(2025, 1, 20)
+SETS = ["Simple"]
+BLANK_BOX = dict.fromkeys(sm.BOX.values(), 0)
+
+
+def write(path, rows, columns=None):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, columns or list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def game(gid, date, home, away, score=None, kind=2, note="", neutral="false", periods=4,
+         state=None, hour="00"):
+    """A schedule row. `date` is Eastern; the source gives UTC, so 7 pm falls on the next day."""
+    start = dt.datetime.fromisoformat(f"{date}T{hour}:00+00:00") + dt.timedelta(days=hour == "00")
+    return {
+        "game_id": gid, "date": start.strftime("%Y-%m-%dT%H:%MZ"), "game_date": date,
+        "time_valid": "true", "neutral_site": neutral, "season_type": kind,
+        "notes_headline": note, "status_period": periods if score else 0,
+        "status_type_completed": "true" if score else "false",
+        "status_type_state": state or ("post" if score else "pre"),
+        "home_id": home, "away_id": away, "home_abbreviation": f"T{home}",
+        "away_abbreviation": f"T{away}",
+        "home_score": score[0] if score else 0, "away_score": score[1] if score else 0,
+    }
+
+
+def player(gid, pid, name, team, minutes="30.0", position="PG", dnp="false",
+           reason="COACH'S DECISION", starter="true", fg2=0, **stats):
+    """A player row; `fg2` two-pointers made (and attempted) set the points."""
+    row = {"game_id": gid, "athlete_id": pid, "athlete_display_name": name, "team_id": team,
+           "athlete_position_abbreviation": position, "starter": starter, "did_not_play": dnp,
+           "reason": reason, "minutes": minutes, **BLANK_BOX, "rebounds": 0, "fouls": 0,
+           "plus_minus": "+3", "field_goals_made": fg2, "field_goals_attempted": fg2,
+           "points": 2 * fg2}
+    return {**row, **stats}
+
+
+def team(gid, tid, points, fga=80, paint=40, offtov=10, **stats):
+    return {"game_id": gid, "team_id": tid, **BLANK_BOX, "field_goals_made": points // 2,
+            "field_goals_attempted": fga, "offensive_rebounds": 10, "defensive_rebounds": 30,
+            "turnovers": 12, "free_throws_attempted": 25, "points_in_paint": paint,
+            "fast_break_points": 8, "turnover_points": offtov, **stats}
+
+
+SCHEDULE = [
+    game("1", "2024-11-29", 1, 2, (100, 90)),
+    game("2", "2024-11-30", 1, 3, (110, 120), periods=5),
+    game("3", "2024-12-02", 2, 1, (80, 100)),
+    game("4", "2024-12-17", 1, 2, (96, 90), note="NBA Cup Championship", neutral="true"),
+    game("5", "2024-12-20", 2, 3, state="post"),  # postponed
+    game("6", "2025-01-19", 3, 2, (100, 98), periods=5),  # not really overtime
+    game("7", "2025-01-20", 1, 3, hour="20"),
+    game("8", "2025-01-21", 3, 1),
+    game("9", "2025-02-20", 2, 1),
+    game("10", "2025-02-16", 31, 1, (200, 190)),  # All-Star
+]
+PLAYERS = [
+    # Player 10: traded from team 1 to team 2, a triple-double in the first game.
+    player("1", 10, "Al Old", 1, fg2=10, rebounds=10, assists=10, position="PG", turnovers=1),
+    player("2", 10, "Al Old", 1, fg2=5, position="SG", minutes="35.0"),
+    player("3", 10, "Al New", 2, fg2=6, position="SF"),
+    player("6", 10, "Al New", 2, fg2=4, position="PF", starter="false", rebounds=11, points=8),
+    # Second ID 99 of player 20: dropped in game 1, kept as player 20 in game 3.
+    player("1", 20, "Bo", 2, fg2=1, position="C"),
+    player("1", 99, "Bo B", 2, fg2=1, position="C"),
+    player("3", 99, "Bo", 2, fg2=3, position="C"),
+    # Not played: marked, no minutes, and 0 minutes without statistics or a reason.
+    player("2", 30, "Cy", 3, dnp="true", minutes=""),
+    player("3", 30, "Cy", 1, minutes=""),
+    player("4", 30, "Cy", 1, minutes="0.0", reason="", plus_minus="0"),
+    # Played briefly.
+    player("2", 40, "Di", 3, minutes="0.0", plus_minus="0", position="", starter="false"),
+    player("4", 40, "Di", 1, position="G", fg2=2),
+    player("4", 50, "Ed", 2, position="C"),
+    player("6", 60, "Fi", 3, position="C", fg2=50, minutes="48.0"),
+    player("10", 10, "Al New", 1, fg2=20),
+]
+TEAMS = [
+    team("1", 1, 100), team("1", 2, 90, fga=90),
+    team("2", 1, 110, offtov=150), team("2", 3, 120, paint=""),
+    team("3", 2, 80), team("3", 1, 100),
+    team("6", 3, 100), team("6", 2, 60),  # incomplete: 60 of 98 points
+]
+GAPS = [
+    ("6", "not overtime"), ("6", "incomplete team statistics"), ("2", "impossible value"),
+    ("4", "no statistics"),
+]
+SCORING = [("pts", 1), ("reb", 0.5), ("tov", -1), ("dd", 5), ("td", 7)]
+
+
+@pytest.fixture
+def folders(tmp_path):
+    raw, data, config = (tmp_path / n for n in ("raw", "data", "config"))
+    write(raw / "nba_schedule_2025.csv", SCHEDULE)
+    write(raw / "player_box_2025.csv", PLAYERS)
+    write(raw / "team_box_2025.csv", TEAMS)
+    write(config / "fantasy_scoring.csv",
+          [{"stat": s, "meaning": "", "Simple": v} for s, v in SCORING])
+    write(config / "player_id_fixes.csv", [{"second_id": 99, "player_id": 20, "player": "Bo"}])
+    write(data / "known_gaps.csv", [
+        {"season": 2025, "game_id": g, "game_date": "", "teams": "", "problem": p, "effect": ""}
+        for g, p in GAPS])
+    write(data / "seasons.csv", [{"season": 2024}, {"season": 2025}])
+    return raw, data, config
+
+
+@pytest.fixture
+def book(folders):
+    raw, data, config = folders
+    season = sm.Season(2025, raw, config, sm.read_csv(data / "known_gaps.csv"))
+    yield season
+    season.close()
+
+
+def pick(rows, **wanted):
+    found = [r for r in rows if all(r[k] == v for k, v in wanted.items())]
+    assert len(found) == 1, found
+    return found[0]
+
+
+def test_traded_player_has_team_rows_and_one_total(book):
+    rows = [r for r in book.players(False) if r["player_id"] == 10]
+    assert [(r["team"], r["is_total"], r["games"]) for r in rows] == [
+        ("T1", 0, 2), ("T2", 0, 2), ("TOT", 1, 4)]
+    total = rows[-1]
+    assert total["minutes"] == 125 and total["starts"] == 3
+    assert total["pts_pg"] == 50 / 4
+    assert (total["dd"], total["td"]) == (1, 1)
+    # 50 points, 21 rebounds, 1 turnover, one double-double that is a triple-double.
+    assert total["fp_Simple_pg"] == (50 + 10.5 - 1 + 5 + 7) / 4
+    assert total["ft_pct"] is None and total["fg_pct"] == 1
+    # G, G, F, F: a tie, which the latest game decides.
+    assert total["position"] == "F"
+    assert book.names()[10] == "Al New"
+
+
+def test_months_split_by_eastern_date(book):
+    rows = [r for r in book.players(True) if r["player_id"] == 10]
+    assert [(r["year_month"], r["month"], r["team"], r["is_total"]) for r in rows] == [
+        ("2024-11", 11, "T1", 1), ("2024-12", 12, "T2", 1), ("2025-01", 1, "T2", 1)]
+
+
+def test_who_played(book):
+    rows = book.players(False)
+    assert not [r for r in rows if r["player_id"] in (30, 99)]
+    assert pick(rows, player_id=20)["pts_pg"] == 4  # 2 and 6, the second-ID double dropped
+    brief = pick(rows, player_id=40, season_type="REG")
+    assert (brief["games"], brief["minutes"], brief["position"]) == (1, 0, None)
+    assert brief["fg_pct"] is None
+    assert pick(rows, player_id=40, season_type="CUP")["is_total"] == 1
+
+
+def test_team_season(book):
+    rows = book.team_table(False)
+    one = pick(rows, team="T1", season_type="REG")
+    assert (one["games"], one["wins"], one["losses"], one["box_games"]) == (3, 2, 1, 3)
+    assert one["margin_pg"] == pytest.approx((310 - 290) / 3)
+    # Each side: FGA - 10 + 12 + 0.44 x 25 = FGA + 13.
+    possessions = (93 + 103) / 2 + 93 + 93
+    assert one["pace"] == pytest.approx(48 * possessions / (48 + 53 + 48))
+    assert one["off_rtg"] == pytest.approx(100 * 310 / possessions)
+    assert one["tov_rate"] == pytest.approx(36 / possessions)
+    assert one["oreb_rate"] == 0.25 and one["reb_pg"] == 40
+    assert one["pts_off_tov_pg"] == 10  # the impossible 150 is left out
+    assert one["opp_paint_pts_pg"] == 40  # averaged over the two games that have it
+    league = pick(rows, team="LEAGUE", season_type="REG")
+    assert (league["games"], league["wins"], league["losses"]) == (8, 4, 4)
+    assert league["margin_pg"] == 0 and league["team_id"] == 0
+
+
+def test_game_without_statistics_counts_in_wins_only(book):
+    cup = pick(book.team_table(False), team="T1", season_type="CUP")
+    assert (cup["games"], cup["wins"], cup["box_games"]) == (1, 1, 0)
+    assert cup["pts_pg"] is None and cup["pace"] is None and cup["opp_fg_pct"] is None
+
+
+def test_incomplete_team_statistics_come_from_the_players(book):
+    three = pick(book.team_table(True), team="T3", year_month="2025-01")
+    assert three["pts_pg"] == 100 and three["efg_pct"] == 1
+    assert three["paint_pts_pg"] is None and three["opp_paint_pts_pg"] is None
+    # Shots only: 50 and 4 attempts, in a game treated as a normal 48 minutes.
+    assert three["pace"] == 27
+
+
+def test_player_form(book):
+    form = [r for r in book.player_form() if r["player_id"] == 10]
+    assert {r["split"]: r["games"] for r in form} == {
+        "SEASON": 4, "LAST5": 4, "LAST10": 4, "LAST20": 4,
+        "HOME": 3, "AWAY": 1, "REST0": 1, "REST2PLUS": 2}
+    assert {(r["team"], r["last_game_date"]) for r in form} == {("T2", "2025-01-19")}
+
+
+def test_team_form_and_neutral_site(book):
+    form = {r["split"]: r for r in book.team_form() if r["team"] == "T1"}
+    assert {s: r["games"] for s, r in form.items()} == {
+        "SEASON": 4, "LAST5": 4, "LAST10": 4, "LAST20": 4,
+        "HOME": 2, "AWAY": 1, "REST0": 1, "REST1": 1, "REST2PLUS": 1}
+
+
+def test_last_n_takes_the_latest_games(book, monkeypatch):
+    monkeypatch.setitem(sm.LAST_N, "LAST5", 2)
+    row = pick(book.player_form(), player_id=10, split="LAST5")
+    assert row["pts_pg"] == 10 and row["position"] == "F"
+
+
+def test_defense_by_position(book):
+    rows = book.defense()
+    centers = pick(rows, team="T1", season_type="REG", position="C")
+    assert centers["box_games"] == 3 and centers["pts_pg"] == pytest.approx(8 / 3)
+    guards = pick(rows, team="T2", season_type="REG", position="G")
+    assert guards["box_games"] == 2 and guards["pts_pg"] == 10
+    nobody = pick(rows, team="T2", season_type="REG", position="F")
+    assert (nobody["box_games"], nobody["pts_pg"], nobody["fg_pct"]) == (2, 0, None)
+    assert pick(rows, team="LEAGUE", season_type="REG", position="C")["box_games"] == 7
+
+
+def test_upcoming(book):
+    rows = book.upcoming(TODAY)
+    assert [r["game_id"] for r in rows] == ["7", "8"]
+    today, tomorrow = rows
+    assert (today["game_date"], today["tipoff_et"]) == ("2025-01-20", "15:00")
+    assert (tomorrow["game_date"], tomorrow["tipoff_et"]) == ("2025-01-21", "19:00")
+    assert (today["home_wins"], today["home_losses"]) == (2, 1)  # the Cup final is left out
+    assert (today["home_last10_wins"], today["home_last10_games"]) == (3, 4)
+    assert (today["home_rest_days"], today["away_rest_days"]) == (33, 0)
+    assert (tomorrow["home_rest_days"], tomorrow["away_rest_days"]) == (0, 0)
+
+
+def text(column, value):
+    if value is None:
+        return ""
+    if isinstance(value, float):
+        return repr(round(value, 4 if column.endswith(("_pct", "_rate")) else 2))
+    return str(value)
+
+
+@pytest.fixture
+def published(folders, book):
+    """The recalculated tables written out as the pipeline would publish them."""
+    _, data, _ = folders
+    tables = {
+        "player_seasons": book.players(False), "player_form": book.player_form(),
+        "player_months/player_months_2025": book.players(True),
+        "team_seasons": book.team_table(False), "team_months": book.team_table(True),
+        "team_form": book.team_form(), "defense_by_position": book.defense(),
+        "upcoming_games": book.upcoming(TODAY),
+    }
+    names = book.names()
+    for name, rows in tables.items():
+        columns = sm.table_columns(name.split("/")[0], SETS)
+        rows = [{**r, "player": names[r["player_id"]]} if "player_id" in r else r for r in rows]
+        write(data / f"{name}.csv", [{c: text(c, r[c]) for c in columns} for r in rows], columns)
+    return folders
+
+
+def check(folders, **options):
+    return sm.verify(*folders, [2025], TODAY, **options)
+
+
+def edit(path, change):
+    rows = sm.read_csv(path)
+    columns = list(rows[0])
+    rows = change(rows) or rows
+    write(path, rows, columns)
+
+
+def test_agreement_gives_no_messages(published):
+    assert check(published) == []
+    assert check(published, sample=3, seed=5) == []
+
+
+@pytest.mark.parametrize("table, column, value", [
+    ("player_seasons", "pts_pg", "99.99"), ("player_seasons", "player", "Somebody"),
+    ("player_seasons", "is_total", "2"), ("player_months/player_months_2025", "fp_Simple_pg", ""),
+    ("team_seasons", "pace", "nan"), ("team_months", "month", "13"),
+    ("player_form", "last_game_date", "2020-01-01"), ("team_form", "opp_ts_pct", "0.9"),
+    ("defense_by_position", "fg_pct", "0.12345"), ("upcoming_games", "tipoff_et", "25:00"),
+])
+def test_one_wrong_cell_is_found(published, table, column, value):
+    def change(rows):
+        rows[0][column] = value
+    edit(published[1] / f"{table}.csv", change)
+    messages = check(published)
+    assert len(messages) == 1 and column in messages[0]
+
+
+def test_wrong_row_keys_are_found(published):
+    edit(published[1] / "team_seasons.csv", lambda rows: rows[1:] + rows[-1:])
+    messages = check(published)
+    assert len(messages) == 2
+    assert "1 rows repeated" in messages[0] and "1 rows missing" in messages[1]
+    edit(published[1] / "team_seasons.csv",
+         lambda rows: [*rows, {**rows[0], "team_id": "77"}])
+    assert any("1 rows not expected" in m for m in check(published))
+
+
+def test_missing_and_unknown_columns_are_found(published):
+    path = published[1] / "team_form.csv"
+    path.write_text(path.read_text(encoding="utf-8").replace("ts_pct", "true_pct", 1),
+                    encoding="utf-8")
+    messages = check(published)
+    assert "missing: ts_pct" in messages[0] and "true_pct" in messages[1]
+
+
+def test_missing_files_are_reported(published):
+    raw, data, _ = published
+    (data / "team_form.csv").unlink()
+    assert check(published) == ["team_form.csv: the file is missing"]
+    (raw / "team_box_2025.csv").unlink()
+    assert "could not be read" in check(published)[0]
+
+
+def test_messages_are_capped(published):
+    def change(rows):
+        for row in rows:
+            row.update(dict.fromkeys(sm.SIDE_STATS, "-5"))
+    edit(published[1] / "team_seasons.csv", change)
+    messages = check(published)
+    assert len(messages) == sm.MAX_MESSAGES + 1 and messages[-1].startswith("... and ")
+
+
+def test_sample_always_holds_combined_rows():
+    keys = [("2025", "REG", str(p), t) for p in range(500) for t in ("0", "1", "2")]
+    for seed in range(5):
+        chosen = sm.choose(keys, "player_seasons", 20, sm.random.Random(seed))
+        assert len(set(chosen)) == 20
+        assert sum(k[3] == "0" for k in chosen) >= 5
+
+
+def test_next_season_opener(published):
+    """Before a new season starts its first games are listed without form."""
+    raw, data, _ = published
+    write(raw / "nba_schedule_2026.csv", [game("20", "2025-10-21", 1, 2),
+                                          game("21", "2025-10-23", 1, 3)])
+    write(data / "upcoming_games.csv", [], sm.UPCOMING_COLS)
+    messages = sm.verify(*published, [2025], dt.date(2025, 10, 20))
+    assert len(messages) == 1 and "2 rows missing" in messages[0]
+    season = sm.Season(2026, raw, published[2], [], schedule_only=True)
+    first, second = season.upcoming(dt.date(2025, 10, 20))
+    assert (first["home_wins"], first["home_losses"], first["home_last10_games"]) == (0, 0, None)
+    assert (first["home_rest_days"], second["home_rest_days"]) == (None, 1)
+
+
+@pytest.mark.parametrize("kind, note, expected", [
+    ("2", "", "REG"), ("2", "NBA Cup - Semifinals", "REG"), ("2", "NBA Cup Championship", "CUP"),
+    ("2", "NBA In-Season Tournament Championship", "CUP"), ("5", "", "PLAYIN"),
+    ("3", "NBA Finals - Game 1", "POST"), ("1", "", None),
+])
+def test_season_types(kind, note, expected):
+    assert sm.season_type(kind, note) == expected
+
+
+def test_rounding_tolerance():
+    assert sm.difference("pts_pg", "7.12", 7.125) is None
+    assert sm.difference("pts_pg", "7.13", 7.125) is None
+    assert sm.difference("pts_pg", "7.14", 7.125)
+    assert sm.difference("fg_pct", "0.475", 0.47504) is None
+    assert sm.difference("fg_pct", "0.475", 0.4751)
+    assert sm.difference("pts_pg", "0", None)

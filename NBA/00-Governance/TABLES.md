@@ -85,7 +85,7 @@ Key and team columns as above, plus `last_game_date`, `split`, `games`, `starts`
 | `HOME`, `AWAY` | Games at a neutral site count in neither |
 | `REST0`, `REST1`, `REST2PLUS` | Full days off the team had before the game: none (back-to-back), one, or two and more. Counts every game that season, of any season type. The team's first game of the season counts in none. |
 
-A split with no games has no row. `team` is the team of the player's latest game, so a traded player shows the new team after playing for it.
+A split with no games has no row. `last_game_date` is the latest game overall, not in the split. `team` is the team of the player's latest game, so a traded player shows the new team after playing for it.
 
 ### 2.3 `team_seasons.csv` and `team_months.csv`
 
@@ -95,7 +95,7 @@ A split with no games has no row. `team` is the team of the player's latest game
 | `games`, `wins`, `losses` | Final games, from the schedule |
 | `box_games` | Games with team statistics, the number the averages divide by. Lower than `games` only for the known gaps. |
 | `pts_pg`, `opp_pts_pg`, `margin_pg` | Points scored, allowed and the difference |
-| `pace` | Estimated possessions per 48 minutes |
+| `pace` | Estimated possessions per 48 minutes: all possessions divided by all minutes |
 | `off_rtg`, `def_rtg`, `net_rtg` | Points scored and allowed per 100 possessions, and the difference |
 | `reb_pg`, `oreb_pg`, `ast_pg`, `stl_pg`, `blk_pg`, `tov_pg`, `fg3m_pg`, `fg3a_pg`, `fta_pg` | Team statistics per game. `reb_pg` is offensive plus defensive rebounds. The source's own total is not used, because until early 2021 it includes team rebounds. |
 | `fg_pct`, `fg3_pct`, `ft_pct`, `efg_pct`, `ts_pct` | Shooting |
@@ -121,7 +121,7 @@ What a team's opponents produced, by the opposing player's position group.
 | `fg_pct`, `fg3_pct` | Shooting allowed |
 | `fp_<scoring>_pg` | Fantasy points allowed per game |
 
-Position is the source's listing, not who guarded whom. In 2024-25 the source stopped listing point guard, shooting guard, small forward and power forward for most players, and moved some forwards to guard. Compare a team with the `LEAGUE` row of the same season, not with its own figure from another season.
+A team has a row for all three groups, with zeros when no opponent played at that position. Position is the source's listing, not who guarded whom. In 2024-25 the source stopped listing point guard, shooting guard, small forward and power forward for most players, and moved some forwards to guard. Compare a team with the `LEAGUE` row of the same season, not with its own figure from another season.
 
 ### 2.6 `upcoming_games.csv`
 
