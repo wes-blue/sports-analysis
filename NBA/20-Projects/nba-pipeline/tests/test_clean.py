@@ -1,0 +1,162 @@
+"""Cleaning rules and every kind of source problem."""
+
+from datetime import date
+
+import pytest
+from world import World
+
+from nbapipe import clean
+from nbapipe.clean import IX
+from nbapipe.source import SourceError
+
+
+def cleaned(world: World, config):
+    return clean.clean_season(world.season, world.games, world.players, world.teams, config)
+
+
+def kinds(season) -> list[tuple[str, str]]:
+    return [(p.kind, p.teams) for p in season.problems]
+
+
+def test_a_normal_season_has_no_problems(config):
+    s = cleaned(World(2027), config)
+    assert (len(s.games), len(s.teams), len(s.players), s.problems) == (60, 120, 960, [])
+    assert s.teams[0].points == sum(p.stats[IX["pts"]] for p in s.players
+                                    if p.game is s.teams[0].game and p.team_id == s.teams[0].team_id)
+
+
+def test_which_games_count(config):
+    w = World(2027, days=1)
+    day = date(2026, 12, 1)
+    w.add_game(day, "31", "32")                                     # All-Star teams
+    postponed = w.add_game(day, "1", "2")
+    w.games[-1]["status_type_name"] = "STATUS_POSTPONED"
+    cup = w.add_game(day, "3", "4", abbreviation="CC", neutral=True)
+    playin = w.add_game(day, "5", "6", code="5")
+    playoff = w.add_game(day, "7", "8", code="3", abbreviation="RD16")
+    s = cleaned(w, config)
+    types = {g.game_id: g.season_type for g in s.games}
+    assert len(types) == 18 and postponed not in types
+    assert (types[cup], types[playin], types[playoff]) == ("CUP", "PLAYIN", "POST")
+    assert s.problems == []
+
+
+def test_unknown_season_type_stops(config):
+    w = World(2027, days=1)
+    w.game()["season_type"] = "9"
+    with pytest.raises(SourceError, match="unknown season type"):
+        cleaned(w, config)
+
+
+def test_who_played(config):
+    w = World(2027, days=1)
+    gid, team = w.game()["game_id"], w.game()["home_id"]
+    w.players += [
+        w.line(gid, team, "9901", "G", 0, pm=0, reason=""),                 # bench, mark missing
+        w.line(gid, team, "9902", "G", 0, pm=0),                            # on court for seconds
+        w.line(gid, team, "9903", "G", 0, pm=0, reason="", pf=1),           # seconds, one foul
+        w.line(gid, team, "9904", "G", "", pm=0),                           # no minutes
+        {**w.line(gid, team, "9905", "G", 0, pm=0), "did_not_play": "true"},
+    ]
+    ids = {p.player_id for p in cleaned(w, config).players}
+    assert ids & {"9901", "9902", "9903", "9904", "9905"} == {"9902", "9903"}
+
+
+def test_second_ids(config):
+    w = World(2027, days=2)
+    fixes = {"9001": "100", "9002": "101"}
+    fixed = type(config)(config.scoring, fixes, [], "")
+    first, second = w.game(0)["game_id"], w.game(15)["game_id"]
+    copy = next(p for p in w.player_rows(first) if p["athlete_id"] == "100")
+    w.players.append({**copy, "athlete_id": "9001", "plus_minus": "-9"})     # same game: dropped
+    later = next(p for p in w.players if p["athlete_id"] == "101" and p["game_id"] != first)
+    later["athlete_id"] = "9002"                                             # another game: renamed
+    s = cleaned(w, fixed)
+    assert s.problems == [] and second
+    assert sum(p.player_id == "100" for p in s.players) == 2
+    assert sum(p.player_id == "101" for p in s.players) == 2
+
+
+def test_an_unlisted_second_id_is_noticed(config):
+    w = World(2027, days=1)
+    row = w.player_rows(w.game()["game_id"], w.game()["home_id"])[7]
+    w.players.append({**row, "athlete_id": "9001"})
+    assert ("player listed twice", "T1") in kinds(cleaned(w, config))
+
+
+@pytest.mark.parametrize("change, expected", [
+    ("no players", ("no player statistics", "T16 at T1")),
+    ("nothing", ("no statistics", "T16 at T1")),
+    ("no team rows", ("no team statistics", "T16 at T1")),
+    ("one player's points", ("points mismatch", "T1")),
+    ("team stats cut off", ("incomplete team statistics", "T16 at T1")),
+    ("impossible extra", ("impossible value", "T1")),
+    ("wrong overtime", ("not overtime", "T16 at T1")),
+])
+def test_each_problem_is_reported_once(config, change, expected):
+    w = World(2027, days=1)
+    gid = w.game()["game_id"]
+    if change in ("no players", "nothing"):
+        w.players = [p for p in w.players if p["game_id"] != gid]
+    if change in ("no team rows", "nothing"):
+        w.teams = [t for t in w.teams if t["game_id"] != gid]
+    if change == "one player's points":
+        w.players.remove(w.player_rows(gid, "1")[7])
+    if change == "team stats cut off":
+        w.team_row(gid, "1")["field_goals_made"] = "20"
+    if change == "impossible extra":
+        w.team_row(gid, "1")["turnover_points"] = "200"
+    if change == "wrong overtime":
+        w.game()["status_period"] = "5"
+    s = cleaned(w, config)
+    assert kinds(s) == [expected]
+    known = [dict(season="2027", game_id=gid, game_date="", teams=expected[1], problem=expected[0], effect="")]
+    assert clean.new_problems(s.problems, known) == []
+    assert clean.gone_errors(s.problems, known, {2027}) == []
+    assert clean.gone_errors([], known, {2027}) == known
+
+    line = next(t for t in s.teams if t.game.game_id == gid and t.team_id == "1")
+    if change in ("no team rows", "team stats cut off"):
+        assert line.stats["fgm"] == sum(int(p["field_goals_made"]) for p in w.player_rows(gid, "1"))
+        assert line.stats["paint"] is None
+    if change == "nothing":
+        assert line.stats is None and line.points > 0
+    if change == "impossible extra":
+        assert line.stats["offtov"] is None and line.stats["paint"] == 40
+    if change == "wrong overtime":
+        assert line.minutes == 48
+
+
+def test_real_overtime_counts(config):
+    w = World(2027, days=1)
+    gid = w.add_game(date(2026, 12, 1), "1", "2", periods=6)
+    s = cleaned(w, config)
+    assert s.problems == []
+    assert next(t for t in s.teams if t.game.game_id == gid).minutes == 58
+
+
+def test_two_games_on_one_date(config):
+    w = World(2027, days=1)
+    extra = w.add_game(date(2026, 10, 20), "1", "2")
+    s = cleaned(w, config)
+    found = [p for p in s.problems if p.kind == "two games on one date"]
+    assert len(clean.new_problems(found, [])) == 4            # team 1 and team 2, both games named
+    known = [dict(season="2027", game_id=extra, game_date="", teams="T2 at T1", problem="two games on one date",
+                  effect="")]
+    assert clean.new_problems(found, known) == []
+
+
+def test_no_extras_in_2017_18(config):
+    s = cleaned(World(2018, days=1), config)
+    assert all(t.stats["paint"] is None for t in s.teams)
+
+
+def test_structure_errors_stop(config):
+    w = World(2027, days=1)
+    w.teams.append(dict(w.teams[0]))
+    with pytest.raises(SourceError, match="listed twice"):
+        cleaned(w, config)
+    w = World(2027, days=1)
+    w.players[0]["points"] = "abc"
+    with pytest.raises(SourceError, match="not a number"):
+        cleaned(w, config)

@@ -49,8 +49,8 @@ Approved by the owner on 2026-12-25. Refer to any item by number and letter, for
 - Exact columns: `TABLES.md`.
 
 **2D. Check**
-- Block publishing on duplicates, or on any missing game, blank game or points mismatch that is not in a list of known source errors (at the start: 2 missing games, 6 blank play-in games from 2021, 9 points mismatches, 1 wrong date, 1 wrong overtime, 1 impossible value). Show these gaps in the data notes.
-- Recalculate a sample of results by a second, independent method.
+- Block publishing on duplicates, or on any missing game, blank game or points mismatch that is not in a list of known source errors (at the start: 2 missing games, 6 blank play-in games from 2021, 9 points mismatches, 1 wrong date, 1 wrong overtime, 1 impossible value, 1 game with incomplete team statistics). Show these gaps in the data notes.
+- Recalculate the results by a second, independently written method and compare every row.
 
 *Done when: all 10 seasons build and every check passes.*
 
