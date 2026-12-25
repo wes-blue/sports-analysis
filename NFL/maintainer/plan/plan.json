@@ -2936,10 +2936,10 @@
       "title": "Q-029: is a workbook that scores in Power Query fast enough in the owner's Excel?",
       "detail": "The 2.x workbook that scored in Power Query took more than five minutes. The 4.0 speed test loads about 70,000 rows and scores one league. Only desktop Excel can show the time.",
       "rating": "High",
-      "response": "The owner times NFL-SpeedTest.xlsx. Target: under 2 minutes. If it fails, the approach is decided again before more is built.",
+      "response": "Outcome: under 30 seconds in the owner's Excel on 2026-12-25, and a changed rule changed the expected 38,956 scores. A first-run error with unknown text is followed up in the build and review stages.",
       "owner": "User",
       "target_version": "3.006",
-      "status": "Open"
+      "status": "Closed"
     }
   ],
   "controls": [
