@@ -65,7 +65,7 @@ Status: defined 2026-12-25.
 | `seasons.csv`, `teams.csv` | a season; a team | Lists for the workbook |
 | `status.csv`, `sources.csv`, `known_gaps.csv` | the last update; a source file; a known source error | Data notes |
 
-Game-by-game logs are not published here. The workbook loads one chosen season of them straight from SportsDataverse.
+Game-by-game logs are not published here. The workbook loads one chosen season of them straight from SportsDataverse (section 2.8).
 
 ### 2.1 `player_seasons.csv` and `player_months`
 
@@ -157,6 +157,19 @@ Covers the update date (US Eastern) and the six days after it. Empty when nothin
 | `status.csv` | One row: `updated_utc`, `data_through`, `current_season`, `pipeline_version`, `checks_passed`, `known_gaps` |
 | `sources.csv` | `season`, `kind`, `url`, `last_modified`, `bytes`, `sha256` |
 | `known_gaps.csv` | `season`, `game_id`, `game_date`, `teams`, `problem`, `effect` |
+
+### 2.8 `GameLog`, only in the workbook
+
+One row per player and game of the season picked on the Start sheet. The rules for which players count are those of section 1. Known source errors are not marked here, and the NBA Cup final shows as `REG`.
+
+| Columns | Meaning |
+|---|---|
+| `season`, `season_type`, `game_date`, `game_id` | |
+| `player_id`, `player`, `position`, `team_id`, `team` | The name and team as listed for that game |
+| `home_away`, `opponent_id`, `opponent`, `result`, `team_score`, `opponent_score` | `result` is `W` or `L` |
+| `starter`, `min`, `pts`, `reb`, `ast` and the other statistics | As in 2.1, for the one game. `starter`, `dd` and `td` are 1 or 0. |
+| `game_order` | Counts up through the season. The Player sheet uses it to find the latest games. |
+| `fp_<scoring>` | Fantasy points in the game |
 
 ## 3. Fantasy scoring
 

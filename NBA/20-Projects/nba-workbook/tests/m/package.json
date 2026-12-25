@@ -1,0 +1,6 @@
+{
+  "name": "m-evaluate",
+  "private": true,
+  "license": "MIT",
+  "dependencies": { "@microsoft/powerquery-parser": "6.1.0" }
+}

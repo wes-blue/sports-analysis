@@ -6,34 +6,33 @@ Rewritten at the end of every session. One page at most.
 
 ## State
 
-Stages 1 (foundation), 2 (data pipeline) and 3 (daily automation) are done and independently reviewed. Everything is in draft pull request 16, not merged. The data files are in `../20-Projects/nba-pipeline/data/`, through 2026-12-23. The daily update starts only when the owner merges (step 5B). There is no workbook yet.
+Stages 1 (foundation), 2 (data pipeline) and 3 (daily automation) are merged and running. The first run on `main` passed on 2026-12-25 and found nothing new. Stage 4 (the workbook) is built and in a draft pull request. **No one has opened the workbook in Excel yet.**
 
-## Done
+## Done in Stage 4
 
-- Stage 1: project folders, rules, README, plan, table definitions, fantasy scoring file, data credit.
-- Stage 2: the pipeline, its tests and the published tables for 10 seasons. Every row is calculated twice by separately written code.
-- Stage 3: `nba-daily.yml` (update, commit, alert issue) and `nba-ci.yml` (tests and a trial update on pull requests). How it works and what to do about an alert: `../20-Projects/nba-pipeline/README.md`.
-
-## Facts for Stage 4
-
-- The published files are read from `https://raw.githubusercontent.com/wes-blue/sports-analysis/main/NBA/20-Projects/nba-pipeline/data/<file>`. They exist there only after the merge; until then test against the branch name in place of `main`.
-- `seasons.csv` lists the seasons, the `player_months` file of each and the address of its game-by-game file at the source.
-- Set every column type by hand, with `year_month` as text and IDs as text. In October nearly every value looks like a whole number.
-- Fantasy columns (`fp_<name>_pg`) depend on the scoring file, so a query must not fail when one is added or renamed.
-- The build environment has no Excel.
+- `../30-Deliverables/NBA-Analysis-1.000.00.xlsx`: 15 queries, and the sheets Start, Player, Matchup and Trends. It ships without data.
+- `../20-Projects/nba-workbook/`: the generator and its tests. Its README says how to build, test and make a new version.
+- Checked without Excel: the queries return every published row; the game log matches a separate calculation for all 10 seasons, and its season totals match the published ones; every number on the three sheets matches a separate calculation; the file follows the Excel file standard.
 
 ## Next
 
-Stage 4 in `PLAN.md`: 4A data connections, 4B analysis sheets.
+Stage 5 in `PLAN.md`: 5A independent review, 5B merge, 5C the owner's Excel test, 5D watching the daily runs.
 
 ## Waiting on the owner
 
-- Approve the start of Stage 4.
-- Nothing to merge yet: Stage 4 is added to the same pull request, and the owner merges it at step 5B.
+- Approve the start of Stage 5.
+- Merge the Stage 4 pull request.
+- Test the workbook in desktop Excel: open it, **Data > Refresh All**, and report the time and any message. It reads `main`, so this works before or after the merge.
 
-## For step 5B
+## Still unproven
 
-- The merge itself starts the first daily run. Check that it commits the data, then that the next scheduled run starts.
+- The workbook in real Excel: opening without a repair message, the sign-in and privacy questions, and the time a refresh takes.
+- A daily run that commits new data by itself. The first chance is 2026-12-26, about 9:17 am US Eastern.
+
+## Good to know
+
+- The source files of 2017-18 and 2018-19 write `--` for a missing plus-minus. The game log query treats it as blank.
+- LibreOffice does not update chart titles that are linked to a cell. Excel does.
 - Expect 25 to 40 MB of git growth per season from daily commits.
 
 ## Unfinished work

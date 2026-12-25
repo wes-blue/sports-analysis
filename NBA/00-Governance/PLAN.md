@@ -91,7 +91,7 @@ Approved by the owner on 2026-12-25. Refer to any item by number and letter, for
 - Fix the findings and retest.
 
 **5B. Merge and first run**
-- The owner merges the pull request. Scheduled runs work only after that.
+- The owner merges the pull request. Scheduled runs work only after that. (Stages 1 to 3 merged 2026-12-25, ahead of the workbook. The first run passed.)
 - Check the first run and the published files.
 
 **5C. Owner's Excel test**
