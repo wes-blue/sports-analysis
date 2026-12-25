@@ -54,7 +54,7 @@ Base: `https://github.com/nflverse/nflverse-data/releases/download/`
 |---|---|---|
 | `stats_player` | `stats_player/stats_player_week_<season>.csv` | Player rows (150 columns). Rows with an empty `player_id` are placeholders and are dropped. |
 | `stats_team` | `stats_team/stats_team_week_<season>.csv` | Team D/ST rows. |
-| `schedules` | `schedules/games.csv` | Final scores (points allowed), season types, week calendar; game dates, kickoff times, venue and upcoming games (§5.6). |
+| `schedules` | `schedules/games.csv` | Final scores (points allowed), season types, week calendar; game dates, kickoff times, venue and upcoming games (§5.6); rest, spread, total and roof (§5.7). |
 | `pbp` | `pbp/play_by_play_<season>.csv.gz` | Long-TD counts. |
 
 All upstream content is untrusted data: parse it, never execute it.
@@ -98,7 +98,7 @@ Common rules for every file:
 - UTF-8 without a byte-order mark, comma-separated, a header row, `\n` line endings, RFC 4180 quoting.
 - **Blank means null** (not applicable or not yet known). A real zero is written as `0`.
 - Whole numbers have no decimal point. Other numbers use the shortest text that round-trips.
-- Rows of the season files (§5.1 to §5.3) are sorted by `season`, `week` (numeric), `season_type`, `player_id`. The matchup files state their own order in §5.6. Re-runs therefore produce identical bytes when nothing changed.
+- Rows of the season files (§5.1 to §5.3) are sorted by `season`, `week` (numeric), `season_type`, `player_id`. The matchup and workbook files state their own order in §5.6 and §5.7. Re-runs therefore produce identical bytes when nothing changed.
 - A file is rewritten only when its content changes.
 
 ### 5.1 `player_week/player_week_<season>.csv`: the scoring-ready table
@@ -140,6 +140,7 @@ Columns: `season,week,season_type,player_id,pass_td_40,pass_td_50,rush_td_40,rus
 |---|---|
 | `gates.csv` | `gate_id,gate,severity,result,detail,checked_utc`. `severity` is `blocking` or `advisory`. `result` is `PASS`, `WARN` or `FAIL`. |
 | `matchup_gates.csv` | `gate_id,gate,severity,result,detail`. The eight checks of the matchup tables (§6), always eight rows in the order of §6. `severity` is `advisory`; `result` is as in `gates.csv`. There is no time stamp column. |
+| `workbook_gates.csv` | Columns as in `matchup_gates.csv`. One row: the check WB-DATA of the workbook data files (§6). |
 | `reconciliation.csv` | `league,reconcile_to,season,rows_compared,rows_matched,max_abs_diff,match_pct`. One row per control league and season, plus a row with `season = ALL`. |
 | `row_counts.csv` | `season,season_type,baseline_rows,actual_rows,difference,status`. Baseline from `06-qa/fixtures/row_count_baseline.csv` (`expected_stats_raw_rows`). |
 | `golden.csv` | `season,week,season_type,player_id,player_display_name,league,expected,actual,difference,status`. Expected values from `06-qa/fixtures/golden_sample.csv`. |
@@ -337,6 +338,34 @@ The guard does not cover the schedule's `gametime`. If that column is missing, t
 - A file that was never published is not created.
 - The failure does not turn the run red, raises no alert and is not retried by itself. The next attempt comes with the next run that starts.
 
+### 5.7 Workbook data files: `workbook/`
+
+The three files the one workbook (roadmap 4.0) loads and scores itself. `manifest.csv` lists them with `kind` = `workbook` and a blank `season`; `rows` and `columns` of the compressed file are those of the CSV inside.
+
+| File | One row per | Key | Sorted by |
+|---|---|---|---|
+| `player_games.csv.gz` | player game or D/ST game of the seasons published here, no individual defenders | `season, week, season_type, player_id` | `season`, `week`, newest first; then as in `player_week` |
+| `games.csv` | scheduled game from the first published season on, regular season and playoffs, upcoming games and a later season's games included | `season, week, away, home` | `season`, `week`, `gameday`, `gametime`, `away`, `home` |
+| `about.csv` | one row | | |
+
+**`player_games.csv.gz`** is a gzip file without a time or a file name. Columns: `season,week,season_type,player_id,player,position,team,opponent,venue`, then the metrics, then `published_points`.
+- Rows: `position_group` is `QB`, `RB`, `WR`, `TE` or `DST`, or `position` is `K`.
+- Metrics: every metric of `scoring_weights.csv` (file order) whose `Applies_To` does not name `DL`, then any other metric of an `ESPN_League` band. A new rule can therefore add a column; readers find columns by name.
+- `venue` is `Home`, `Away` or `Neutral`, from the schedule.
+- `published_points` is `FF_ESPN_League` of `scored`, unchanged.
+- **No blank numbers.** A statistic that is blank in `player_week` is `0`. One exception: a D/ST's points or yards allowed (`dst_*_allowed*`) that are not known yet, because the game has no final score, are `-1`. A `0` would earn the bonus for a shutout.
+
+**`games.csv`** columns: `season,week,season_type,game_type,gameday,gametime,away,home,neutral,away_score,home_score,away_rest,home_rest,away_spread,home_spread,total_line,roof`.
+- Which schedule rows are read, dates and times: as in §5.6. Team codes are the 32 current ones.
+- Spreads have the betting sign: the favorite is negative, and `home_spread` is `-away_spread`. (nflverse's `spread_line` is positive when the home team is favored.)
+- An unknown score, spread, total or roof is blank. A score is given only when both are known. `neutral` is `1` or `0`; rest is in days.
+
+**`about.csv`** columns: `data_season,data_week,last_gameday,built_utc,player_rows,game_rows`. The first three name the newest week with player rows and the latest `gameday` among its games with player rows. `built_utc` is the start of the run that last changed anything else in the three files.
+
+**When they change.** Every run builds them from the staged season files and the schedule, checks them (WB-DATA, §6) and publishes them with the other files, in one commit. They are ordinary data files: a moved line or total in `games.csv` makes a run PUBLISH. `resolve` does not look at the schedule for this, so new lines come with the next run that starts. When nothing changed, `built_utc` stays too, and the run can SKIP. A compressed file that holds the same rows but was packed by another zlib version counts as unchanged.
+
+**When they fail** to build or do not pass their check, the last published copy of all three stays, with its `built_utc`, and everything else is published. The same happens when no active league is named `ESPN_League`. Files never published are not created.
+
 ## 6. Gates
 
 A run publishes only when no **blocking** gate fails. Advisory gates publish with a `WARN`.
@@ -372,6 +401,8 @@ A run publishes only when no **blocking** gate fails. Advisory gates publish wit
 
 The checks read the same positions and the same schedule as the tables, so they cannot detect a plausible but wrong value in those sources. The checks share the builder's constants (file paths, bucket names and order, positions, number of ranks, franchises, game types, league name). A wrong constant is caught by the unit tests, not by the checks. The row order of `team_games` and `team_season`, and the column order of all four tables, are covered by the unit tests only.
 
+**Workbook data check (advisory in `run`).** WB-DATA looks at the three files of §5.7 and is written to `checks/workbook_gates.csv`. It fails on a wrong number of rows, a blank or impossible number, a duplicate key, an unknown team code, points that differ from `scored`, a statistic that differs from `player_week`, another opponent or venue than the schedule, spreads that do not mirror, a schedule column that is blank in every row, or an `about.csv` that does not agree. A `FAIL` does not hold the run: files that fail are not published, and the last published copy stays (§5.7). `WARN` means that games with player statistics have no score in the schedule yet (the `detail` names them; the files are published), or that the league is not active. A result that is not `PASS` is in the run's `notes`. `check` runs WB-DATA too, without the schedule; there a `FAIL` gives exit code 4, unless the last run recorded that it kept older files.
+
 ## 7. Command line: `03-pipeline/`
 
 Run from `03-pipeline/` as `python -m nflpipe <command>`. Python 3.11 or later. **Run time uses the standard library only**; `pytest` is needed only for tests.
@@ -381,13 +412,13 @@ Common options: `--config-dir` (default `../02-config`), `--data-dir` (default `
 | Command | Does | Exit codes |
 |---|---|---|
 | `run --seasons current\|all\|YYYY\|YYYY-YYYY [--dry-run] [--force] [--trigger TEXT]` | Ingests, derives, scores, runs the gates and publishes. `current` refreshes the latest season, plus any other season in the window whose upstream `Last-Modified` changed since `sources.csv` was written. `--dry-run` does everything except change `--data-dir`. Gate results always go to `--report-dir`. | `0` PUBLISH, `3` SKIP (nothing changed), `4` HOLD (a blocking gate failed; `--data-dir` untouched), `1` error |
-| `check` | Read-only: verifies `manifest.csv` hashes and the structural gates against what is published. | `0` pass, `4` fail |
+| `check` | Read-only: verifies `manifest.csv` hashes, the structural gates and the workbook data files (WB-DATA) against what is published. | `0` pass, `4` fail |
 | `resolve` | Decides whether there is work to do: reads the schedule for the latest finished week, the upstream `Last-Modified`, and `status.csv`. It also says `run` when the config in `--config-dir` or the pipeline version differs from what `status.csv` records, so a pushed scoring change is published at the next scheduled attempt. Prints `key=value` lines and appends them to `$GITHUB_OUTPUT` when that variable is set. Keys: `action` (`run` or `skip`), `season`, `week`, `season_type`, `upstream_last_modified`, `published_through`, `reason`. | `0` run, `3` skip, `1` error |
 | `watchdog --max-age-hours N` | Fails when the last PUBLISH is older than N hours during the season. | `0` healthy, `5` stale, `1` error |
 | `version` | Prints `pipeline_version`. | `0` |
 
 Modules inside `nflpipe/`, by function:
-- **Pipeline core:** `__init__.py`, `__main__.py` (dispatcher), `config.py`, `http.py`, `ingest.py`, `derive.py`, `scoring.py`, `matchup.py`, `publish.py`, `run.py`.
+- **Pipeline core:** `__init__.py`, `__main__.py` (dispatcher), `config.py`, `http.py`, `ingest.py`, `derive.py`, `scoring.py`, `matchup.py`, `workbook_data.py` (with its check WB-DATA), `publish.py`, `run.py`.
 - **Gates and checks:** `gates.py`, `matchup_gates.py`, `check.py`; the tests are under `tests/`.
 - **Workbooks:** `export_xlsx.py` (§13.1 to §13.4); `refresh_workbook.py`, `compare_sheet.py` and the query texts `pq/*.m` (§13.6).
 - **Automation:** `resolve.py`, `watchdog.py`, `freshness.py`; their tests are `tests/test_resolve.py`, `tests/test_watchdog.py` and `tests/test_workflows.py`; the workflow files are under `/.github/workflows/`.

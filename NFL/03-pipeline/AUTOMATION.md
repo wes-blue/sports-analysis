@@ -146,6 +146,7 @@ To get back to green, correct the file the same way you changed it (edit or uplo
 - `NFL/04-data/run_log.csv` lists every publish.
 - Each run's summary page lists the checks that warned or failed. The full check report is attached to the run as **gate-report-...** under **Artifacts** at the bottom of the summary page, kept for 30 days. In a public repository anyone signed in to GitHub can download it; it holds nothing that is not already in `NFL/04-data`.
 - `NFL/04-data/checks/matchup_gates.csv` holds the results of the eight checks of the matchup tables (`NFL/04-data/matchup/`). A WARN or FAIL there does not stop a publish: the run stays green and no alert issue is opened. The run's notes, on its summary page and in `run_log.csv`, name each check that did not pass, for example `matchup tables: TG-ROWS WARN`. The `detail` column of the file says what was found.
+- `NFL/04-data/checks/workbook_gates.csv` holds the one check of the workbook data files (`NFL/04-data/workbook/`). It works the same way: with a FAIL, the last published copy of those files stays and the notes say `workbook files: WB-DATA FAIL`.
 
 ## 5. Starting a run by hand
 

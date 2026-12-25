@@ -7,7 +7,7 @@ Flow of one run
 4. Build the complete candidate 04-data in a staging folder: rebuilt seasons from
    upstream, the other seasons copied unchanged from 04-data. The matchup tables are then built
    from the staged season files, with their own advisory checks; a failure in building or checking
-   them never stops the run.
+   them never stops the run. The same holds for the workbook data files (``workbook_data.py``).
 5. Run the gates. A blocking failure is a HOLD: exit 4, 04-data untouched.
 6. If no substantive file changed: SKIP, exit 3, 04-data untouched.
 7. Otherwise write status.csv, run_log.csv and manifest.csv and copy the changed files
@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gzip
 import os
 import shutil
 import sys
@@ -33,7 +34,8 @@ from itertools import zip_longest
 from pathlib import Path
 from typing import Iterator
 
-from . import data_contract_version, data_license, data_source, gates, matchup, matchup_gates, pipeline_version
+from . import data_contract_version, data_license, data_source, gates, matchup, matchup_gates, pipeline_version, \
+    workbook_data
 from .config import CONFIG_FILES, Config, ConfigError, load_config, requested_end, resolve_window
 from .derive import DERIVED_SOURCES, DST_COLUMNS, LONG_TD_COLUMNS, scan_pbp, team_dst_rows
 from .http import DownloadError, Fetched, NotPublished, fetch, head_last_modified, BASE_URL
@@ -496,6 +498,18 @@ def stage_matchup(state: RunState) -> None:
         state.notes.insert(0, f"matchup tables: {', '.join(findings)}")
 
 
+# ---- workbook data files (CONTRACTS.md section 5.7) -----------------------------------------
+
+def stage_workbook(state: RunState) -> None:
+    """Build, check and stage the workbook data files. As with the matchup tables, a failure keeps the last
+    published copy and does not stop the main data."""
+    r = workbook_data.run_step(state.stage, state.args.data_dir, state.config, state.seasons, state.games,
+                               state.started_utc)
+    say(f"  {r.gate_id:<9} {r.result:<4} {r.detail}")
+    if r.result != "PASS":
+        state.notes.insert(0, f"workbook files: {r.gate_id} {r.result}")
+
+
 # ---- step 7: run files ---------------------------------------------------------------------
 
 def latest_week(state: RunState) -> tuple[int, str]:
@@ -554,7 +568,8 @@ def write_manifest(state: RunState, now: str) -> None:
 
 def csv_shape(path: Path) -> tuple[int, int]:
     """(data rows, columns) of a published CSV; counted with the csv module (quoted newlines)."""
-    with open(path, "r", encoding="utf-8", newline="") as handle:
+    opener = gzip.open if path.suffix == ".gz" else open
+    with opener(path, "rt", encoding="utf-8", newline="") as handle:
         reader = csv.reader(handle)
         header = next(reader, [])
         return sum(1 for _ in reader), len(header)
@@ -565,7 +580,7 @@ def manifest_kind(relative: str) -> tuple[str, str]:
     parts = relative.split("/")
     if len(parts) == 2 and parts[0] in ("player_week", "scored", "long_td"):
         return parts[0], parts[1].rsplit("_", 1)[1].split(".")[0]
-    if parts[0] in ("config", "checks", "matchup"):
+    if parts[0] in ("config", "checks", "matchup", "workbook"):
         return parts[0], ""
     return relative.rsplit(".", 1)[0], ""
 
@@ -654,6 +669,7 @@ def execute(args: argparse.Namespace) -> int:
         else:
             keep_season(state, season)
     write_index_files(state)
+    stage_workbook(state)                                 # advisory too; first, so the matchup note stays in front
     stage_matchup(state)                                  # advisory: its results never hold the run
 
     # Hook for G-RESTATE (B2): refreshed seasons that were published as complete are compared

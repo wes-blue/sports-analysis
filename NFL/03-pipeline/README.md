@@ -32,6 +32,7 @@ NFL/
 | `derive.py` | One pass over play-by-play (long touchdowns, defensive scores); team D/ST rows |
 | `scoring.py` | League scoring (`../CONTRACTS.md` section 4), the arithmetic of the verified 1.x engine |
 | `matchup.py` | Builds the four matchup tables of `../CONTRACTS.md` section 5.6 (team games, team seasons, top scorers per opponent, upcoming games) |
+| `workbook_data.py` | Builds and checks the three workbook data files of `../CONTRACTS.md` section 5.7 (player games, schedule with spreads and totals, about) |
 | `publish.py` | Writes CSV files deterministically; copies changed files into `04-data`, all or nothing |
 | `run.py` | The `run` command, step by step |
 | `gates.py` | The 13 gates of `../CONTRACTS.md` section 6 and the check files they write |
@@ -44,14 +45,14 @@ NFL/
 | `compare_sheet.py` | The sheets `Compare` (two teams side by side) and `Lists` of that workbook: formulas, drop-downs, formats and the chart |
 | `pq/*.m` | The text of the six queries, one file each |
 
-The version is `pipeline_version` in `nflpipe/__init__.py` (now **1.3.0**). By the project's versioning rule, a change to scoring arithmetic or to a derived-metric rule raises the middle number, as does a new published table, and a breaking change raises the first. Every publish records it in `status.csv` and `run_log.csv`; a new version makes the next run rebuild every season.
+The version is `pipeline_version` in `nflpipe/__init__.py` (now **1.4.0**). By the project's versioning rule, a change to scoring arithmetic or to a derived-metric rule raises the middle number, as does a new published table, and a breaking change raises the first. Every publish records it in `status.csv` and `run_log.csv`; a new version makes the next run rebuild every season.
 
 ## How a run works
 
 1. Read `02-config`. If a setting or a column is wrong, the run stops with `HOLD` before downloading anything.
 2. Find the newest season nflverse has published ("Latest") and work out the window (`Latest-9` to `Latest`, 10 seasons). An `EndSeason` after the newest published season is clamped to it.
 3. Choose the seasons to rebuild. `current` means the latest season, plus older seasons whose upstream files have a newer `Last-Modified` than `04-data/sources.csv` records, plus seasons not yet published. A changed config (compared after normalizing, so re-saving a file from Excel is not a change) or a new pipeline version rebuilds every season.
-4. Build a complete candidate `04-data` in `../.work/stage/`: rebuilt seasons from nflverse, the other seasons copied unchanged. Then build the matchup tables from the staged files of all seasons and the schedule, and check them.
+4. Build a complete candidate `04-data` in `../.work/stage/`: rebuilt seasons from nflverse, the other seasons copied unchanged. Then build the workbook data files and the matchup tables from the staged files of all seasons and the schedule, and check them.
 5. Run the gates on the candidate.
 6. Replace only the files whose content changed, all or nothing, with the index files written last.
 
@@ -186,6 +187,8 @@ Every run checks the candidate data before anything is published. A failed **blo
 | G-RESTATE | Values nflverse changed in finished seasons are logged | advisory |
 | G-WINDOW | The season window asks only for published seasons | advisory |
 | G-OVERLAP | No league scores a total and its parts (or two versions of points allowed); every position code exists | advisory |
+
+**Workbook data check.** WB-DATA compares the three files in `04-data/workbook/` with the season files and the schedule; its result is in `04-data/checks/workbook_gates.csv`. Files that fail are not published: the last published copy stays, the rest of the data goes out, and the run's notes say so. `nflpipe check` runs it too.
 
 **Matchup checks.** Eight more checks look at the four matchup tables. All of them are advisory: a `WARN` (problems found, or the league `ESPN_League` is not active) or a `FAIL` (a check could not run, or the tables could not be built) never holds a publish and raises no alert. The results go to their own file, `04-data/checks/matchup_gates.csv`, and the run's notes name every result that is not `PASS`. If the tables cannot be built, the rest of the data is still published; `../CONTRACTS.md` section 5.6 says what happens to the four files. `nflpipe check` verifies the hashes of these files but does not run the eight checks.
 
