@@ -2969,10 +2969,10 @@
       "title": "Q-032: how far should the NFL workbook follow the NBA workbook?",
       "detail": "The owner asked for a review of the NBA project in this repository and whether NFL can be structured like that. It can. The choice decides whether scoring can still be changed in Excel.",
       "rating": "High",
-      "response": "Asked in BLOCKERS.csv Q-032 with a recommendation: the look and the sheets of the NBA workbook, scoring stays in Excel.",
+      "response": "Outcome: D-070. New tabs that copy the NBA sheets are added next to the present ones, which stay unchanged; the owner compares and decides.",
       "owner": "User",
       "target_version": "3.006",
-      "status": "Open"
+      "status": "Closed"
     }
   ],
   "controls": [
