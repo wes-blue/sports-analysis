@@ -10,6 +10,8 @@ Stages 1 to 4 are done. The data pipeline runs daily on `main`. Workbook 1.000.0
 
 Stage 5 is running. The independent review is finished and its findings are fixed on branch `agents/great-gates-qp3936`, in the pull request that also holds the workbook.
 
+The new data files (7A) are in the same pull request. The workbook 1.001.00 (6 and 7B to 7E) is built and reviewed, and waits for these files on `main`.
+
 ## Done in this session
 
 - Compared 10 seasons with Basketball-Reference: every game's date, teams and score, and every player's games and averages. `TABLES.md` sections 1 and 4 say what still differs.
@@ -18,12 +20,13 @@ Stage 5 is running. The independent review is finished and its findings are fixe
 - New alerts: a game missing from the schedule, a player with two IDs, a schedule without games left, and a next-season schedule that cannot be read yet.
 - The licence section says that the NBA files are CC BY 4.0.
 - `PLAN.md` has the owner's new requests as Stages 6 to 8.
+- New data files: every player's single games, the whole schedule, and one row per fantasy player. See `TABLES.md` 2.8 to 2.10.
 
 ## Next
 
-1. The owner merges the pull request. The update then starts by itself and publishes the corrected files.
+1. The owner merges the pull request. The update then starts by itself and publishes the corrected files and the new ones.
 2. Watch the daily runs (5D).
-3. Stages 6 and 7, approved on 2026-12-26: build both, then one Excel test by the owner.
+3. Open the pull request with workbook 1.001.00. After the merge, the owner tests it once in Excel.
 
 ## Waiting on the owner
 

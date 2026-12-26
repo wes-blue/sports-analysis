@@ -10,8 +10,8 @@ Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026
 |---|---|---|
 | 1 to 4 | Data files, daily update, workbook 1.000.00 | Done |
 | 5 | Review and launch | Running |
-| 6 | Easier to read, better Matchup and Trends | Next |
-| 7 | New Props and Fantasy sheets: workbook 1.001.00 holds 6 and 7 | Approved |
+| 6 | Easier to read, better Matchup and Trends | Built, comes with 7 |
+| 7 | New Props and Fantasy sheets: workbook 1.001.00 holds 6 and 7 | Data files ready, workbook built and reviewed |
 | 8 | Draft sheet, for September 2027 | Approved |
 
 ## Stage 1. Foundation: done
