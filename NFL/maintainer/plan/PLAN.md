@@ -398,7 +398,7 @@ From nflverse to the workbook's PivotTables, in order. "Where" says where each s
 
 ## RAID log
 
-130 items. By status: Closed 72, Accepted 29, Open 29.
+131 items. By status: Closed 72, Accepted 29, Open 30.
 
 | ID | Type | Title | Detail | Rating | Response | Owner | Version | Status |
 |---|---|---|---|---|---|---|---|---|
@@ -532,6 +532,7 @@ From nflverse to the workbook's PivotTables, in order. "Where" says where each s
 | RAID-128 | Question | Q-028: does the new refresh workbook open, refresh and compare in the owner's Excel? | Only desktop Excel can show that NFL-Analysis-Refresh.xlsx at tables version 2 opens without a repair message, loads all six tables and recalculates the Compare sheet after a refresh. The test copy is byte-identical to the file the merge will publish. | High | Outcome: the test passed in chat on 2026-12-24, but the owner chose not to publish this workbook (D-068). Roadmap 4.0 replaces it. | User | 3.006 | Closed |
 | RAID-129 | Question | Q-029: is a workbook that scores in Power Query fast enough in the owner's Excel? | The 2.x workbook that scored in Power Query took more than five minutes. The 4.0 speed test loads about 70,000 rows and scores one league. Only desktop Excel can show the time. | High | Outcome: under 30 seconds in the owner's Excel on 2026-12-25, and a changed rule changed the expected 38,956 scores. A first-run error with unknown text is followed up in the build and review stages. | User | 3.006 | Closed |
 | RAID-130 | Question | Q-030: does the stage 4 test workbook open, refresh and rescore in the owner's Excel? | NFL-Workbook-TEST1.xlsx loads six tables from one web address. The opening, the access prompts, the time and the bar after a changed rule can only be seen in desktop Excel. The first refresh of the speed test failed once for an unknown reason. | High | Outcome: on 2026-12-26 it opens, first refresh under 30 seconds, numbers and bar right. Refresh All fails for some tables when another tab than My Scoring is in front; a second test workbook follows. | User | 3.006 | Closed |
+| RAID-131 | Question | Q-031: does the full 4.0 workbook work in the owner's Excel, and does Refresh All work from every tab? | NFL-Workbook-TEST3.xlsx has the five screens, My Scoring, Checks and the data. In test 1 Refresh All failed for some tables when another tab was in front. Suspects: loading in the foreground (changed in TEST2 and TEST3), or GitHub's limit on downloads. | High | Asked in BLOCKERS.csv Q-031. If the downloads are limited, the number of downloads per refresh is reduced next. | User | 3.006 | Open |
 
 ## Controls
 

@@ -601,7 +601,7 @@ def test_libreoffice_gives_the_stored_values_and_every_message_of_the_bar(packag
     row = {c.value: c.row for c in openpyxl.load_workbook(package)["My Scoring"]["B"] if c.value}
     own, catch = "My own rules", f"D{row['Catch (reception)']}"
     cases = {"stored": ({}, 4, "The league rules are in use"), "own": ({"B4": own}, 4, "Your own rules are in use"),
-             "not chosen": ({catch: 0.5}, 2, "Your changes are not in use"), "not applied": ({"B4": own, catch: 0.5}, 3, "Changed, not applied yet"),
+             "not chosen": ({catch: 0.5}, 5, "The league rules are in use. Your own numbers are saved but not used: choose My own rules to use them."), "not applied": ({"B4": own, catch: 0.5}, 3, "Scoring changed, not applied yet"),
              "empty": ({catch: None}, 1, "Wrong or empty box: Catch (reception)"), "text": ({"B4": own, catch: "one"}, 1, "Wrong or empty box: Catch (reception)"),
              "too big": ({"B4": own, catch: 100.5}, 1, "Wrong or empty box: Catch (reception)"), "no choice": ({"B4": None}, 1, "Choose League rules"),
              "other capitals": ({"B4": own.lower()}, 4, "Your own rules are in use"),
@@ -687,7 +687,7 @@ def test_the_bar_says_when_a_table_was_not_refreshed(package, small, lines, tmp_
         assert n == 1
         parts[name] = text.encode()
 
-    again, waiting = "Not all tables were refreshed: click Data > Refresh All again", "Changed, not applied yet"
+    again, waiting = "Not all tables were refreshed: click Data > Refresh All again", "Scoring changed, not applied yet"
     old = "2026-01-01T00:00:00Z"
     cases = {f"data {t}": ({}, [(t, "built_utc", old)], again, t) for t in book.LOADED}
     cases |= {f"rules {t}": (own, [(x, "rules_id", changed) for x in scored if x != t], again, t) for t in scored}

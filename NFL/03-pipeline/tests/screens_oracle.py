@@ -26,6 +26,7 @@ STATISTICS = {                                           # label: column, in a s
     "Targets": ("targets", "targets", "RB WR TE"), "Receiving touchdowns": ("receiving_tds", "receiving touchdowns", "RB WR TE"),
     "Field goals made": ("fg_made", "field goals", "K"), "Extra points made": ("pat_made", "extra points", "K"),
     "Fantasy points": ("fantasy_points", "fantasy points", "QB RB WR TE K")}
+SHOWN = ("this season - all games", "home games", "away games", "last 5 games", "last 3 games")
 KICKOFF = "New kickoff rule in 2025: D/ST fantasy points are about half higher since then. "
 PASSED = "This game's date has passed. The result is not in this copy."
 CLICK = "Click the yellow box, then the small arrow."
@@ -138,8 +139,13 @@ class World:
 
     def tabs(self, p) -> dict[str, dict[str, object]]:
         self.bets_game = None
-        return {"Home": self.home(), "Matchup": self.matchup(p), "Player Props": self.props(p), "Game Bets": self.bets(p), "Players": self.players(p), "Glossary": {
+        out = {"Home": self.home(), "Matchup": self.matchup(p), "Player Props": self.props(p), "Game Bets": self.bets(p), "Players": self.players(p), "Glossary": {
             "B2": "What the words mean\nIn alphabetical order"}}
+        for tab, rows in (("Matchup", (*range(17, 29), *range(43, 47), *range(68, 80), *range(84, 95))), ("Game Bets", range(18, 34))):
+            for r in rows:                               # hidden: numbers of games for the check marks and "(few)"
+                out[tab].setdefault(f"P{r}", 0)
+                out[tab].setdefault(f"Q{r}", 0)
+        return out
 
     # -- Home
     def home(self) -> dict[str, object]:
@@ -232,13 +238,14 @@ class World:
         if state < 6:
             out["B2"] = {1: "Choose a game in the yellow box", 2: "Choose the away team in box 2", 3: "Choose the home team in box 3", 4: "Choose two different teams",
                          5: "Choose in box 4 where they play"}[state] + "\n" + CLICK
-            out.update({"B40": "3  When they met", "D41": "Score", "D98": "Score", "K15": points_note, "K41": meeting_note})
+            out.update({"B29": "2  Which positions have it easy?", "B40": "3  When they met", "D41": "Score", "D98": "Score", "K15": points_note, "K41": meeting_note})
             return out
         name = f"{a} v {h}" if neutral else f"{a} at {h}"
         wins = f" · Records: {a} {self.wins(a)}, {h} {self.wins(h)}"
         out["B2"] = {6: lambda: f"{name}{' (neutral)' if neutral else ''} · {self.kickoff(u)}{wins}\n{PASSED if self.past(u) else self.upto}",
                      7: lambda: f"{name} · your own pairing{wins} this season\n{self.upto}",
                      8: lambda: f"{name} · no longer in the list of coming games\nIt has been played, or it was moved. Choose another game in the yellow box."}[state]()
+        out["B29"] = "2  Which positions have it easy?" if str(p.show or "").lower() in SHOWN else "2  Choose what to show in the box →"
         out["K15"] = f"How to read this\nThe two teams are always next to each other: {a} left, {h} right.\n" + points_note
         for r in (17, 67, 83):
             for c, t in zip("CDEFGH", (a, h) * 3):
@@ -253,6 +260,7 @@ class World:
             for i, (label, x, y) in enumerate(self.groups(a, h, neutral, counted)):
                 r = top + i
                 out[f"B{r}"], out[f"I{r}"] = label, self.counts(len(x), len(y), label != "Last 3 games")
+                out[f"P{r}"], out[f"Q{r}"] = len(x), len(y)
                 for column, pair in zip(columns, ("CD", "EF", "GH")):
                     for c, games in zip(pair, (x, y)):
                         out[f"{c}{r}"] = DASH if not games else self.record(games) if column is None else avg(g[column] for g in games)
@@ -265,6 +273,7 @@ class World:
             r = 84 + i
             x, y = ([g for g in self.of_team[t] if g["season"] == season and g["fp_off"] is not None] for t in (a, h))
             out[f"B{r}"], out[f"I{r}"] = season, self.counts(len(x), len(y))
+            out[f"P{r}"], out[f"Q{r}"] = len(x), len(y)
             for column, pair in zip(("fp_off", "fpa_off", "fp_dst"), ("CD", "EF", "GH")):
                 for c, games in zip(pair, (x, y)):
                     out[f"{c}{r}"] = avg(g[column] for g in games) if games else DASH
@@ -297,6 +306,7 @@ class World:
         for r, (label, venue) in enumerate((("All meetings", None), (f"   at {h}", "Away"), (f"   at {a}", "Home"), ("   at a neutral site", "Neutral")), 43):
             x = [g for g in scored if venue in (None, g["venue"])]
             y = [g for g in with_fp if venue in (None, g["venue"])]
+            out[f"P{r}"], out[f"Q{r}"] = len(x), len(y)
             w, l, t = (sum(g["result"] == k for g in x) for k in "WLT")
             out.update({f"B{r}": label, f"C{r}": f"{a} {w}, {h} {l}" + (f", tie {t}" if t else "") if x else DASH, f"I{r}": f"{len(x)}{few(len(x), 3)}" if x else "none",
                         f"D{r}": f"{f1(avg(g['points_for'] for g in x))}{DASH}{f1(avg(g['points_against'] for g in x))}" if x else DASH})
@@ -394,7 +404,7 @@ class World:
         else:
             u, a, h, neutral = self.game(p.bet_game)
             state = 1 if not (a and h) or a == h else 3 if u else 5
-        out = {"G6": self.when + ", unless it says otherwise", "B7": "What does the spread mean?", "B8": "And the over/under?", "B9": "Rest and roof?",
+        out = {"G6": self.when + ", unless it says otherwise", "C4": "It starts with the game you chose on Matchup." if same else 'To follow Matchup again, choose "Same game as on Matchup".', "B7": "What does the spread mean?", "B8": "And the over/under?", "B9": "Rest and roof?",
                "B10": "How often did they beat the spread?", "B12": "Lately?", "G47": f"since {self.first}, newest first"}
         if state < 3:
             out.update({"B2": ("Choose a game in the yellow box" if state == 1 else "Choose a game on Matchup, or one here") + "\n" + CLICK, "B11": "In this game's setting?", "B13": "How often did they win?",
@@ -418,6 +428,7 @@ class World:
         beat = lambda games: f"{sum(g['beat_spread'] == 'yes' for g in games)} of {len(games)}"
         for r, (label, x, y) in enumerate(self.groups(a, h, neutral, "margin_v_spread", bets=True), 18):
             out[f"B{r}"], out[f"I{r}"] = label, self.counts(len(x), len(y), label != "Last 3 games")
+            out[f"P{r}"], out[f"Q{r}"] = len(x), len(y)
             for i, games in enumerate((x, y)):
                 lined = [g for g in games if g["total_points"] is not None and g["total_line"] is not None]
                 out["CD"[i] + str(r)] = beat(games) if games else DASH
@@ -508,6 +519,15 @@ class World:
         rows.sort(key=lambda s: (list(PLURAL).index(s["position"]), -s["season"], s["rank_at_position"]))
         return [(f"{s['player']} ({s['position']})", s) for s in rows]
 
+    def missed(self, team: str, last: dict) -> int:
+        """Games of the team after this one, of which the player statistics are known."""
+        return sum((g["season"], g["week"]) > (last["season"], last["week"]) and g["fp_off"] is not None for g in self.of_team[team])
+
+    def pending(self, team: str, last: dict) -> str:
+        new = self.of_team[team][0]
+        waits = last["season"] == self.cur and new["points_for"] is not None and new["fp_off"] is None and (new["season"], new["week"]) != (last["season"], last["week"])
+        return f" (week {new['week']} statistics not in yet)" if waits else ""
+
     def props(self, p) -> dict[str, object]:
         code = {f"{c} {n}".lower(): c for c, n in NAMES.items()}
         team = code.get(str(p.prop_team or "").lower())
@@ -551,8 +571,8 @@ class World:
         opp = None if opp == team else opp
         if not opp or opp != after:
             u = None
-        pairs = {(x["home"], x["away"]) for x in self.upcoming}
-        place = ("Neutral" if u["neutral"] else "Home" if u["home"] == team else "Away") if u else "Home" if (team, opp) in pairs else "Away" if (opp, team) in pairs else ""
+        meeting = next((x for x in self.upcoming if {x["home"], x["away"]} == {team, opp}), None)      # the first one: they can meet twice
+        place = "" if not meeting else "Neutral" if meeting["neutral"] else "Home" if meeting["home"] == team else "Away"
         where = {"Home": "at home", "Away": "away", "Neutral": "at a neutral site", "": ""}[place]
         bar = {"none": f"{name}, {noun}, no line typed: averages only", "wrong": "Box 4 needs a number, for example 99.5", "ask": f"Is {line if not number(line) else num(line)} still the right line for {noun}?",
                "ok": f"{name}, {noun}, your line: {say}"}[state]
@@ -566,7 +586,9 @@ class World:
                 second = f"{team} {'at' if place == 'Away' else 'v'} {opp}" + (f" {where}" if place in ("Home", "Neutral") else "")
                 second += (f", {self.kickoff(u)}" + (" (date has passed)" if self.past(u) else "")) if u else ", later this season" if place else ", no such game planned"
             off = self.week_off(team)
-            second += (f" · Week off: week {off}" if off else "") + f" · Last played: week {latest['week']}" + ("" if latest["season"] == self.cur else f" of {latest['season']}")
+            when = f"week {latest['week']}" + ("" if latest["season"] == self.cur else f" of {latest['season']}") + self.pending(team, latest)
+            second += f" · Week off: week {off}" if off else ""
+            second = f"Has not played since {when} · {second}" if self.live and self.missed(team, latest) >= 3 else f"{second} · Last played: {when}"
         out["B2"] = bar + "\n" + second
 
         # the short version
@@ -578,14 +600,18 @@ class World:
             v = values(gs)
             hits = sum(x > line for x in v) if ok else 0
             out[f"C{r}"] = f"Over in {hits} of " + (f"the last {n}" if last else games_(n)) if ok else f"{f1(avg(v))} {noun} a game"
-            out[f"E{r}"], out[f"H{r}"] = f"Average {f1(avg(v))}. Middle game {f1(median(v))}.", basis + few(n)
-        out.update({"B7": f"How often over {say}?", "B9": f"{where[0].upper()}{where[1:]}, like this game?" if where else "At home or away?", "B10": f"Against {opp}?" if opp else "Against the next opponent?"})
+            out[f"E{r}"], out[f"H{r}"] = (f"Average {f1(avg(v))}. " if ok else "") + f"Middle game {f1(median(v))}.", basis + few(n)
+        out.update({"B7": f"How often over {say}?" if ok else "His average?", "B9": f"{where[0].upper()}{where[1:]}, like this game?" if where else "At home or away?", "B10": f"Against {opp}?" if opp else "Against the next opponent?"})
         answer(7, base, self.when, f"He has not played yet in {self.base}.")
         five = games[:5]
         old, new = five[-1], five[0]
         answer(8, five, (f"week {new['week']}" if len(games) == 1 else f"weeks {old['week']} to {new['week']}") + ("" if new["season"] == self.cur else f" of {new['season']}") if old["season"] == new["season"]
                else f"{old['season']} week {old['week']} to {new['season']} week {new['week']}", last=True)
-        answer(9, [g for g in base if place and g["venue"] == place], self.when, "No such game is planned, so the place is not known." if not place else f"No game {where} in {self.base}.")
+        answer(9, [g for g in base if place and g["venue"] == place], self.when, "No such game planned." if not place else f"No game {where} in {self.base}.")
+        for venue, words in (("Home", "At home"), ("Away", "Away")):
+            if venue != place:
+                v = values([g for g in base if g["venue"] == venue])
+                out["E9"] += f" {words}: " + ("no game" if not v else (f"over in {sum(x > line for x in v)} of {len(v)}" if ok else f"{f1(avg(v))} a game") + few(len(v))) + "."
         faced = [g for g in games if opp and g["opponent"] == opp]
         answer(10, faced, f"since {faced[-1]['season'] if faced else ''}, playoffs included", f"No game against {opp} since {self.first}." if opp else "No opponent chosen or known.")
         ranks = [(s, self.ranks.get((self.base, s, opp, position))) for s in ({"Home": "away", "Away": "home"}.get(place, "none"), "all", "last 5")]
@@ -623,9 +649,9 @@ class World:
 
         # 2
         out.update({"B37": "2  " + easy, "G37": f"{noun} per game, all {position}s together", "B38": f"Which {opp or 'opponent'} games", "D38": f"{opp or 'opponent'} gives up", "F38": f"{opp or 'opponent'} defense is"})
-        away = {"Home": " away", "Away": " at home"}.get(place, ": place not known or neutral")
+        there = {"Home": f"{opp} away", "Away": f"{opp} at home", "Neutral": "neutral site"}.get(place, "place not known")
         season = f"Season {self.base}" if self.base != self.cur or not self.live else "This season"
-        for r, text, (_, x), v in zip((39, 40, 41), (f"This game: {opp or 'opponent'}{away}", season, "Last 5 games"), ranks, verdicts):
+        for r, text, (_, x), v in zip((39, 40, 41), (f"This game: {there}", season, "Last 5 games"), ranks, verdicts):
             out.update({f"B{r}": text, f"F{r}": v, **({f"C{r}": x["games"], f"D{r}": x[column], f"E{r}": x[column + "_league"]} if x else {f"{c}{r}": DASH for c in "CDE"})})
 
         # 3 and 4
@@ -662,6 +688,11 @@ class World:
         last = None if k in ("RB", "K") else "carries"
         for c, (text, _) in zip("GHIKLM", columns):
             out[f"{c}23"] = out[f"{c}38"] = text
+        since = f"since {self.base}" if self.base != self.cur else "this season" if self.live else f"in {self.cur}"
+        listed = bool(seasons) and seasons[0]["season"] >= self.base
+        out["K6"] = "Go to Player Props →" if listed else ""
+        out["K7"] = (f"How often did a player go over a line? Open Player Props. It lists players with a game {since}." if not seasons else
+                     "How often did he go over a line? Open Player Props and choose him there." if listed else f"He is not on Player Props. It lists only players with a game {since}.")
         out["E38"], out["N38"] = pair[0] if pair else "", "Carries" if last else ""
         plural = PLURAL[k].lower()
         out["B37"] = "2  Week by week"
@@ -686,10 +717,11 @@ class World:
                         "B7": "How is he doing?", "B8": "Better than last season?"})
             return out
         games = self.of_player[pid]
-        out["B2"] = f"{name}, {position}, {team} {NAMES[team]} · Last played: week {games[0]['week']} of {games[0]['season']}\nFantasy points use the rules on My Scoring"
+        out["B2"] = f"{name}, {position}, {team} {NAMES[team]} · Last played: week {games[0]['week']} of {games[0]['season']}{self.pending(team, games[0])}\n"
+        now = year == self.cur and self.live
+        out["B2"] += (f"Has not played since week {games[0]['week']} · " if now and self.missed(team, games[0]) >= 3 else "") + "Fantasy points use the rules on My Scoring"
 
         # 2
-        now = year == self.cur and self.live
         weeks = [g for g in games if g["season"] == year]
         out["B37"] = f"2  Week by week, {year}"
         for r, g in enumerate(weeks, 39):

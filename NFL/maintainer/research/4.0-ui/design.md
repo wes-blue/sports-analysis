@@ -25,3 +25,18 @@ Decided by the orchestrator on 2026-12-25 from two proposals ([A](proposal-a.md)
 ## To prove in a trial file before the build
 
 Conditional number formats with a sign on a phone; charts with fewer than 10 games (`#N/A`, not 0); the "not applied yet" bar reading the rules stored in the scored table; one pick in about one second; the refresh time with all tables.
+
+## Changes after the reviews
+
+Decided by the orchestrator on 2026-12-26 after the [adversarial](../../qa/adversarial-4.0-stage5.md) and the [usability](../../qa/usability-4.0-stage5.md) review of stage 5. These win over the rulings above.
+
+| # | Ruling |
+|---|---|
+| U13, amended | League rules chosen while own numbers differ: no message on the other tabs. Only `My Scoring` says, without a warning color: "The league rules are in use. Your own numbers are saved but not used: choose My own rules to use them." A change that is not applied yet reads "Scoring changed, not applied yet" and still stands on every tab |
+| U8, amended | "Has not played since week 6" starts the second line of the bar, in yellow, on `Player Props` and (for the current season) on `Players`, when his team has played at least 3 games since. Only games with player statistics count. Between two seasons the tabs say nothing |
+| U16 | If the score of his team's newest game is known and its player statistics are not, both player tabs say so: "(week 16 statistics not in yet)". `Home` says that games already played are not listed |
+| U17 | `Player Props`: the short version shows home and away, whichever the next game is. The place comes from the first coming game of the two teams; a neutral site stays neutral. Without a usable line the first question is "His average?" |
+| U18 | `Players` sends only those players to `Player Props` who are listed there |
+| U19 | An empty `Show` box on `Matchup` gets a message in the heading beside it. `*` and `?` are not a choice in any box |
+| U20 | "Average team" = all games of all 32 teams together, per game, as in `DefenseRanks` |
+| U7, clarified | A line within 2 of his average (0.5 touchdowns, for example) is accepted without a question |

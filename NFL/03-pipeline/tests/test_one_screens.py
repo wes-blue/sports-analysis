@@ -185,8 +185,116 @@ def test_empty_and_wrong_boxes_ask_for_a_choice(tabs, worlds):
     assert bar(see(season=2001), "Players")[0] == "Josh Allen has no regular season 2001 in this workbook: choose another one in box 4"
     assert bar(see(season=None), "Players")[0] == "Choose a season in box 4"
     for tab in ("Matchup", "Game Bets"):                 # nothing below the bar claims a number
-        assert not [v for ref, v in see(game=None)[tab].items() if isinstance(v, (int, float)) and int(re.sub(r"\D", "", ref)) > 5]
-    see(show="nothing")
+        assert not [v for ref, v in see(game=None)[tab].items() if isinstance(v, (int, float)) and int(re.sub(r"\D", "", ref)) > 5 and ref[0] not in "PQ"]
+    for wrong in ("nothing", None):                      # the heading beside the box says what to do
+        seen = see(show=wrong)["Matchup"]
+        assert seen["B29"] == "2  Choose what to show in the box →" and seen["C32"] == "–"
+
+
+@pytest.mark.parametrize("sign", ["*", "?*", "~", "* at *", "<>", "=*"])
+def test_signs_that_stand_for_any_text_are_not_a_choice(tabs, worlds, sign):
+    see = lambda **picks: check(tabs, worlds, "today", **picks)
+    asks = lambda tab, start, **picks: bar(see(**picks), tab)[0].startswith(start)
+    assert asks("Matchup", "Choose a game", game=sign) and asks("Game Bets", "Choose a game", bet_game=sign)
+    assert asks("Matchup", "Choose the away team", game=OWN, away=sign) and asks("Matchup", "Choose the home team", game=OWN, home=sign) and asks("Matchup", "Choose in box 4", game=OWN, where=sign)
+    assert see(show=sign)["Matchup"]["B29"].startswith("2  Choose what to show")
+    assert asks("Player Props", "Choose his team", prop_team=sign) and asks("Player Props", f"{sign} is not in the list", prop_player=sign)
+    assert asks("Player Props", "Choose in box 3", prop_stat=sign) and bar(see(prop_opponent=sign), "Player Props")[1].startswith("Choose another opponent")
+    assert asks("Players", "Choose his latest team", team=sign) and asks("Players", "Choose a position", position=sign)
+    assert asks("Players", f"{sign} is not in the list", player=sign) and asks("Players", "Josh Allen has no regular season", season=sign)
+
+
+def test_the_place_comes_from_the_first_coming_game_of_the_two_teams(tabs, worlds):
+    truth = worlds("before week 1")[1]
+    games = truth.upcoming
+    of = lambda a, b: [u for u in games if {u["away"], u["home"]} == {a, b}]
+    seen = set()
+    for u in games:
+        both = of(u["away"], u["home"])
+        if u is not both[0]:
+            continue
+        team, opponent = (u["away"], u["home"]) if len(seen) % 2 else (u["home"], u["away"])
+        kind = ("neutral" if u["neutral"] else "twice" if len(both) == 2 else "once", team == u["home"], truth.coming(team) is u)
+        if kind in seen or not truth.squad(team):
+            continue
+        seen.add(kind)
+        label, player = truth.squad(team)[0]
+        full = lambda t: f"{t} {oracle.NAMES[t]}"
+        values = check(tabs, worlds, "before week 1", prop_team=full(team), prop_player=label, prop_stat="Fantasy points", prop_opponent=full(opponent), prop_line=None)["Player Props"]
+        where = "at a neutral site" if u["neutral"] else "at home" if team == u["home"] else "away"
+        assert values["B9"] == f"{where[0].upper()}{where[1:]}, like this game?" and values["B27"].startswith(f"This game: {where}")
+    assert {k[0] for k in seen} == {"neutral", "twice", "once"} and len(seen) >= 8
+    team, other = next((a, b) for a in oracle.NAMES for b in oracle.NAMES if a < b and not of(a, b))
+    values = check(tabs, worlds, "before week 1", prop_team=f"{team} {oracle.NAMES[team]}", prop_player=truth.squad(team)[0][0], prop_stat="Fantasy points", prop_opponent=f"{other} {oracle.NAMES[other]}", prop_line=None)["Player Props"]
+    assert "no such game planned" in values["B2"] and "At home: " in values["E9"] and "Away: " in values["E9"]
+
+
+def test_a_player_who_has_been_out_and_statistics_that_are_not_in(tabs, worlds):
+    _, truth = worlds("today")
+    regular = [s[0] for s in truth.seasons.values() if s[0]["position"] in oracle.PLURAL and s[0]["season"] == truth.cur]
+    pick = lambda s: {"prop_team": f"{s['team']} {oracle.NAMES[s['team']]}", "prop_player": f"{s['player']} ({s['position']})", "prop_stat": "Fantasy points", "prop_line": None,
+                      "team": f"{s['team']} {oracle.NAMES[s['team']]}", "position": s["position"], "player": s["player"]}
+    last = lambda s: truth.of_player[s["player_id"]][0]
+    warned = lambda values, tab: tabs.sheets[tab].conditions[0][1].endswith(f",{'p' if tab == 'Player Props' else 'y'}_out)") and "Has not played since week" in bar(values, tab)[1]
+    for games, out in ((2, False), (3, True), (6, True)):
+        s = next(s for s in regular if truth.missed(s["team"], last(s)) == games)
+        values = check(tabs, worlds, "today", **pick(s))
+        assert warned(values, "Player Props") is warned(values, "Players") is out, games
+        assert not warned(check(tabs, worlds, "today", **pick(s), season=truth.seasons[s["player_id"]][-1]["season"] if len(truth.seasons[s["player_id"]]) > 1 else 1999), "Players")
+    waiting = [g for g in truth.team_games if g["points_for"] is not None and g["fp_off"] is None and truth.of_team[g["team"]][0] is g]
+    if waiting:
+        s = next(s for s in regular if s["team"] == waiting[0]["team"] and truth.missed(s["team"], last(s)) == 0)
+        values = check(tabs, worlds, "today", **pick(s))
+        assert all(f"(week {waiting[0]['week']} statistics not in yet)" in values[tab]["B2"] for tab in ("Player Props", "Players"))
+    summer = worlds("no coming games")[1]                # between two seasons nobody is late
+    s = next(s[0] for s in summer.seasons.values() if s[0]["position"] == "WR" and s[0]["season"] == summer.cur and summer.missed(s[0]["team"], summer.of_player[s[0]["player_id"]][0]) >= 3)
+    values = check(tabs, worlds, "no coming games", **pick(s))
+    assert not warned(values, "Player Props") and not warned(values, "Players")
+
+
+def test_players_sends_nobody_to_a_list_without_him(tabs, worlds):
+    retired = check(tabs, worlds, "today", team="NO Saints", position="QB", player="Drew Brees", season=2019)["Players"]
+    assert retired["K6"] == "" and retired["K7"] == "He is not on Player Props. It lists only players with a game this season."
+    active = check(tabs, worlds, "today")["Players"]
+    assert active["K6"] == "Go to Player Props →" and active["K7"].endswith("choose him there.")
+
+
+def test_the_check_marks_and_few(tabs, worlds):
+    """The conditional formats of Matchup, worked out for each cell and compared with the rule in words (U2, U3)."""
+    _, truth = worlds("today")
+    sheet, skin = tabs.sheets["Matchup"], tabs.shop.skin
+    ticks = marked = 0
+    for picks in ({}, {"game": OWN, "away": "KC Chiefs", "home": "PHI Eagles", "where": NEUTRAL}, {"game": OWN, "away": "SEA Seahawks", "home": "SF 49ers"}, {"game": None}):
+        values = check(tabs, worlds, "today", **picks)["Matchup"]
+        get = lambda ref: values.get(ref) if isinstance(values.get(ref), (int, float)) else None
+        found = {skin.TICK: set(), skin.FEW: set()}
+        calc = screens.Calculator({"x": {}}, {})
+        for area, formula, look in sheet.conditions:
+            if look not in found or "SEARCH" in formula:
+                continue
+            (a, first), (b, last) = (re.fullmatch(r"([A-Z]+)(\d+)", x).groups() for x in area.split(":"))
+            for r in range(int(first), int(last) + 1):
+                text = re.sub(r"\$([A-Z])(\d+)", lambda m: f"{m[1]}{int(m[2]) + r - int(first)}", formula).replace("ROW()", str(r))
+                calc.cells["x"] = {(int(m[1:]), book._col(m[0])): values.get(m) for m in re.findall(r"\b[A-Z]\d+\b", text)}
+                calc.values.clear()
+                if calc.scalar(calc.compile(text, "x")()):
+                    found[look] |= {f"{chr(c)}{r}" for c in range(ord(a), ord(b) + 1)}
+        want = {skin.TICK: set(), skin.FEW: set()}
+        for rows, gap, least, better in ((range(17, 29), 1, 5, {"EF": 1, "GH": -1}), (range(68, 80), 5, 5, {"CD": 1, "EF": -1, "GH": 1}), (range(84, 95), 5, 5, {"CD": 1, "EF": -1, "GH": 1}),
+                                         (range(43, 47), 5, 3, {"EF": 1, "GH": 1})):
+            for r in rows:
+                n = values[f"P{r}"], values[f"Q{r}"]
+                for (a, b), sign in better.items():
+                    x, y = get(f"{a}{r}"), get(f"{b}{r}")
+                    if x is not None and y is not None and (n[1] if least == 3 else min(n)) >= least and round(abs(x - y), 9) >= gap:
+                        want[skin.TICK].add(f"{a if (x > y) == (sign > 0) else b}{r}")
+                if least == 3:
+                    want[skin.FEW] |= ({f"D{r}"} if 0 < n[0] < 3 else set()) | ({f"{c}{r}" for c in "EFGH"} if 0 < n[1] < 3 else set())
+                elif r not in (23, 74):
+                    want[skin.FEW] |= ({f"{c}{r}" for c in "CEG"} if 0 < n[0] < 5 else set()) | ({f"{c}{r}" for c in "DFH"} if 0 < n[1] < 5 else set())
+        assert found == want, picks
+        ticks, marked = ticks + len(want[skin.TICK]), marked + len(want[skin.FEW])
+    assert ticks > 60 and marked > 10
 
 
 def test_the_typed_line(tabs, worlds):
@@ -251,7 +359,7 @@ def test_rookies_trades_injuries_and_playoffs(tabs, worlds):
     assert any(str(seen["Players"][f"C{r}"]).split()[0] in old for r in range(39, 61) if seen["Players"][f"C{r}"])
     hurt = next(s for k, s in regular.items() if truth.of_player[k][0]["week"] <= truth.week - 4)
     seen = check(tabs, worlds, "today", **name(hurt), **prop(hurt))
-    assert f"Last played: week {truth.of_player[hurt[0]['player_id']][0]['week']}" in seen["Player Props"]["B2"]
+    assert f" since week {truth.of_player[hurt[0]['player_id']][0]['week']}" in seen["Player Props"]["B2"]
     few = next(s for k, s in regular.items() if len(truth.of_player[k]) == 3)
     seen = check(tabs, worlds, "today", **name(few), **prop(few))
     chart = [v for ref, v in seen["Lists"].items() if ref.startswith(tabs.sheets["Player Props"].chart.series[0].column) and int(re.sub(r"\D", "", ref)) > 2]
@@ -263,12 +371,19 @@ def test_rookies_trades_injuries_and_playoffs(tabs, worlds):
 
 def test_the_message_about_the_rules_stands_on_every_tab(tabs, worlds):
     data, _ = worlds("today")
-    tabs.load(data, rules={"Rules_State": 3, "Rules_Line1": "Changed, not applied yet", "Rules_Line2": "Click Data > Refresh All."})
+    tabs.load(data, rules={"Rules_State": 3, "Rules_Line1": "Scoring changed, not applied yet", "Rules_Line2": "Click Data > Refresh All."})
     tabs.loaded = None
     values = tabs.values()
     for tab in VIEWS:
-        assert bar(values, tab)[1] == "Changed, not applied yet"
+        assert bar(values, tab)[1] == "Scoring changed, not applied yet"
         assert ("B2:N2", "Rules_State<4") == (tabs.sheets[tab].conditions[0][0], re.search(r"Rules_State<4", tabs.sheets[tab].conditions[0][1])[0])
+
+
+def test_saved_own_numbers_do_not_disturb_the_other_tabs(tabs, worlds):
+    data, truth = worlds("today")
+    tabs.load(data, rules={"Rules_State": 5, "Rules_Line1": "The league rules are in use. Your own numbers are saved but not used", "Rules_Line2": ""})
+    tabs.loaded = None
+    assert not differences(tabs, tabs.values(), truth.tabs(tabs.shop.picks))
 
 
 def test_before_the_first_refresh(tabs):
@@ -279,7 +394,7 @@ def test_before_the_first_refresh(tabs):
         assert bar(values, tab) == ["There are no numbers in this workbook yet", "Click Data > Refresh All. It takes a minute or two."]
         errors = {ref: v for ref, v in values[tab].items() if isinstance(v, screens.ExcelError)}
         assert not errors, tab
-        numbers = [ref for ref, v in values[tab].items() if isinstance(v, (int, float)) and int(re.sub(r"\D", "", ref)) > 5]
+        numbers = [ref for ref, v in values[tab].items() if isinstance(v, (int, float)) and int(re.sub(r"\D", "", ref)) > 5 and ref[0] not in "PQ"]
         assert not numbers, tab
     tabs.load({t: [] for t in book.LOADED}, rules=screens.UP_TO_DATE)
     assert bar(tabs.values(), "Matchup")[0] == "Some tables are empty: click Data > Refresh All"
@@ -324,6 +439,7 @@ def test_formulas_are_classic_and_do_not_scan_the_big_table(tabs):
     for sheet in tabs.sheets.values():
         for _, formula, _ in sheet.conditions:
             assert "[" not in formula, "Excel allows no table names in a conditional format"
+            assert "INDEX(" not in formula and "!" not in formula, "only cells of the same sheet, and names of single cells"
         for v in getattr(sheet, "validations", ()):
             assert "[" not in "".join(re.findall(r"<formula1>(.*?)</formula1>", v))
     assert not [n for n, ref in tabs.shop.names.items() if re.fullmatch(r"[A-Za-z]{1,3}\d+|[RrCc]\d*", n)], "no name that looks like a cell"
@@ -396,6 +512,25 @@ def test_charts_are_filled_and_free_of_false_zeros(package):
             assert ElementTree.fromstring(text) is not None
 
 
+def test_number_formats_leave_no_point_behind(package):
+    with zipfile.ZipFile(package[0]) as z:
+        formats = re.findall(r'formatCode="([^"]*)"', z.read("xl/styles.xml").decode())
+    assert formats and not [f for f in formats if re.search(r"\.[#?]", f)], "Excel shows 65 as '65.' with #,##0.##"
+
+
+@pytest.mark.skipif(not shutil.which("soffice"), reason="LibreOffice (soffice) is not installed")
+def test_libreoffice_shows_no_error_before_the_first_refresh(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    (tmp_path / "in").mkdir()
+    book.rw.write_package(tmp_path / "in" / "empty.xlsx", book.build_parts(load_config(NFL / "02-config"), None))
+    subprocess.run([shutil.which("soffice"), f"-env:UserInstallation={(tmp_path / 'profile').as_uri()}", "--headless", "--convert-to", "xlsx", "--outdir", str(tmp_path), str(tmp_path / "in" / "empty.xlsx")],
+                   check=True, capture_output=True, timeout=600)
+    wb = openpyxl.load_workbook(tmp_path / "empty.xlsx", data_only=True)
+    for tab in (*VIEWS, "My Scoring", "Checks"):
+        assert not [c.coordinate for row in wb[tab].iter_rows() for c in row if isinstance(c.value, str) and c.value.startswith("#")], tab
+        assert tab in ("Checks", "My Scoring") or wb[tab]["B2"].value.startswith("There are no numbers in this workbook yet")
+
+
 def test_no_personal_data_and_the_licence_on_every_tab(package):
     with zipfile.ZipFile(package[0]) as z:
         strings = "".join(ElementTree.fromstring(z.read("xl/sharedStrings.xml")).itertext())
@@ -403,11 +538,19 @@ def test_no_personal_data_and_the_licence_on_every_tab(package):
     assert not re.search(r"[\w.]+@[\w-]+\.\w|/home/|/Users/|MOCK-UP", strings)
 
 
+def seen_in(sheet) -> dict[str, object]:
+    """Cell: value. For an empty cell with a link openpyxl gives the address of the link."""
+    return {c.coordinate: c.value for row in sheet.iter_rows() for c in row if c.value is not None and not (c.hyperlink and c.value == c.hyperlink.location)}
+
+
 CHOICES = [                                              # for LibreOffice: every state once
     {}, {"game": OWN}, {"game": OWN, "away": "HOU Texans", "home": "PHI Eagles", "show": "Last 5 games", "prop_line": None, "season": 2025},
     {"game": OWN, "where": NEUTRAL, "show": "Home games", "prop_line": 3.5, "prop_stat": "Catches", "prop_opponent": "KC Chiefs", "season": 1999},
     {"game": "HOU at PHI · Thu Dec 24", "bet_game": None, "prop_stat": "Catches", "player": None}, {"game": None, "prop_player": None, "position": None},
-    {"game": OWN, "away": "KC Chiefs", "home": "KC Chiefs", "prop_stat": None, "team": None}, {"prop_line": "abc", "prop_opponent": "SEA Seahawks", "season": None}]
+    {"game": OWN, "away": "KC Chiefs", "home": "KC Chiefs", "prop_stat": None, "team": None}, {"prop_line": "abc", "prop_opponent": "SEA Seahawks", "season": None},
+    {"game": "*", "bet_game": "* at *", "prop_team": "*", "team": "?*", "show": "*"}, {"game": OWN, "away": "*", "where": "?*", "prop_player": "*", "position": "*", "show": None},
+    {"prop_stat": "*", "prop_opponent": "PHI*", "player": "*", "season": "*"}, {"prop_team": "PHI Eagles", "prop_player": "Jalen Hurts (QB)", "prop_stat": "Passing yards", "prop_line": 199.5, "prop_opponent": "SEA Seahawks"},
+    {"prop_opponent": "ARI Cardinals", "team": "PHI Eagles", "player": "Jalen Hurts", "season": 2026}]
 
 
 @pytest.mark.skipif(not shutil.which("soffice"), reason="LibreOffice (soffice) is not installed")
@@ -435,11 +578,11 @@ def test_libreoffice_gives_the_same_values(package, tmp_path):
     truth = oracle.World(data, tables.COLUMNS, date.today())
     for i, picks in enumerate(CHOICES):
         wb = openpyxl.load_workbook(tmp_path / f"{i}.xlsx", data_only=True)
-        got = {tab: {c.coordinate: c.value for row in wb[tab].iter_rows() for c in row if c.value is not None} for tab in VIEWS}
+        got = {tab: seen_in(wb[tab]) for tab in VIEWS}
         expected = truth.tabs(made.shop.picks._replace(**picks))
         wrong = differences(made, got, expected)
         assert not wrong, f"{picks}: {len(wrong)} cells\n" + "\n".join(wrong[:12])
     stored = openpyxl.load_workbook(path, data_only=True)                       # the values that Protected View and phones show
     truth = oracle.World(data, tables.COLUMNS, date.fromisoformat(data["About"][0][3][:10]))
-    got = {tab: {c.coordinate: c.value for row in stored[tab].iter_rows() for c in row if c.value is not None} for tab in VIEWS}
+    got = {tab: seen_in(stored[tab]) for tab in VIEWS}
     assert not differences(made, got, truth.tabs(made.shop.picks))

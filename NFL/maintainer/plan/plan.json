@@ -2951,6 +2951,17 @@
       "owner": "User",
       "target_version": "3.006",
       "status": "Closed"
+    },
+    {
+      "id": "RAID-131",
+      "type": "Question",
+      "title": "Q-031: does the full 4.0 workbook work in the owner's Excel, and does Refresh All work from every tab?",
+      "detail": "NFL-Workbook-TEST3.xlsx has the five screens, My Scoring, Checks and the data. In test 1 Refresh All failed for some tables when another tab was in front. Suspects: loading in the foreground (changed in TEST2 and TEST3), or GitHub's limit on downloads.",
+      "rating": "High",
+      "response": "Asked in BLOCKERS.csv Q-031. If the downloads are limited, the number of downloads per refresh is reduced next.",
+      "owner": "User",
+      "target_version": "3.006",
+      "status": "Open"
     }
   ],
   "controls": [

@@ -455,8 +455,8 @@ class ScoringTab(NamedTuple):
 def my_scoring(strings: rw.Strings, looks: Looks, lines: list[Line], tabs: list[str], number: str) -> ScoringTab:
     """The tab, its table ``tblRules`` and the names that other tabs use:
 
-    ``Rules_State``: 0 no data, 1 wrong box or overwritten league rules, 2 changed but not chosen, 3 not applied yet or not all
-    tables refreshed, 4 up to date.
+    ``Rules_State``: 0 no data, 1 wrong box or overwritten league rules, 3 not applied yet or not all tables refreshed, 4 up to
+    date, 5 up to date with the league rules, while own numbers are saved that differ. The other tabs warn below 4.
     ``Tables_Old`` and ``Tables_OldNames``: the tables that a failed refresh left behind.
     ``Rules_Line1`` and ``Rules_Line2``: the two lines of the bar. ``Rules_Choice``: the yellow box.
     ``Rules_Id`` and ``Rules_LeagueId``: check numbers of the rules in use and of the league rules.
@@ -495,8 +495,8 @@ def my_scoring(strings: rw.Strings, looks: Looks, lines: list[Line], tabs: list[
         s.span("C", "I", r, text, looks.text)
     for r in range(7, 11):
         s.span("R", "U", r, None, looks.note, merge=False)
-    s.put("R7", 'What the dark bar can say, on every tab\n"Your changes are not in use: choose My own rules."\n"Changed, not applied yet: click Data > Refresh All."\n'
-                '"Wrong or empty box: type a number, or 0."\n"All tabs are up to date."', looks.note)
+    s.put("R7", 'What the dark bar can say, on every tab\n"Scoring changed, not applied yet: click Data > Refresh All."\n'
+                '"Wrong or empty box: type a number, or 0."\nOnly here: "Your own numbers are saved but not used."', looks.note)
     s.merges.append("R7:U10")
     s.heights.update({3: 15, 4: 18.75, 5: 15.75, 6: 22.5, 7: 18, 8: 18, 9: 18, 10: 18, 11: 9, HEAD_ROW: 18})
 
@@ -563,12 +563,12 @@ def my_scoring(strings: rw.Strings, looks: Looks, lines: list[Line], tabs: list[
         ("Check number: rules in use", sums("O"), number, "Rules_Id"),
         ("Check number: league rules", sums("E"), number, "Rules_LeagueId"),
         ("Rules applied to all tables", f"IFERROR({applied},FALSE)", True, "Rules_Applied"),
-        ("State", f'IF(NOT({filled("PlayerGames")}),0,IF(K3>0,1,IF(M4>0,3,IF(AND(Rules_Choice="{LEAGUE_CHOICE}",COUNTIF({span("F")},"changed")>0),2,IF(K7,4,3)))))', 4, "Rules_State"),
+        ("State", f'IF(NOT({filled("PlayerGames")}),0,IF(K3>0,1,IF(OR(M4>0,NOT(K7)),3,IF(AND(Rules_Choice="{LEAGUE_CHOICE}",COUNTIF({span("F")},"changed")>0),5,4))))', 4, "Rules_State"),
         ("Bar, line 1", 'IF(K8=0,"There are no numbers in this workbook yet",IF(K8=1,IF(NOT(K11),"The league rules on My Scoring were overwritten",IF(K4="","Choose League rules or My own rules in the yellow box","Wrong or empty box: "&K4)),'
-                        'IF(K8=2,"Your changes are not in use: choose My own rules",IF(K8=3,IF(M4>0,"Not all tables were refreshed: click Data > Refresh All again (if Excel is still loading, wait)","Changed, not applied yet: click Data > Refresh All"),'
+                        'IF(K8=5,"The league rules are in use. Your own numbers are saved but not used: choose My own rules to use them.",IF(K8=3,IF(M4>0,"Not all tables were refreshed: click Data > Refresh All again (if Excel is still loading, wait)","Scoring changed, not applied yet: click Data > Refresh All"),'
                         f'IF(Rules_Choice="{LEAGUE_CHOICE}","The league rules","Your own rules")&" are in use, and all tabs are up to date"))))', league_line[0], "Rules_Line1"),
         ("Bar, line 2", 'IF(K8=0,"Click Data > Refresh All. It takes a minute or two.",IF(K8=1,IF(NOT(K11),"Press Ctrl+Z, or get a new copy of this workbook. The tab Checks says more.",IF(K4="","Then click Data > Refresh All.","On My Scoring, type a number from -100 to 100, or 0 if the rule should not count.")),'
-                        'IF(K8=2,IF(K7,"The league rules are chosen and applied. Your own numbers stay saved on My Scoring.","The league rules are chosen. To count with them again, click Data > Refresh All."),'
+                        'IF(K8=5,"Fantasy points on every tab are counted with the rules in the column League rule.",'
                         'IF(K8=3,IF(M4>0,"Still old: "&M5&"- the numbers on the tabs do not fit together until then.","Until then, all tabs show fantasy points counted with the old rules."),"Fantasy points on every tab are counted with the rules "&IF(Rules_Choice="'
                         f'{LEAGUE_CHOICE}","below.","in the column My rule.")))))', league_line[1], "Rules_Line2"),
         ("League rules unchanged", f"IFERROR({intact},FALSE)", True, "Rules_Intact"),
@@ -634,7 +634,7 @@ def checks(strings: rw.Strings, looks: Looks, data: dict[str, list[list]], tabs:
         return f'INDEX(TeamGames[team],{at})&" v "&INDEX(TeamGames[opponent],{at})&", "&INDEX(TeamGames[season],{at})&" week "&INDEX(TeamGames[week],{at})'
 
     def named(table_column: str, games: list, text: str, fine: str) -> F:
-        return F(f'IF(F{{r}}=0,"{fine}",{game_name(table_column)}&": {text}")',
+        return F(f'IFERROR(IF(F{{r}}=0,"{fine}",{game_name(table_column)}&": {text}"),"{fine}")',
                  "{1} v {2}, {3} week {4}: ".format(*games[0]) + text if games else fine)
 
     again = "Click Data > Refresh All again. If it stays, wait an hour."
