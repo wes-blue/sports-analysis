@@ -1,5 +1,5 @@
 // What each defense gives up per game to each position, in the latest regular season and the one before it. Rank 1 = gives up the
-// most; equal averages share a rank. Only two seasons are scored here, so this table costs a fraction of the others.
+// most; equal averages share a rank. Only two seasons are read here, so this table costs a fraction of the others.
 // Positions: QB, RB, WR, TE, K; OFF = those five together; DST = the other team's D/ST; ALL = OFF and DST.
 let
     Measures = {
@@ -7,7 +7,9 @@ let
         "rushing_tds", "carries", "receptions", "targets", "receiving_yards", "receiving_tds", "fg_made", "pat_made"
     },
     FirstSeason = About_Raw{0}[data_season] - 1,
-    Recent = Table.SelectRows(Games_Scored, each [season] >= FirstSeason and [season_type] = "REG"),
+    // The file has the newest season first, so reading stops after two seasons.
+    TwoSeasons = Table.FirstN(Games_Scored, each [season] >= FirstSeason),
+    Recent = Table.SelectRows(TwoSeasons, each [season_type] = "REG"),
     PerGame = Table.Buffer(
         Table.Group(
             Table.SelectColumns(Recent, {"season", "week", "team", "opponent", "venue", "position", "rules_id"} & Measures),

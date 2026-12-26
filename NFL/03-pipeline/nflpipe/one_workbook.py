@@ -1,7 +1,7 @@
 """``python -m nflpipe.one_workbook``: the one NFL workbook (roadmap 4.0), as far as stage 4 builds it.
 
-Tabs: ``My Scoring`` (the rules, editable), ``Checks``, then one tab per loaded query. The tabs of stage 5 go to the left of
-``My Scoring``: add them to ``FRONT_TABS`` and give their sheets to ``build_parts``.
+Tabs: the ones people read (``one_screens.py``), ``My Scoring`` (the rules, editable), ``Glossary``, ``Checks``, then one tab per
+loaded query and the hidden helper tab ``Lists``.
 
 The Power Query text is in ``pq/one/``. The file ships **filled** with the tables that ``one_tables.py`` calculates, a copy
 of those queries, so it can be read before the first refresh and in Protected View. The rules on ``My Scoring`` come from
@@ -35,14 +35,15 @@ FOLDER = "/NFL/04-data/workbook/"
 MAIN_BASE = REPOSITORY + "main" + FOLDER                                     # for the release
 TEST_BASE = REPOSITORY + "agents/pensive-noether-dxfoz6" + FOLDER            # until the release
 
-# Refresh All runs the queries one after another (False) or all at once (True). One after another, the first query, About,
-# is tiny and asks for access alone; with all at once, the others fail while Excel still shows the question.
-BACKGROUND_REFRESH = False
+# Refresh All waits for these queries before it goes on; the others then run in the background, all at once. About is tiny and
+# asks for access alone, so that the others do not fail while Excel still shows the question. In test workbook 1 every query ran in
+# the foreground, and Refresh All failed for some tables when a data tab was in front (owner's test, 2026-12-26).
+FOREGROUND = {"About"}
 
 STAGING = ["Games_Raw", "Schedule_Raw", "About_Raw", "My_Rules", "Games_Scored"]                       # connection only
 LOADED = ["About", "PlayerGames", "PlayerSeasons", "TeamGames", "DefenseRanks", "Upcoming"]            # refresh order
 DATA_TABS = ["PlayerGames", "PlayerSeasons", "TeamGames", "DefenseRanks", "Upcoming", "About"]         # tab order
-FRONT_TABS: list[str] = []                                                   # stage 5, left of My Scoring
+FRONT_TABS = ["Home", "Matchup", "Player Props", "Game Bets", "Players"]      # left of My Scoring; one_screens.py
 NAVIGATION = ["Home", "Matchup", "Player Props", "Game Bets", "Players", "My Scoring", "Glossary"]    # cells C1 to I1
 TITLE = "NFL workbook"
 COLUMN_TYPE = {tables.WHOLE: 3, tables.NUMBER: 5, tables.TEXT: 6, tables.DATE: 9}                     # Excel's codes
@@ -241,6 +242,7 @@ class Styles:
         self.borders = ["<border><left/><right/><top/><bottom/><diagonal/></border>"]
         self.formats: dict[str, int] = {}
         self.xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>']
+        self.extra_dxfs: list[str] = []                                      # conditional formats of one_screens.py, after DXFS
 
     @staticmethod
     def _font(size, color, bold=False, italic=False, underline=False) -> str:
@@ -270,14 +272,14 @@ class Styles:
     def xml(self) -> str:
         formats = "".join(f"<numFmt numFmtId=\"{i}\" formatCode={quoteattr(f)}/>" for f, i in self.formats.items())
         dxfs = "".join(f'<dxf><font><b/><color rgb="{c}"/></font>' + (f'<fill><patternFill><bgColor rgb="{b}"/></patternFill></fill>' if b else "") + "</dxf>"
-                       for c, b in DXFS)
+                       for c, b in DXFS) + "".join(self.extra_dxfs)
         return (f'{XML_DECL}<styleSheet xmlns="{NS_MAIN}">' + (f'<numFmts count="{len(self.formats)}">{formats}</numFmts>' if formats else "")
                 + f'<fonts count="{len(self.fonts)}">{"".join(self.fonts)}</fonts><fills count="{len(self.fills)}">{"".join(self.fills)}</fills>'
                 f'<borders count="{len(self.borders)}">{"".join(self.borders)}</borders>'
                 '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
                 f'<cellXfs count="{len(self.xfs)}">{"".join(self.xfs)}</cellXfs>'
                 '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
-                f'<dxfs count="{len(DXFS)}">{dxfs}</dxfs></styleSheet>')
+                f'<dxfs count="{len(DXFS) + len(self.extra_dxfs)}">{dxfs}</dxfs></styleSheet>')
 
 
 DXFS = [("FF8A2F00", "FFFBE3D6"), ("FFFFE699", None), ("FF8A2F00", None)]     # not OK; bar that asks for something; changed
@@ -391,6 +393,7 @@ class Looks:
         self.league = st(11, INK, border=bottom, h="center")
         self.count = st(11, INK, border=bottom, h="center", wrap=True, fmt="#,##0")
         self.day = st(11, INK, border=bottom, h="center", fmt="mmm d, yyyy")
+        self.limit = st(11, INK, border=bottom, h="center", fmt='"< "0" days"')
         self.back = st(10, LINK, underline=True, h="left", indent=1)
         self.ok = st(10, "FF1E5B1E", bold=True, fill="FFE2EFDA", border=bottom, h="center")
         self.help = st(10, GREY, border=bottom, h="left", wrap=True)
@@ -452,7 +455,9 @@ class ScoringTab(NamedTuple):
 def my_scoring(strings: rw.Strings, looks: Looks, lines: list[Line], tabs: list[str], number: str) -> ScoringTab:
     """The tab, its table ``tblRules`` and the names that other tabs use:
 
-    ``Rules_State``: 0 no data, 1 wrong box or overwritten league rules, 2 changed but not chosen, 3 not applied yet, 4 up to date.
+    ``Rules_State``: 0 no data, 1 wrong box or overwritten league rules, 2 changed but not chosen, 3 not applied yet or not all
+    tables refreshed, 4 up to date.
+    ``Tables_Old`` and ``Tables_OldNames``: the tables that a failed refresh left behind.
     ``Rules_Line1`` and ``Rules_Line2``: the two lines of the bar. ``Rules_Choice``: the yellow box.
     ``Rules_Id`` and ``Rules_LeagueId``: check numbers of the rules in use and of the league rules.
     ``Rules_Intact``: the league numbers, the hidden columns and the formulas of the table are as delivered.
@@ -535,6 +540,19 @@ def my_scoring(strings: rw.Strings, looks: Looks, lines: list[Line], tabs: list[
     span = lambda a: f"{a}{first}:{a}{last}"
     league_line = ("The league rules are in use, and all tabs are up to date", "Fantasy points on every tab are counted with the rules below.")
     scored = ("PlayerGames", "PlayerSeasons", "TeamGames", "DefenseRanks")
+    # A table is old if its data has an older time stamp than another table's, or if it is empty, or if only some of the four scored
+    # tables have the rules in use. If none of the four has them, the change is not applied yet, and no table is old for that reason.
+    filled = lambda t: f'ISNUMBER(INDEX({t}[{"data_season" if t == "About" else "season"}],1))'
+    stamp = lambda t: f"INDEX({t}[built_utc],1)"
+    others = [t for t in LOADED if t != "About"]
+    new = "(" + "+".join(f"IFERROR(--(INDEX({t}[rules_id],1)=K5),0)" for t in scored) + ")"
+    behind = {"About": "+".join(f"({stamp(t)}>{stamp('About')})" for t in others) + ">0"}
+    for t in others:
+        why = [f"{stamp(t)}<{stamp('About')}"] if t == "Upcoming" else [f"NOT({filled(t)})", f"{stamp(t)}<{stamp('About')}"]
+        if t in scored:
+            why.append(f"AND(M3>0,M3<{len(scored)},INDEX({t}[rules_id],1)<>K5)")
+        both = f"OR({','.join(why)})" if len(why) > 1 else why[0]
+        behind[t] = f"AND({filled(t)},{both})" if t == "Upcoming" else both
     applied = "AND(" + ",".join(f"INDEX({t}[rules_id],1)=K5" for t in scored) + ")"
     sums = lambda a: '&"|"&'.join(f'TEXT(SUMPRODUCT(ROUND({span(a)}*1000000,0){power}),"0")' for power in (*(f"*{span('N')}" * k for k in range(4)), f"*MOD(({span('N')}+64)^5,99991)"))
     formulas = "+".join(f"SUMPRODUCT(--_xlfn.ISFORMULA({span(a)}))" for a in "FOP")
@@ -545,22 +563,28 @@ def my_scoring(strings: rw.Strings, looks: Looks, lines: list[Line], tabs: list[
         ("Check number: rules in use", sums("O"), number, "Rules_Id"),
         ("Check number: league rules", sums("E"), number, "Rules_LeagueId"),
         ("Rules applied to all tables", f"IFERROR({applied},FALSE)", True, "Rules_Applied"),
-        ("State", f'IF(COUNT(PlayerGames[season])=0,0,IF(K3>0,1,IF(AND(Rules_Choice="{LEAGUE_CHOICE}",COUNTIF({span("F")},"changed")>0),2,IF(K7,4,3))))', 4, "Rules_State"),
+        ("State", f'IF(NOT({filled("PlayerGames")}),0,IF(K3>0,1,IF(M4>0,3,IF(AND(Rules_Choice="{LEAGUE_CHOICE}",COUNTIF({span("F")},"changed")>0),2,IF(K7,4,3)))))', 4, "Rules_State"),
         ("Bar, line 1", 'IF(K8=0,"There are no numbers in this workbook yet",IF(K8=1,IF(NOT(K11),"The league rules on My Scoring were overwritten",IF(K4="","Choose League rules or My own rules in the yellow box","Wrong or empty box: "&K4)),'
-                        'IF(K8=2,"Your changes are not in use: choose My own rules",IF(K8=3,"Changed, not applied yet: click Data > Refresh All",'
+                        'IF(K8=2,"Your changes are not in use: choose My own rules",IF(K8=3,IF(M4>0,"Not all tables were refreshed: click Data > Refresh All again (if Excel is still loading, wait)","Changed, not applied yet: click Data > Refresh All"),'
                         f'IF(Rules_Choice="{LEAGUE_CHOICE}","The league rules","Your own rules")&" are in use, and all tabs are up to date"))))', league_line[0], "Rules_Line1"),
         ("Bar, line 2", 'IF(K8=0,"Click Data > Refresh All. It takes a minute or two.",IF(K8=1,IF(NOT(K11),"Press Ctrl+Z, or get a new copy of this workbook. The tab Checks says more.",IF(K4="","Then click Data > Refresh All.","On My Scoring, type a number from -100 to 100, or 0 if the rule should not count.")),'
                         'IF(K8=2,IF(K7,"The league rules are chosen and applied. Your own numbers stay saved on My Scoring.","The league rules are chosen. To count with them again, click Data > Refresh All."),'
-                        'IF(K8=3,"Until then, all tabs show fantasy points counted with the old rules.","Fantasy points on every tab are counted with the rules "&IF(Rules_Choice="'
+                        'IF(K8=3,IF(M4>0,"Still old: "&M5&"- the numbers on the tabs do not fit together until then.","Until then, all tabs show fantasy points counted with the old rules."),"Fantasy points on every tab are counted with the rules "&IF(Rules_Choice="'
                         f'{LEAGUE_CHOICE}","below.","in the column My rule.")))))', league_line[1], "Rules_Line2"),
         ("League rules unchanged", f"IFERROR({intact},FALSE)", True, "Rules_Intact"),
     ]
     names = {"Rules_Choice": f"'{n}'!$B$4"}
-    for r, (label, formula, value, name) in enumerate(helpers, 3):
-        s.put(f"J{r}", label, looks.plain)
-        s.put(f"K{r}", F(formula, value), looks.plain)
-        if name:
-            names[name] = f"'{n}'!$K${r}"
+    more = [
+        ("Scored tables with the rules in use", new, len(scored), None),
+        ("Tables of an older refresh", "+".join(f"IFERROR(--({x}),0)" for x in behind.values()), 0, "Tables_Old"),
+        ("Their names", "&".join(f'IF(IFERROR({x},FALSE),"{t} ","")' for t, x in behind.items()), "", "Tables_OldNames"),
+    ]
+    for a, b, items in (("J", "K", helpers), ("L", "M", more)):
+        for r, (label, formula, value, name) in enumerate(items, 3):
+            s.put(f"{a}{r}", label, looks.plain)
+            s.put(f"{b}{r}", F(formula, value), looks.plain)
+            if name:
+                names[name] = f"'{n}'!${b}${r}"
     s.span("B", "U", 2, F("Rules_Line1&CHAR(10)&Rules_Line2", "\n".join(league_line)), looks.bar)
 
     s.conditions = [(f"B2:U2", "Rules_State<4", BAR_ASKS), (f"D{first}:D{last}", f"$P{first}=1", BAD), (f"F{first}:F{last}", f'$F{first}<>""', CHANGED)]
@@ -578,7 +602,7 @@ def my_scoring(strings: rw.Strings, looks: Looks, lines: list[Line], tabs: list[
     columns = "".join(f'<tableColumn id="{i}" name={quoteattr(c)}/>' for i, c in enumerate(RULE_COLUMNS, 1))
     table = (f'{XML_DECL}<table xmlns="{NS_MAIN}" id="1" name="tblRules" displayName="tblRules" ref="B{HEAD_ROW}:P{last}" totalsRowShown="0">'
              f'<tableColumns count="{len(RULE_COLUMNS)}">{columns}</tableColumns></table>')
-    return ScoringTab(s.xml(selected=not FRONT_TABS, active="B4"), table, names)
+    return ScoringTab(s.xml(selected=tabs[0] == n, active="B4"), table, names)
 
 
 # ---------------------------------------------------------------- Checks
@@ -600,9 +624,7 @@ def checks(strings: rw.Strings, looks: Looks, data: dict[str, list[list]], tabs:
     differ = sum(abs(a - b) > 0.004 for a, b in zip(column("PlayerGames", "fantasy_points"), column("PlayerGames", "published_points")))
     in_both = len(data["TeamGames"]) / 2 + len(data["Upcoming"])
     others = [t for t in LOADED if t != "About"]
-    is_old = lambda t: f'AND(COUNT({t}[season])>0,INDEX({t}[built_utc],1)<>INDEX(About[built_utc],1))'
     old = [t for t in others if data[t] and column(t, "built_utc")[0] != about.get("built_utc")]
-    old_names = "&".join(f'IF({is_old(t)},"{t} ","")' for t in others)
     finals = "COUNTIFS(TeamGames[gameday],INDEX(About[last_gameday],1),TeamGames[game_type],\"CON\")>0"
     pause = any(a == about.get("last_gameday") and b == "CON" for a, b in zip(column("TeamGames", "gameday"), column("TeamGames", "game_type")))
     loaded = sum(1 for t in LOADED if t != "Upcoming" and data[t])
@@ -621,10 +643,10 @@ def checks(strings: rw.Strings, looks: Looks, data: dict[str, list[list]], tabs:
          "INDEX(About[player_rows],1)", about.get("player_rows", 0), "F{r}=G{r}", again),
         ("Games in the schedule file", "INDEX(About[schedule_rows],1)", about.get("schedule_rows", 0),
          "INDEX(About[game_rows],1)", about.get("game_rows", 0), "F{r}=G{r}", again),
-        ("Tables with data", "+".join(f"(COUNT({t}[{'data_season' if t == 'About' else 'season'}])>0)" for t in LOADED if t != "Upcoming"), loaded,
+        ("Tables with data", "+".join(f"ISNUMBER(INDEX({t}[{'data_season' if t == 'About' else 'season'}],1))" for t in LOADED if t != "Upcoming"), loaded,
          None, len(LOADED) - 1, "F{r}=G{r}", again),
-        ("Tables left over from an earlier refresh", "+".join(f"IF({is_old(t)},1,0)" for t in others), len(old), None, 0, "F{r}=G{r}",
-         F(f'IF(F{{r}}=0,"{again}","Old: "&{old_names}&"- click Data > Refresh All again.")',
+        ("Tables left over from an earlier refresh", "Tables_Old", len(old), None, 0, "F{r}=G{r}",
+         F(f'IF(F{{r}}=0,"{again}","Old: "&Tables_OldNames&"- click Data > Refresh All again.")',
            "Old: " + "".join(t + " " for t in old) + "- click Data > Refresh All again." if old else again)),
         ("Games of the schedule found in TeamGames or Upcoming", "COUNT(TeamGames[season])/2+COUNT(Upcoming[season])", in_both,
          "INDEX(About[schedule_rows],1)", about.get("schedule_rows", 0), "F{r}=G{r}", again),
@@ -635,8 +657,7 @@ def checks(strings: rw.Strings, looks: Looks, data: dict[str, list[list]], tabs:
         ("League rules on My Scoring unchanged", 'IF(Rules_Intact,"yes","no")', "yes", None, "yes", "F{r}=G{r}",
          "Something was pasted over them, or a row was deleted. Press Ctrl+Z, or write down your own numbers from the column My rule and get a new copy of this workbook."),
         ("Latest game in the data", "INDEX(About[last_gameday],1)", about.get("last_gameday"),
-         f'"less than "&IF({finals},{BEFORE_SUPER_BOWL},{MAX_AGE_DAYS})&" days old"', f"less than {BEFORE_SUPER_BOWL if pause else MAX_AGE_DAYS} days old",
-         f"TODAY()-F{{r}}<IF({finals},{BEFORE_SUPER_BOWL},{MAX_AGE_DAYS})", "Click Data > Refresh All. From February to August there are no games, so then this is normal."),
+         f"IF({finals},{BEFORE_SUPER_BOWL},{MAX_AGE_DAYS})", BEFORE_SUPER_BOWL if pause else MAX_AGE_DAYS, "TODAY()-F{r}<G{r}", "Click Data > Refresh All. From February to August there are no games, so then this is normal."),
         ("Teams with a game this season", f"COUNTIFS(TeamGames[games_ago],1,TeamGames[season],{season})", teams, None, 32, "F{r}=G{r}",
          "Normal in the first week of a season. Otherwise, refresh again."),
         ("Past games without a score", "(ROWS(TeamGames[season])-COUNT(TeamGames[points_for]))/2", len(no_score) // 2, None, 0, "F{r}=G{r}",
@@ -658,7 +679,7 @@ def checks(strings: rw.Strings, looks: Looks, data: dict[str, list[list]], tabs:
         s.put(f"B{r}", F(f'IF(IFERROR({good.format(r=r)},FALSE),"OK","LOOK")', "OK" if fine else "LOOK"), looks.ok)
         s.span("C", "E", r, text, looks.text_wrap)
         s.put(f"F{r}", F(found, value if value is not None else ""), looks.day if "gameday" in found else looks.count)
-        s.put(f"G{r}", F(expected, expected_value) if expected else expected_value, looks.count)
+        s.put(f"G{r}", F(expected, expected_value) if expected else expected_value, looks.limit if "gameday" in found else looks.count)
         help_text = todo.value if isinstance(todo, F) else todo
         s.span("H", "I", r, F(todo.text.format(r=r), todo.value) if isinstance(todo, F) else todo, looks.help)
         s.heights[r] = 76 if len(help_text) > 130 else 46 if isinstance(todo, F) or len(help_text) > 70 else 31
@@ -673,12 +694,12 @@ def checks(strings: rw.Strings, looks: Looks, data: dict[str, list[list]], tabs:
     for title, items in (
         ("The first refresh on a computer", (
             "Yellow bar at the top? Click Enable Editing, then Enable Content.",
-            "Click Data > Refresh All. Excel is busy for a minute or two; do not click while it works.",
+            "Click Data > Refresh All. Wait until the line at the bottom of Excel no longer shows a refresh.",
             f"Asked how to connect to {HOST}? Choose Anonymous, then Connect. No password needed.",
             "Asked about privacy? Choose Public in every line, then Save.")),
         ("If a refresh fails", (
             "Read the message. If it names a rule, correct that rule on My Scoring.",
-            "Otherwise click Data > Refresh All once more.",
+            "Otherwise wait until Excel has finished, then click Data > Refresh All once more.",
             "Still an error? Close without saving and open the file again: the old numbers are still there.")),
     ):
         s.span("B", "I", r, title, looks.section)
@@ -761,17 +782,21 @@ def mashup(base: str, counts: dict[str, int]) -> bytes:
 
 
 # ---------------------------------------------------------------- the package
-def build_parts(config: Config, files: tables.Files | None, base: str = TEST_BASE) -> dict[str, bytes | str]:
-    """Every part of the file. ``files=None`` gives a workbook without data, whose bar asks for a refresh."""
+def build_parts(config: Config, files: tables.Files | None, base: str = TEST_BASE, with_screens: bool = True) -> dict[str, bytes | str]:
+    """Every part of the file. ``files=None`` gives a workbook without data, whose bar asks for a refresh.
+
+    ``with_screens=False`` leaves out the tabs of ``one_screens.py``: a small file to test the refresh with.
+    """
     lines = rule_lines(config)
     rules = rules_in_use(lines)
     data = tables.build(files, rules) if files else {t: [] for t in LOADED}
     strings, st = rw.Strings(), Styles()
     looks = Looks(st)
-    tabs = [*FRONT_TABS, "My Scoring", "Checks", *DATA_TABS]
+    tabs = [*FRONT_TABS, "My Scoring", "Glossary", "Checks", *DATA_TABS, "Lists"] if with_screens else ["My Scoring", "Checks", *DATA_TABS]
     number = tables.rules_id(rules)
     scoring = my_scoring(strings, looks, lines, tabs, number)
-    sheet_of = {t: i for i, t in enumerate(tabs, 1)}                         # part number, sheetId and rId
+    part_order = ["My Scoring", "Checks", *DATA_TABS]
+    sheet_of = {t: i for i, t in enumerate(part_order + [t for t in tabs if t not in part_order], 1)}       # part number, sheetId and rId
     main = "application/vnd.openxmlformats-officedocument.spreadsheetml."
     parts: dict[str, bytes | str] = {}
     types = [("/xl/workbook.xml", main + "sheet.main+xml"), ("/xl/styles.xml", main + "styles+xml"), ("/xl/sharedStrings.xml", main + "sharedStrings+xml"),
@@ -792,11 +817,23 @@ def build_parts(config: Config, files: tables.Files | None, base: str = TEST_BAS
 
     add_table(add_sheet("My Scoring", scoring.xml), 1, scoring.table)
     add_sheet("Checks", checks(strings, looks, data, tabs))
-    names = {n: f'<definedName name="{n}">{ref}</definedName>' for n, ref in scoring.names.items()}
+    from . import one_screens                                                # here, because it uses this module
+
+    screens = one_screens.build(strings, st, looks, tabs, data) if with_screens else one_screens.Built({}, {}, {}, {})
+    for tab, xml in screens.sheets.items():
+        rels_path = add_sheet(tab, xml)
+        if tab in screens.drawings:
+            n = sum("/drawings/drawing" in p for p, _ in types) + 1
+            parts[rels_path] = rw.rels([("rId1", NS_REL + "/drawing", f"../drawings/drawing{n}.xml")])
+            parts[f"xl/drawings/_rels/drawing{n}.xml.rels"] = rw.rels([("rId1", NS_REL + "/chart", f"../charts/chart{n}.xml")])
+            parts[f"xl/drawings/drawing{n}.xml"], parts[f"xl/charts/chart{n}.xml"] = screens.drawings[tab]
+            types += [(f"/xl/drawings/drawing{n}.xml", "application/vnd.openxmlformats-officedocument.drawing+xml"),
+                      (f"/xl/charts/chart{n}.xml", "application/vnd.openxmlformats-officedocument.drawingml.chart+xml")]
+    names = {n: f'<definedName name="{n}">{escape(ref)}</definedName>' for n, ref in {**scoring.names, **screens.names}.items()}
     connections = []
     for cid, q in enumerate(LOADED + STAGING, 1):
         loaded = q in LOADED
-        how = ('refreshedVersion="8"' + ' background="1"' * BACKGROUND_REFRESH + ' saveData="1"') if loaded else 'refreshedVersion="0" background="1"'
+        how = ('refreshedVersion="8"' + ' background="1"' * (q not in FOREGROUND) + ' saveData="1"') if loaded else 'refreshedVersion="0" background="1"'
         connections.append(f'<connection id="{cid}" keepAlive="1" name="Query - {q}" description="Connection to the \'{q}\' query in the workbook." type="5" {how}>'
                            f'<dbPr connection="Provider=Microsoft.Mashup.OleDb.1;Data Source=$Workbook$;Location={q};Extended Properties=&quot;&quot;" command="SELECT * FROM [{q}]"/></connection>')
         if not loaded:
@@ -816,7 +853,7 @@ def build_parts(config: Config, files: tables.Files | None, base: str = TEST_BAS
     parts["xl/connections.xml"] = f'{XML_DECL}<connections xmlns="{NS_MAIN}">{"".join(connections)}</connections>'
     parts["xl/styles.xml"], parts["xl/sharedStrings.xml"] = st.xml(), strings.xml()
     parts["xl/workbook.xml"] = (f'{XML_DECL}<workbook xmlns="{NS_MAIN}" xmlns:r="{NS_REL}"><workbookPr/><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="28800" windowHeight="15000" activeTab="0"/></bookViews><sheets>'
-                                + "".join(f'<sheet name="{t}" sheetId="{i}" r:id="rId{i}"/>' for t, i in sheet_of.items()) + "</sheets><definedNames>"
+                                + "".join(f'<sheet name="{t}" sheetId="{sheet_of[t]}"{" state=" + chr(34) + "hidden" + chr(34) if t == "Lists" else ""} r:id="rId{sheet_of[t]}"/>' for t in tabs) + "</sheets><definedNames>"
                                 + "".join(names[n] for n in sorted(names, key=str.lower)) + '</definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>')
     parts["xl/_rels/workbook.xml.rels"] = rw.rels([(f"rId{i}", NS_REL + "/worksheet", f"worksheets/sheet{i}.xml") for i in sheet_of.values()]
         + [("rId101", NS_REL + "/styles", "styles.xml"), ("rId102", NS_REL + "/sharedStrings", "sharedStrings.xml"),
@@ -831,21 +868,22 @@ def build_parts(config: Config, files: tables.Files | None, base: str = TEST_BAS
     return parts
 
 
-def build(out: Path, data_dir: Path | None, config_dir: Path, base: str = TEST_BASE) -> int:
+def build(out: Path, data_dir: Path | None, config_dir: Path, base: str = TEST_BASE, with_screens: bool = True) -> int:
     files = tables.read_files(data_dir) if data_dir else None
-    return rw.write_package(out, build_parts(load_config(config_dir), files, base))
+    return rw.write_package(out, build_parts(load_config(config_dir), files, base, with_screens))
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="python -m nflpipe.one_workbook", description="Write the one NFL workbook: My Scoring, Checks and the data tabs.")
+    parser = argparse.ArgumentParser(prog="python -m nflpipe.one_workbook", description="Write the one NFL workbook.")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--data", type=Path, default=PROJECT / "04-data" / "workbook", help="folder with player_games.csv.gz, games.csv and about.csv")
     parser.add_argument("--config", type=Path, default=PROJECT / "02-config")
     parser.add_argument("--base", default=TEST_BASE, help="web address of the folder that Excel reads")
     parser.add_argument("--empty", action="store_true", help="without data: the first refresh fills the file")
+    parser.add_argument("--without-screens", action="store_true", help="only My Scoring, Checks and the data tabs, to test the refresh")
     args = parser.parse_args(argv)
     try:
-        size = build(args.out, None if args.empty else args.data, args.config, args.base)
+        size = build(args.out, None if args.empty else args.data, args.config, args.base, not args.without_screens)
     except (ExportError, tables.DataError, OSError) as exc:
         print(f"nflpipe one_workbook: error: {exc}", file=sys.stderr)
         return 1

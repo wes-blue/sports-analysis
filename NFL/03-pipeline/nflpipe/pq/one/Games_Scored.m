@@ -3,8 +3,8 @@
 let
     Raw = Games_Raw,
     Rules = List.Buffer(Table.ToRecords(My_Rules)),
-    Names = List.Buffer(Table.ColumnNames(Raw)),
-    Unknown = List.Difference(List.Distinct(List.Transform(Rules, each [statistic])), Names),
+    Statistics = List.Distinct(List.Transform(Rules, each [statistic])),
+    Unknown = List.Difference(Statistics, Table.ColumnNames(Raw)),
     Known =
         if List.IsEmpty(Unknown) then
             Raw
@@ -15,9 +15,35 @@ let
                     "The file player_games.csv.gz has no column """ & Unknown{0}
                         & """. This workbook is too old for the data: download the newest workbook."
                 ),
+    // Only the columns that the other queries show and the statistics of the rules in use.
+    Shown = {
+        "season", "week", "season_type", "player_id", "player", "position", "team", "opponent", "venue", "passing_yards",
+        "passing_tds", "passing_interceptions", "completions", "attempts", "rushing_yards", "rushing_tds", "carries", "receptions",
+        "targets", "receiving_yards", "receiving_tds", "fumbles_lost_total", "fg_made", "fg_missed", "pat_made", "pat_missed",
+        "dst_sacks", "dst_interceptions", "dst_fumble_recoveries", "dst_points_allowed", "dst_yards_allowed", "published_points"
+    },
+    Needed = Table.SelectColumns(
+        Known, List.Select(Table.ColumnNames(Raw), each List.Contains(Shown, _) or List.Contains(Statistics, _))
+    ),
+    Names = List.Buffer(Table.ColumnNames(Needed)),
+    Width = List.Count(Names),
+    // A cell that is empty or cannot be read stops the refresh. It never becomes a silent blank.
+    Complete = (values as list) as logical => List.NonNullCount(values) = Width and not List.Contains(values, ""),
+    Checked = Table.SelectRows(
+        Needed,
+        each
+            if (try Complete(Record.FieldValues(_)) otherwise false) then
+                true
+            else
+                error
+                    Error.Record(
+                        "NFL data",
+                        "The file player_games.csv.gz has an empty or unreadable cell. Wait an hour, then click Data > Refresh All again. The old numbers stay until a refresh works."
+                    )
+    ),
     // Points or yards allowed that are not known yet are -1 in the file. They become blank, and no rule counts a blank.
     AllowedColumns = List.Select(Names, each Text.EndsWith(_, "_allowed") or Text.Contains(_, "_allowed_")),
-    Blanked = Table.ReplaceValue(Known, -1, null, Replacer.ReplaceValue, AllowedColumns),
+    Blanked = Table.ReplaceValue(Checked, -1, null, Replacer.ReplaceValue, AllowedColumns),
     // The tab My Scoring calculates the same check numbers (Rules_Id). If they differ, a change is not applied yet. Four sums, with
     // the weights 1, n, n*n and n*n*n: two sets that differ in one to four rules can never give the same four sums. The fifth sum,
     // with irregular weights, tells apart sets that differ in more rules.

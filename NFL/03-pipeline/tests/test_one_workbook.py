@@ -489,7 +489,7 @@ def small(files):
 @pytest.fixture(scope="module")
 def package(small, config, tmp_path_factory):
     path = tmp_path_factory.mktemp("one") / "book.xlsx"
-    book.rw.write_package(path, book.build_parts(config, small))
+    book.rw.write_package(path, book.build_parts(config, small, with_screens=False))
     return path
 
 
@@ -511,7 +511,7 @@ def mashup_of(parts: dict[str, bytes]) -> tuple[str, str]:
 
 
 def test_the_same_input_gives_the_same_bytes(package, small, config, tmp_path):
-    book.rw.write_package(tmp_path / "again.xlsx", book.build_parts(config, small))
+    book.rw.write_package(tmp_path / "again.xlsx", book.build_parts(config, small, with_screens=False))
     assert (tmp_path / "again.xlsx").read_bytes() == package.read_bytes()
 
 
@@ -537,8 +537,9 @@ def test_the_queries_and_their_connections(package, small):
     entries = {(k or "").removeprefix("Section1/"): v for k, v in entries.items()}
     connections = {c.get("id"): c for c in ElementTree.fromstring(parts["xl/connections.xml"])}
     assert [c.get("name") for c in connections.values()] == ["Query - " + q for q in book.LOADED + book.STAGING]
-    for c in connections.values():                                           # loaded queries refresh one after another
-        assert (c.get("background") == "1") == (c.get("name")[8:] in book.STAGING or book.BACKGROUND_REFRESH)
+    assert book.LOADED[0] == "About"
+    for c in connections.values():                                           # About first and alone, then the others together
+        assert (c.get("background") == "1") == (c.get("name") != "Query - About")
     built = tables.build(small, book.rules_in_use(book.rule_lines(load_config(CONFIG))))
     for q in book.STAGING:
         assert entries[q]["FillObjectType"] == "sConnectionOnly" and entries[q]["FillEnabled"] == "l0"
@@ -550,7 +551,7 @@ def test_the_queries_and_their_connections(package, small):
 def test_tables_names_and_sheets_fit_together(package):
     openpyxl = pytest.importorskip("openpyxl")
     wb = openpyxl.load_workbook(package)
-    assert wb.sheetnames == [*book.FRONT_TABS, "My Scoring", "Checks", *book.DATA_TABS]
+    assert wb.sheetnames == ["My Scoring", "Checks", *book.DATA_TABS]
     for q in book.LOADED:
         ws = wb[q]
         assert not ws.protection.sheet and list(ws.tables) == [q]
@@ -561,14 +562,14 @@ def test_tables_names_and_sheets_fit_together(package):
     assert [c.value for c in ws[f"B{first}:P{first}"][0]] == book.RULE_COLUMNS
     assert not [m for m in ws.merged_cells.ranges if m.min_row <= int(last) and m.max_row >= int(first) and m.min_col <= 16], "no merged cell in the table"
     assert all(ws.column_dimensions["J"].hidden for _ in "J")
-    for name in ("Rules_Choice", "Rules_Id", "Rules_LeagueId", "Rules_State", "Rules_Line1", "Rules_Line2", "Rules_Applied", "Rules_Intact"):
+    for name in ("Rules_Choice", "Rules_Id", "Rules_LeagueId", "Rules_State", "Rules_Line1", "Rules_Line2", "Rules_Applied", "Rules_Intact", "Tables_Old", "Tables_OldNames"):
         assert name in wb.defined_names
     for a in ("My Scoring", "Checks"):
         assert all(h.location.split("!")[0].strip("'") in wb.sheetnames for h in wb[a]._hyperlinks), "no link to a tab that is not there"
 
 
 def test_an_empty_workbook_claims_nothing(config):
-    parts = book.build_parts(config, None)
+    parts = book.build_parts(config, None, with_screens=False)
     assert "up to date\n" not in parts["xl/worksheets/sheet1.xml"] and "<f>" in parts["xl/worksheets/sheet1.xml"]
     for i in (1, 2):
         assert not re.search(r"</f><v>", parts[f"xl/worksheets/sheet{i}.xml"])
@@ -650,7 +651,7 @@ def test_checks_names_old_tables_and_missing_games(small, config, tmp_path, monk
     (tmp_path / "in").mkdir()
     for name, files, build in (("old", small, partly_old), ("open", open_game, real)):
         monkeypatch.setattr(tables, "build", build)
-        book.rw.write_package(tmp_path / f"{name}.xlsx", book.build_parts(config, files))
+        book.rw.write_package(tmp_path / f"{name}.xlsx", book.build_parts(config, files, with_screens=False))
         variant(tmp_path / f"{name}.xlsx", tmp_path / "in" / f"{name}.xlsx", {})
     subprocess.run([shutil.which("soffice"), f"-env:UserInstallation={(tmp_path / 'profile').as_uri()}", "--headless", "--convert-to", "xlsx", "--outdir", str(tmp_path / "out"),
                     *(str(tmp_path / "in" / f"{n}.xlsx") for n in ("old", "open"))], check=True, capture_output=True, timeout=600)
@@ -667,3 +668,61 @@ def test_checks_names_old_tables_and_missing_games(small, config, tmp_path, monk
         assert missing["Tables left over from an earlier refresh"][0] == missing["Games of the schedule found in TeamGames or Upcoming"][0] == "OK"
         where = "{} v {}, ".format(*sorted((game['away'], game['home']))) + f"{season} week {week}: "
         assert missing["Past games without a score"][0] == "LOOK" and missing["Past games without a score"][2] == where + "the schedule has no score yet. Refresh again in a day or two."
+
+
+@pytest.mark.skipif(not shutil.which("soffice"), reason="LibreOffice (soffice) is not installed")
+def test_the_bar_says_when_a_table_was_not_refreshed(package, small, lines, tmp_path):
+    """Every table in turn keeps its old rows: after new data (older time stamp) and after a changed rule (older check numbers)."""
+    openpyxl = pytest.importorskip("openpyxl")
+    row = {c.value: c.row for c in openpyxl.load_workbook(package)["My Scoring"]["B"] if c.value}
+    changed = tables.rules_id(book.rules_in_use(lines, {"Catch (reception)": 0.5}))
+    own = {"B4": "My own rules", f"D{row['Catch (reception)']}": 0.5}
+    scored = [t for t in book.LOADED if "rules_id" in tables.COLUMNS[t]]
+    tabs = ["My Scoring", "Checks", *book.DATA_TABS]
+
+    def first_row(parts, table, column, value):
+        name = f"xl/worksheets/sheet{tabs.index(table) + 1}.xml"
+        cell = col_letter(tables.COLUMNS[table].index(column) + 1) + "2"
+        text, n = re.subn(rf'<c r="{cell}"[^>]*?(?:/>|>.*?</c>)', "" if value is None else f'<c r="{cell}" t="inlineStr"><is><t>{value}</t></is></c>', parts[name].decode(), count=1)
+        assert n == 1
+        parts[name] = text.encode()
+
+    again, waiting = "Not all tables were refreshed: click Data > Refresh All again", "Changed, not applied yet"
+    old = "2026-01-01T00:00:00Z"
+    cases = {f"data {t}": ({}, [(t, "built_utc", old)], again, t) for t in book.LOADED}
+    cases |= {f"rules {t}": (own, [(x, "rules_id", changed) for x in scored if x != t], again, t) for t in scored}
+    cases |= {f"empty {t}": ({}, [(t, "season", None)], again, t) for t in ("PlayerSeasons", "TeamGames", "DefenseRanks")}
+    cases["all applied"] = (own, [(x, "rules_id", changed) for x in scored], "Your own rules are in use", "")
+    cases["none applied"] = (own, [], waiting, "")
+    cases["all others old"] = ({}, [(t, "built_utc", old) for t in book.LOADED if t != "About"], again, " ".join(t for t in book.LOADED if t != "About"))
+    cases["one applied, league chosen"] = ({f"D{row['Catch (reception)']}": 0.5}, [("PlayerGames", "rules_id", changed)], again, "PlayerGames")
+    (tmp_path / "in").mkdir()
+    for i, (cells, edits, _, _) in enumerate(cases.values()):
+        parts = parts_of(variant(package, tmp_path / "in" / f"{i}.xlsx", cells))
+        for edit in edits:
+            first_row(parts, *edit)
+        book.rw.write_package(tmp_path / "in" / f"{i}.xlsx", parts)
+    subprocess.run([shutil.which("soffice"), f"-env:UserInstallation={(tmp_path / 'profile').as_uri()}", "--headless", "--convert-to", "xlsx", "--outdir", str(tmp_path),
+                    *(str(tmp_path / "in" / f"{i}.xlsx") for i in range(len(cases)))], check=True, capture_output=True, timeout=600)
+    for i, (name, (_, _, bar, tables_old)) in enumerate(cases.items()):
+        wb = openpyxl.load_workbook(tmp_path / f"{i}.xlsx", data_only=True, read_only=True)
+        got = {c.coordinate: c.value for r in wb["My Scoring"].iter_rows(max_row=11) for c in r if c.value is not None}
+        assert got["B2"].startswith(bar), name
+        assert (got["M4"], (got.get("M5") or "").split()) == (len(tables_old.split()), tables_old.split()), name
+        assert got["K8"] == (4 if name == "all applied" else 3), name
+
+
+def test_the_player_file_has_the_newest_season_first(files):
+    """DefenseRanks stops reading after two seasons (CONTRACTS.md, player_games.csv.gz: newest first)."""
+    seasons = [v[files.names.index("season")] for v in files.games]
+    assert seasons == sorted(seasons, reverse=True)
+    assert "Table.FirstN(Games_Scored, each [season] >= FirstSeason)" in code("DefenseRanks")
+
+
+def test_the_check_of_the_cells_covers_every_column_that_is_shown():
+    named = lambda text, start: re.findall(r'"([^"]+)"', re.search(start + r" = \{(.*?)\}", text, re.S)[1])
+    raw, scored = code("Games_Raw"), code("Games_Scored")
+    shown = named(scored, "Shown")
+    assert shown == named(raw, "WholeColumns") + named(raw, "TextColumns") + named(raw, "NamedColumns")
+    used = {c for t in ("PlayerGames", "PlayerSeasons", "DefenseRanks") for c in tables.COLUMNS[t]} & set(shown)
+    assert set(tables.TOTALS) | set(tables.MEASURES[1:]) <= used <= set(shown)

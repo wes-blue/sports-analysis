@@ -1,5 +1,5 @@
 // Reads the statistics file: one row per player game or D/ST game, newest first, no scoring. Connection only.
-// Every problem stops the refresh with a message. A cell that cannot be read never becomes a silent blank.
+// Every problem stops the refresh with a message. Games_Scored checks the cells: only those that are used, so that no work is wasted.
 let
     Base = "@BASE@",
     FileName = "player_games.csv.gz",
@@ -36,23 +36,12 @@ let
                         & """. This workbook is too old for the data: download the newest workbook."
                 ),
     NumberColumns = List.Difference(Table.ColumnNames(Complete), WholeColumns & TextColumns),
-    // An empty cell is an empty text here. As a blank, the check below finds it.
-    Blanks = Table.ReplaceValue(Complete, "", null, Replacer.ReplaceValue, TextColumns),
     Typed = Table.TransformColumnTypes(
-        Blanks,
+        Complete,
         List.Transform(WholeColumns, each {_, Int64.Type})
             & List.Transform(TextColumns, each {_, type text})
             & List.Transform(NumberColumns, each {_, type number}),
         "en-US"
-    ),
-    Width = List.Count(Table.ColumnNames(Complete)),
-    Checked = Table.SelectRows(
-        Typed,
-        each
-            if (try List.NonNullCount(Record.FieldValues(_)) otherwise 0) = Width then
-                true
-            else
-                error Error.Record("NFL data", "The file " & FileName & " has an empty or unreadable cell. " & Later)
     )
 in
-    Checked
+    Typed

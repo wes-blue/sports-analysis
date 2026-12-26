@@ -9,7 +9,7 @@ let
     Built = About_Raw{0}[built_utc],
     Positions = {"QB", "RB", "WR", "TE", "K", "DST"},
     ByPosition = Table.Group(
-        Games_Scored,
+        Table.SelectColumns(Games_Scored, {"season", "week", "team", "rules_id", "position", "fantasy_points"}),
         {"season", "week", "team", "rules_id", "position"},
         {{"points", each Number.Round(List.Sum([fantasy_points]), 2, RoundingMode.AwayFromZero), type number}}
     ),

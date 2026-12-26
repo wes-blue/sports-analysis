@@ -1,0 +1,445 @@
+"""The designed tabs of the one workbook: every formula against ``screens_oracle``, which calculates the same cells without formulas.
+
+Two calculators work out the formulas: ``one_screens.Calculator``, which also fills the stored values of the file, and LibreOffice.
+The worlds below change the published files to reach the states that today's data does not show: week 2, the time between two
+seasons, playoffs, games without a line, and more.
+"""
+
+from __future__ import annotations
+
+import random
+import re
+import shutil
+import subprocess
+import zipfile
+from datetime import date
+from pathlib import Path
+from xml.etree import ElementTree
+
+import pytest
+
+import screens_oracle as oracle
+from nflpipe import one_screens as screens, one_tables as tables, one_workbook as book
+from nflpipe.config import load_config
+from nflpipe.export_xlsx import col_letter
+
+NFL = Path(__file__).resolve().parents[2]
+BOXES = {"game": ("Matchup", "B4"), "away": ("Matchup", "C4"), "home": ("Matchup", "E4"), "where": ("Matchup", "G4"), "show": ("Matchup", "H29"),
+         "prop_team": ("Player Props", "B4"), "prop_player": ("Player Props", "C4"), "prop_stat": ("Player Props", "E4"), "prop_line": ("Player Props", "G4"),
+         "prop_opponent": ("Player Props", "H4"), "bet_game": ("Game Bets", "B4"), "team": ("Players", "B4"), "position": ("Players", "C4"),
+         "player": ("Players", "E4"), "season": ("Players", "G4")}
+OWN, NEUTRAL, SAME, NEXT = "Any two teams", "Neutral site", "Same game as on Matchup", "Next opponent"
+VIEWS = ["Home", "Matchup", "Player Props", "Game Bets", "Players", "Glossary"]
+
+
+# ---------------------------------------------------------------- the worlds
+@pytest.fixture(scope="module")
+def files():
+    if not (NFL / "04-data" / "workbook" / "player_games.csv.gz").exists():
+        pytest.skip("04-data/workbook/ is not published yet")
+    return tables.read_files(NFL / "04-data" / "workbook")
+
+
+@pytest.fixture(scope="module")
+def rules():
+    return book.rules_in_use(book.rule_lines(load_config(NFL / "02-config")))
+
+
+def until(files, season: int, week: int, coming: bool = True, **changes):
+    """The files as they were after a week. ``coming``: the rest of the schedule was known."""
+    at = {n: i for i, n in enumerate(files.names)}
+    done = lambda s, w: (s, w) <= (season, week)
+    games = [v for v in files.games if done(v[at["season"]], v[at["week"]])]
+    schedule = [g if done(g["season"], g["week"]) else {**g, "away_score": None, "home_score": None, **changes}
+                for g in files.schedule if done(g["season"], g["week"]) or coming and g["season"] <= season + (week >= 22)]
+    last = max(g["gameday"] for g in schedule if done(g["season"], g["week"]))
+    built = date.fromordinal(last.toordinal() + 1)
+    return files._replace(games=games, schedule=schedule, about={**files.about, "data_season": season, "data_week": week, "last_gameday": last, "built_utc": f"{built}T15:00:00Z"})
+
+
+def odd_games(files):
+    """The coming games in every form that can happen: no line, spread 0, neutral site, no date, no time, every kind of roof."""
+    forms = [{"away_spread": None, "home_spread": None, "total_line": None, "roof": None}, {"away_spread": 0, "home_spread": 0, "total_line": 44, "roof": "dome"},
+             {"neutral": 1, "away_spread": 7, "home_spread": -7, "roof": "closed"}, {"gametime": None, "roof": "open", "total_line": None},
+             {"gameday": None, "gametime": None}, {"away_rest": None}]
+    todo = iter(forms)
+    out = [{**g, **next(todo, {})} if g["away_score"] is None and g["week"] == 16 else g for g in files.schedule]
+    return files._replace(schedule=out)
+
+
+@pytest.fixture(scope="module")
+def worlds(files, rules):
+    latest, week = files.about["data_season"], files.about["data_week"]
+    make = {"today": lambda: files, "odd games": lambda: odd_games(files), "week 2": lambda: until(files, latest, 2), "before week 1": lambda: until(files, latest - 1, 22),
+            "no coming games": lambda: until(files, latest - 1, 22, coming=False), "playoffs": lambda: until(files, latest - 1, 19), "week off": lambda: until(files, latest, 6)}
+    assert week > 6
+    built: dict[str, tuple] = {}
+
+    def world(name: str):
+        if name not in built:
+            data = tables.build(make[name](), rules)
+            built[name] = data, oracle.World(data, tables.COLUMNS, date.fromisoformat(data["About"][0][3][:10]))
+        return built[name]
+    return world
+
+
+@pytest.fixture(scope="module")
+def tabs(worlds):
+    """The designed tabs, and a check of all their formulas for one choice in one world."""
+    data, _ = worlds("today")
+    styles = book.Styles()
+    made = screens.Screens(book.rw.Strings(), styles, book.Looks(styles), [*book.FRONT_TABS, "My Scoring", "Glossary", "Checks"], data)
+    made.loaded = "today"
+    return made
+
+
+def constant(formula: str) -> bool:
+    return re.fullmatch(r'(?:"[^"]*"|&|CHAR\(10\))*', formula) is not None
+
+
+def equal(got, want) -> bool:
+    if isinstance(got, (int, float)) and isinstance(want, (int, float)) and not isinstance(got, bool):
+        return abs(got - want) < 1e-7
+    return got == want or got in ("", None) and want in ("", None)
+
+
+def differences(made, values: dict, expected: dict) -> list[str]:
+    out = []
+    for tab, want in expected.items():
+        formulas = {f"{col_letter(c)}{r}" for r, row in made.sheets[tab].cells.items() for c, (v, _) in row.items() if isinstance(v, book.F) and not constant(v.text)}
+        for ref in sorted(formulas | set(want)):
+            if not equal(values[tab].get(ref), want.get(ref)):
+                out.append(f"{tab}!{ref}: {values[tab].get(ref)!r}, expected {want.get(ref)!r}")
+    return out
+
+
+def check(made, worlds, world: str, **picks) -> dict[str, dict[str, object]]:
+    data, truth = worlds(world)
+    if made.loaded != world:
+        made.load(data)
+        made.loaded = world
+    if "season" not in picks:
+        picks["season"] = truth.cur
+    if "game" not in picks:
+        picks["game"] = truth.upcoming[0]["game"] if truth.upcoming else OWN
+    values = made.values({BOXES[k]: v for k, v in picks.items()})
+    wrong = differences(made, values, truth.tabs(made.shop.picks._replace(**picks)))
+    assert not wrong, f"{world}, {picks}: {len(wrong)} cells\n" + "\n".join(wrong[:12])
+    return values
+
+
+# ---------------------------------------------------------------- 1. every number, for many choices
+def any_picks(truth, seed: int) -> dict[str, object]:
+    pick = random.Random(seed).choice
+    teams = [f"{c} {n}" for c, n in oracle.NAMES.items()]
+    games = [u["game"] for u in truth.upcoming if u["week_no"] <= 2]
+    prop_team = pick([t for t in teams if truth.squad(t.split()[0])])
+    label, player = pick(truth.squad(prop_team.split()[0]))
+    stat = pick([k for k, v in oracle.STATISTICS.items() if player["position"] in v[2].split()])
+    seen = float(pick(truth.of_player[player["player_id"]])[oracle.STATISTICS[stat][0]])
+    seasons = pick([s for s in truth.seasons.values() if s[0]["position"] in oracle.PLURAL])
+    return {"game": pick(games * (seed % 3 == 0) + [OWN]), "away": pick(teams), "home": pick(teams), "where": pick(["Home team's stadium"] * 2 + [NEUTRAL]),
+            "show": pick([s for s, _ in screens.SHOW]), "bet_game": pick(games * (seed % 2) + [SAME]), "prop_team": prop_team, "prop_player": label, "prop_stat": stat,
+            "prop_line": pick([seen, seen + 0.5, seen + 0.5, None]), "prop_opponent": pick([NEXT] * 20 + teams), "position": seasons[0]["position"], "player": seasons[0]["player"],
+            "team": f"{seasons[0]['team']} {oracle.NAMES[seasons[0]['team']]}", "season": pick(seasons)["season"]}
+
+
+@pytest.mark.parametrize("block", range(5))
+def test_every_number_for_forty_choices(tabs, worlds, block):
+    for seed in range(8 * block, 8 * block + 8):
+        check(tabs, worlds, "today", **any_picks(worlds("today")[1], seed))
+
+
+@pytest.mark.parametrize("world", ["odd games", "week 2", "before week 1", "no coming games", "playoffs", "week off"])
+def test_every_number_at_other_times_of_the_year(tabs, worlds, world):
+    truth = worlds(world)[1]
+    for seed in range(100, 104):
+        check(tabs, worlds, world, **any_picks(truth, seed))
+    if world == "odd games":
+        for u in truth.upcoming[:7]:
+            check(tabs, worlds, world, game=u["game"], prop_team=f"{u['home']} {oracle.NAMES[u['home']]}", prop_player=truth.squad(u["home"])[0][0], prop_stat="Passing yards", prop_line=None)
+
+
+# ---------------------------------------------------------------- 2. every state, in words
+def bar(values, tab: str) -> list[str]:
+    return values[tab]["B2"].split("\n")
+
+
+def test_empty_and_wrong_boxes_ask_for_a_choice(tabs, worlds):
+    see = lambda **picks: check(tabs, worlds, "today", **picks)
+    assert bar(see(game=None), "Matchup")[0] == bar(see(game="something"), "Matchup")[0] == "Choose a game in the yellow box"
+    assert bar(see(game=None), "Game Bets")[0] == "Choose a game on Matchup, or one here"
+    assert bar(see(game=OWN, away=None), "Matchup")[0] == "Choose the away team in box 2"
+    assert bar(see(game=OWN, home="Houston"), "Matchup")[0] == "Choose the home team in box 3"
+    assert bar(see(game=OWN, away="KC Chiefs", home="KC Chiefs"), "Matchup")[0] == "Choose two different teams"
+    assert bar(see(game=OWN, where=None), "Matchup")[0] == "Choose in box 4 where they play"
+    assert bar(see(bet_game=None), "Game Bets")[0] == "Choose a game in the yellow box"
+    assert bar(see(prop_team=None), "Player Props")[0] == "Choose his team in box 1"
+    assert bar(see(prop_player=None), "Player Props")[0] == "Choose a player in box 2"
+    assert bar(see(prop_player="Josh Allen (QB)"), "Player Props")[0] == "Josh Allen (QB) is not in the list of SEA Seahawks: choose a player in box 2"
+    assert bar(see(prop_stat="Passing yards"), "Player Props")[0] == "Choose in box 3 what to count for Jaxon Smith-Njigba"
+    assert bar(see(prop_opponent="SEA Seahawks"), "Player Props")[1].startswith("Choose another opponent in box 5")
+    assert bar(see(team=None), "Players")[0] == "Choose his latest team in box 1"
+    assert bar(see(position=None), "Players")[0] == "Choose a position in box 2"
+    assert bar(see(position="WR"), "Players")[0] == "Josh Allen is not in the list of BUF Bills, WR: choose a player in box 3"
+    assert bar(see(season=2001), "Players")[0] == "Josh Allen has no regular season 2001 in this workbook: choose another one in box 4"
+    assert bar(see(season=None), "Players")[0] == "Choose a season in box 4"
+    for tab in ("Matchup", "Game Bets"):                 # nothing below the bar claims a number
+        assert not [v for ref, v in see(game=None)[tab].items() if isinstance(v, (int, float)) and int(re.sub(r"\D", "", ref)) > 5]
+    see(show="nothing")
+
+
+def test_the_typed_line(tabs, worlds):
+    see = lambda line, **picks: check(tabs, worlds, "today", prop_line=line, **picks)["Player Props"]
+    assert see(None)["B2"].startswith("Jaxon Smith-Njigba, receiving yards, no line typed: averages only") and see(None)["C28"] == "–"
+    assert see("abc")["B2"].startswith("Box 4 needs a number") and see(-5)["B2"].startswith("Box 4 needs a number")
+    left_over = see(99.5, prop_stat="Catches")           # U7: yards typed, then another statistic chosen
+    assert left_over["B2"].startswith("Is 99.5 still the right line for catches?") and left_over["C7"].endswith(" catches a game") and left_over["C28"] == "–"
+    assert "your line: 0.5" in see(0.5, prop_stat="Rushing yards", prop_team="KC Chiefs", prop_player=next(p for p, s in worlds("today")[1].squad("KC") if s["position"] == "TE"))["B2"]
+
+
+def test_a_game_that_has_left_the_list_and_a_game_whose_date_has_passed(tabs, worlds):
+    data, truth = worlds("today")
+    old = check(tabs, worlds, "today", game="HOU at PHI · Thu Dec 24")
+    assert old["Matchup"]["B2"] == "HOU at PHI · no longer in the list of coming games\nIt has been played, or it was moved. Choose another game in the yellow box."
+    assert old["Game Bets"]["C7"] == "No spread"
+    u = truth.upcoming[0]
+    later = date.fromordinal(u["gameday"].toordinal() + 1)
+    tabs.load(data, today=later)
+    tabs.loaded = None
+    values = tabs.values()
+    assert not differences(tabs, values, oracle.World(data, tables.COLUMNS, later).tabs(tabs.shop.picks))
+    assert values["Home"]["I15"] == "date has passed"
+    assert bar(values, "Matchup")[1] == bar(values, "Game Bets")[1] == "This game's date has passed. The result is not in this copy."
+
+
+def test_a_score_without_player_statistics(tabs, worlds):
+    """HOU at PHI, week 16: the score is known, the fantasy points are not."""
+    _, truth = worlds("today")
+    waiting = [g for g in truth.team_games if g["points_for"] is not None and g["fp_off"] is None]
+    if not waiting:
+        pytest.skip("every score has its player statistics")
+    g = next(g for g in waiting if g["venue"] != "Home")
+    values = check(tabs, worlds, "today", game=OWN, away=f"{g['team']} {oracle.NAMES[g['team']]}", home=f"{g['opponent']} {oracle.NAMES[g['opponent']]}")["Matchup"]
+    assert values["E100"] == values["H100"] == "–" and values["D100"] == f"{g['points_for']}–{g['points_against']}"
+    assert "a score but no player statistics yet" in values["K41"]
+
+
+def test_seasons_that_have_just_begun_or_ended(tabs, worlds):
+    early = check(tabs, worlds, "week 2")
+    last = worlds("week 2")[1].cur - 1
+    assert early["Matchup"]["G6"] == f"last season ({last}), unless it says otherwise" and early["Matchup"]["B7"] == "Who scores more last season?"
+    assert early["Matchup"]["B17"].endswith(f"({last})") and early["Matchup"]["B18"] == f"This season ({last + 1})"
+    summer = check(tabs, worlds, "before week 1")
+    assert summer["Matchup"]["B7"] == f"Who scores more in {last}?" and summer["Game Bets"]["C9"] == "First game of the season"
+    nothing = check(tabs, worlds, "no coming games", bet_game=SAME)
+    assert nothing["Home"]["B13"] == "No coming games in this copy" and nothing["Player Props"]["B2"].split("\n")[1].startswith("No coming game of SEA in this copy")
+    assert check(tabs, worlds, "playoffs")["Home"]["B13"] == "Next games: Divisional"
+
+
+def test_rookies_trades_injuries_and_playoffs(tabs, worlds):
+    _, truth = worlds("today")
+    regular = {k: v for k, v in truth.seasons.items() if v[0]["position"] in oracle.PLURAL and v[0]["season"] == truth.cur}
+    name = lambda s: {"team": f"{s[0]['team']} {oracle.NAMES[s[0]['team']]}", "position": s[0]["position"], "player": s[0]["player"], "season": truth.cur}
+    prop = lambda s: {"prop_team": name(s)["team"], "prop_player": f"{s[0]['player']} ({s[0]['position']})", "prop_stat": "Fantasy points", "prop_line": None}
+    rookie = next(s for s in regular.values() if len(s) == 1 and s[0]["games"] >= 6)
+    seen = check(tabs, worlds, "today", **name(rookie), **prop(rookie))
+    assert seen["Players"]["C8"] == "–" and seen["Players"]["B25"] == "All seasons"
+    traded = next(s for k, s in regular.items() if len({g["team"] for g in truth.of_player[k] if g["season"] == truth.cur}) > 1)
+    seen = check(tabs, worlds, "today", **name(traded), **prop(traded))
+    old = {g["team"] for g in truth.of_player[traded[0]["player_id"]] if g["season"] == truth.cur} - {traded[0]["team"]}
+    assert any(str(seen["Players"][f"C{r}"]).split()[0] in old for r in range(39, 61) if seen["Players"][f"C{r}"])
+    hurt = next(s for k, s in regular.items() if truth.of_player[k][0]["week"] <= truth.week - 4)
+    seen = check(tabs, worlds, "today", **name(hurt), **prop(hurt))
+    assert f"Last played: week {truth.of_player[hurt[0]['player_id']][0]['week']}" in seen["Player Props"]["B2"]
+    few = next(s for k, s in regular.items() if len(truth.of_player[k]) == 3)
+    seen = check(tabs, worlds, "today", **name(few), **prop(few))
+    chart = [v for ref, v in seen["Lists"].items() if ref.startswith(tabs.sheets["Player Props"].chart.series[0].column) and int(re.sub(r"\D", "", ref)) > 2]
+    assert len(chart) == 10 and sum(isinstance(v, screens.ExcelError) for v in chart) == 7, "missing games are #N/A and never 0"
+    deep = next(s for k, s in truth.seasons.items() if s[0]["position"] == "WR" and any(g["season_type"] == "POST" and g["season"] == s[-1]["season"] for g in truth.of_player[k]))
+    seen = check(tabs, worlds, "today", **{**name(deep), "season": deep[-1]["season"]})
+    assert str(seen["Players"]["B39"]).startswith("Playoffs, week ")
+
+
+def test_the_message_about_the_rules_stands_on_every_tab(tabs, worlds):
+    data, _ = worlds("today")
+    tabs.load(data, rules={"Rules_State": 3, "Rules_Line1": "Changed, not applied yet", "Rules_Line2": "Click Data > Refresh All."})
+    tabs.loaded = None
+    values = tabs.values()
+    for tab in VIEWS:
+        assert bar(values, tab)[1] == "Changed, not applied yet"
+        assert ("B2:N2", "Rules_State<4") == (tabs.sheets[tab].conditions[0][0], re.search(r"Rules_State<4", tabs.sheets[tab].conditions[0][1])[0])
+
+
+def test_before_the_first_refresh(tabs):
+    tabs.load({t: [] for t in book.LOADED})
+    tabs.loaded = None
+    values = tabs.values()
+    for tab in VIEWS:
+        assert bar(values, tab) == ["There are no numbers in this workbook yet", "Click Data > Refresh All. It takes a minute or two."]
+        errors = {ref: v for ref, v in values[tab].items() if isinstance(v, screens.ExcelError)}
+        assert not errors, tab
+        numbers = [ref for ref, v in values[tab].items() if isinstance(v, (int, float)) and int(re.sub(r"\D", "", ref)) > 5]
+        assert not numbers, tab
+    tabs.load({t: [] for t in book.LOADED}, rules=screens.UP_TO_DATE)
+    assert bar(tabs.values(), "Matchup")[0] == "Some tables are empty: click Data > Refresh All"
+
+
+# ---------------------------------------------------------------- 3. room, speed and form
+def test_every_list_has_room_for_years(worlds):
+    """Fails long before a list on the hidden tab is too short."""
+    data, truth = worlds("today")
+    assert len(truth.of_player) + 32 <= screens.PLAYERS - 300
+    assert max(len({(g["season"], g["week"]) for g in v}) for v in truth.of_player.values()) <= screens.CAREER - 20
+    team_rows = {t: sum(r[tables.COLUMNS["PlayerSeasons"].index("team")] == t for r in data["PlayerSeasons"]) for t in oracle.NAMES}
+    assert max(team_rows.values()) <= screens.TEAM_ROWS - 40
+    assert max(len(truth.squad(t)) for t in oracle.NAMES) <= screens.PROP_PLAYERS - 10
+    latest = {}
+    for s in truth.seasons.values():
+        latest[s[0]["team"], s[0]["position"]] = latest.get((s[0]["team"], s[0]["position"]), 0) + 1
+    assert max(latest.values()) <= screens.TEAM_PLAYERS - 20
+    assert max(sum(g["opponent"] == o for g in truth.of_team[t]) for t in oracle.NAMES for o in oracle.NAMES if o != t) <= screens.MEETINGS - 2
+    faced = [sum(g["opponent"] == o for g in v) for v in truth.of_player.values() if v[0]["position"] in oracle.PLURAL for o in {g["opponent"] for g in v}]
+    assert max(faced) <= screens.AGAINST - 2
+    assert truth.cur - truth.first + 1 <= screens.SEASONS
+    assert screens.RECENT >= 2 * 21 and screens.WEEKS >= 22                      # 18 weeks and 4 rounds; the middle game needs last season too
+    assert sum(u["week_no"] == 1 for u in truth.upcoming) <= screens.HOME_GAMES and sum(u["week_no"] <= 2 for u in truth.upcoming) < screens.GAMES_LISTED
+    assert len(data["TeamGames"]) / 32 < 250
+
+
+def test_formulas_are_classic_and_do_not_scan_the_big_table(tabs):
+    modern = r"\b(FILTER|XLOOKUP|XMATCH|LET|LAMBDA|SORT|SORTBY|UNIQUE|SEQUENCE|TEXTJOIN|CONCAT|IFS|SWITCH|MAXIFS|MINIFS|TAKE|DROP|VSTACK|HSTACK|OFFSET|INDIRECT|NOW|RAND|TEXT|SUMPRODUCT|AGGREGATE)\("
+    whole = 0
+    for name, sheet in tabs.sheets.items():
+        for r, row in sheet.cells.items():
+            for c, (v, _) in row.items():
+                if not isinstance(v, book.F):
+                    continue
+                assert not re.search(modern, v.text), (name, r, c)
+                assert all(len(x) <= 255 for x in re.findall(r'"((?:[^"]|"")*)"', v.text)), (name, r, c)
+                assert len(v.text) <= 8000
+                bare = re.sub(r"INDEX\(PlayerGames\[[^()]*?\],", "INDEX(", re.sub(r"INDEX\(PlayerGames\[\[season\]:\[built_utc\]\],", "INDEX(", v.text)).replace("PlayerGames[[#Headers]", "")
+                whole += bare.count("PlayerGames[")
+    assert whole <= 5, "only the first row of a player and the number of rows are looked up in the whole table"
+    for sheet in tabs.sheets.values():
+        for _, formula, _ in sheet.conditions:
+            assert "[" not in formula, "Excel allows no table names in a conditional format"
+        for v in getattr(sheet, "validations", ()):
+            assert "[" not in "".join(re.findall(r"<formula1>(.*?)</formula1>", v))
+    assert not [n for n, ref in tabs.shop.names.items() if re.fullmatch(r"[A-Za-z]{1,3}\d+|[RrCc]\d*", n)], "no name that looks like a cell"
+
+
+def test_a_choice_in_every_list_works(tabs, worlds):
+    """The entries that the yellow boxes offer are the ones that the formulas know."""
+    data, truth = worlds("today")
+    tabs.load(data)
+    tabs.loaded = "today"
+    tabs.values()
+    entries = lambda name: [v for v in tabs.calc.compile(name)().list() if v not in (None, "")]
+    assert entries("l_games") == [OWN] + [u["game"] for u in truth.upcoming if u["week_no"] <= 2] and entries("l_bets")[0] == SAME
+    assert entries("t_label") == [f"{c} {n}" for c, n in sorted(oracle.NAMES.items())] and entries("l_opponents") == [NEXT, *entries("t_label")]
+    assert entries("p_list") == [label for label, _ in truth.squad("SEA")]
+    assert entries("p_stats") == ["Receiving yards", "Catches", "Targets", "Receiving touchdowns", "Rushing yards", "Fantasy points"]
+    assert entries("y_seasons") == [s["season"] for s in next(s for s in truth.seasons.values() if s[0]["player"] == "Josh Allen" and s[0]["position"] == "QB")]
+    for name in re.findall(r"<formula1>([a-z]_\w+)</formula1>", "".join(v for s in tabs.sheets.values() for v in s.validations)):
+        assert entries(name), name
+
+
+# ---------------------------------------------------------------- 4. the file
+@pytest.fixture(scope="module")
+def package(files, tmp_path_factory):
+    """The last two seasons of six teams."""
+    at = {n: i for i, n in enumerate(files.names)}
+    season, some = files.about["data_season"], {"KC", "BUF", "HOU", "PHI", "SEA", "LA"}
+    games = [v for v in files.games if v[at["season"]] >= season - 1 and {v[at["team"]], v[at["opponent"]]} & some]
+    schedule = [g for g in files.schedule if g["season"] >= season - 1]
+    small = files._replace(games=games, schedule=schedule, about={**files.about, "player_rows": len(games), "game_rows": len(schedule)})
+    path = tmp_path_factory.mktemp("screens") / "book.xlsx"
+    config = load_config(NFL / "02-config")
+    book.rw.write_package(path, book.build_parts(config, small))
+    return path, tables.build(small, book.rules_in_use(book.rule_lines(config)))
+
+
+def sheets_of(path: Path) -> dict[str, str]:
+    """Tab: path of its part, in the order of the workbook."""
+    with zipfile.ZipFile(path) as z:
+        targets = dict(re.findall(r'Id="(\w+)"[^>]*?Target="([^"]+)"', z.read("xl/_rels/workbook.xml.rels").decode())) or \
+            {b: a for a, b in re.findall(r'Target="([^"]+)"[^>]*?Id="(\w+)"', z.read("xl/_rels/workbook.xml.rels").decode())}
+        return {n: "xl/" + targets[i] for n, i in re.findall(r'<sheet name="([^"]+)"[^>]*? r:id="(\w+)"', z.read("xl/workbook.xml").decode())}
+
+
+def test_order_protection_and_yellow_boxes(package):
+    openpyxl = pytest.importorskip("openpyxl")
+    wb = openpyxl.load_workbook(package[0])
+    assert wb.sheetnames[:7] == ["Home", "Matchup", "Player Props", "Game Bets", "Players", "My Scoring", "Glossary"]
+    assert wb.sheetnames[-1] == "Lists" and wb["Lists"].sheet_state == "hidden" and wb.active.title == "Home"
+    open_cells = {tab: {c.coordinate for row in wb[tab].iter_rows() for c in row if not c.protection.locked} for tab in VIEWS}
+    for tab in VIEWS:
+        p = wb[tab].protection
+        assert p.sheet and not p.password and not p.hashValue, tab
+        boxes = {ref for t, ref in BOXES.values() if t == tab}
+        assert boxes <= open_cells[tab]
+        merged = {c for m in wb[tab].merged_cells.ranges if m.start_cell.coordinate in boxes for c in (f"{col_letter(x)}{y}" for y, x in m.cells)}
+        assert open_cells[tab] <= boxes | merged, f"{tab}: only the yellow boxes can be changed"
+        listed = {str(r) for v in wb[tab].data_validations.dataValidation for r in v.sqref.ranges}
+        assert {r.split(":")[0] for r in listed} == boxes, tab
+        assert all(h.location.split("!")[0].strip("'") in wb.sheetnames for h in wb[tab]._hyperlinks)
+
+
+def test_charts_are_filled_and_free_of_false_zeros(package):
+    with zipfile.ZipFile(package[0]) as z:
+        charts = [n for n in z.namelist() if n.startswith("xl/charts/")]
+        assert len(charts) == 3
+        for n in charts:
+            text = z.read(n).decode()
+            assert 'dispNaAsBlank val="1"' in text and '<c:dispBlanksAs val="gap"/>' in text and "<c:numCache>" in text and '<c:plotVisOnly val="0"/>' in text
+            assert ElementTree.fromstring(text) is not None
+
+
+def test_no_personal_data_and_the_licence_on_every_tab(package):
+    with zipfile.ZipFile(package[0]) as z:
+        strings = "".join(ElementTree.fromstring(z.read("xl/sharedStrings.xml")).itertext())
+    assert strings.count("nflverse (github.com/nflverse), CC BY 4.0, modified") >= 5
+    assert not re.search(r"[\w.]+@[\w-]+\.\w|/home/|/Users/|MOCK-UP", strings)
+
+
+CHOICES = [                                              # for LibreOffice: every state once
+    {}, {"game": OWN}, {"game": OWN, "away": "HOU Texans", "home": "PHI Eagles", "show": "Last 5 games", "prop_line": None, "season": 2025},
+    {"game": OWN, "where": NEUTRAL, "show": "Home games", "prop_line": 3.5, "prop_stat": "Catches", "prop_opponent": "KC Chiefs", "season": 1999},
+    {"game": "HOU at PHI · Thu Dec 24", "bet_game": None, "prop_stat": "Catches", "player": None}, {"game": None, "prop_player": None, "position": None},
+    {"game": OWN, "away": "KC Chiefs", "home": "KC Chiefs", "prop_stat": None, "team": None}, {"prop_line": "abc", "prop_opponent": "SEA Seahawks", "season": None}]
+
+
+@pytest.mark.skipif(not shutil.which("soffice"), reason="LibreOffice (soffice) is not installed")
+def test_libreoffice_gives_the_same_values(package, tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    path, data = package
+    parts = sheets_of(path)
+    (tmp_path / "in").mkdir()
+    for i, picks in enumerate(CHOICES):
+        with zipfile.ZipFile(path) as z:
+            new = {n: z.read(n) for n in z.namelist()}
+        for tab in (*VIEWS, "Lists"):
+            text = re.sub(r'(<c r="[A-Z]+\d+" s="\d+")(?: t="\w+")?>(<f>[^<]*</f>)<v>[^<]*</v>', r"\1>\2", new[parts[tab]].decode())
+            for k, v in picks.items():
+                if BOXES[k][0] == tab:
+                    cell = "/>" if v is None else f"><v>{v}</v></c>" if isinstance(v, (int, float)) else f' t="inlineStr"><is><t>{v}</t></is></c>'
+                    text, n = re.subn(rf'<c r="({BOXES[k][1]})" s="(\d+)"[^>]*?(?:/>|>.*?</c>)', lambda m: f'<c r="{m[1]}" s="{m[2]}"{cell}', text)
+                    assert n == 1
+            new[parts[tab]] = text.encode()
+        book.rw.write_package(tmp_path / "in" / f"{i}.xlsx", new)
+    subprocess.run([shutil.which("soffice"), f"-env:UserInstallation={(tmp_path / 'profile').as_uri()}", "--headless", "--convert-to", "xlsx", "--outdir", str(tmp_path),
+                    *(str(tmp_path / "in" / f"{i}.xlsx") for i in range(len(CHOICES)))], check=True, capture_output=True, timeout=600)
+    styles = book.Styles()
+    made = screens.Screens(book.rw.Strings(), styles, book.Looks(styles), [*book.FRONT_TABS, "My Scoring", "Glossary", "Checks"], data)
+    truth = oracle.World(data, tables.COLUMNS, date.today())
+    for i, picks in enumerate(CHOICES):
+        wb = openpyxl.load_workbook(tmp_path / f"{i}.xlsx", data_only=True)
+        got = {tab: {c.coordinate: c.value for row in wb[tab].iter_rows() for c in row if c.value is not None} for tab in VIEWS}
+        expected = truth.tabs(made.shop.picks._replace(**picks))
+        wrong = differences(made, got, expected)
+        assert not wrong, f"{picks}: {len(wrong)} cells\n" + "\n".join(wrong[:12])
+    stored = openpyxl.load_workbook(path, data_only=True)                       # the values that Protected View and phones show
+    truth = oracle.World(data, tables.COLUMNS, date.fromisoformat(data["About"][0][3][:10]))
+    got = {tab: {c.coordinate: c.value for row in stored[tab].iter_rows() for c in row if c.value is not None} for tab in VIEWS}
+    assert not differences(made, got, truth.tabs(made.shop.picks))
