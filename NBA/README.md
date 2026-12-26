@@ -6,24 +6,28 @@ NBA statistics for ten seasons. They update daily on GitHub from October to June
 
 ## Status
 
-The [data files](20-Projects/nba-pipeline/data/) update by themselves. The workbook works in desktop Excel; a refresh took about 15 seconds. New sheets for player props and fantasy leagues are planned: see the [plan](00-Governance/PLAN.md). [`status.csv`](20-Projects/nba-pipeline/data/status.csv) shows how recent the data is.
+The [data files](20-Projects/nba-pipeline/data/) update by themselves. Workbook 1.001.00 is new and still has to pass its test in desktop Excel. A draft sheet for fantasy leagues is planned for September 2027: see the [plan](00-Governance/PLAN.md). [`status.csv`](20-Projects/nba-pipeline/data/status.csv) shows how recent the data is.
 
 ## The workbook
 
-**[Download NBA-Analysis-1.000.00.xlsx](https://github.com/wes-blue/sports-analysis/raw/main/NBA/30-Deliverables/NBA-Analysis-1.000.00.xlsx)** (about 0.1 MB, no data inside). It needs desktop Excel 2019 or newer, or Microsoft 365, on Windows.
+**[Download NBA-Analysis-1.001.00.xlsx](https://github.com/wes-blue/sports-analysis/raw/main/NBA/30-Deliverables/NBA-Analysis-1.001.00.xlsx)** (about 0.4 MB, no data inside). It needs desktop Excel 2019 or newer, or Microsoft 365, on Windows.
 
 1. Open it. If Excel shows a yellow bar, click **Enable Editing**, then **Enable Content**.
 2. On the **Data** tab, click **Refresh All**. Do this whenever you want the newest data.
-3. The first time, Excel asks how to connect: choose **Anonymous**, then **Connect**. It can ask once for `raw.githubusercontent.com` and once for `github.com`.
+3. The first time, Excel asks how to connect: choose **Anonymous**, then **Connect**.
 4. If Excel asks about privacy levels, choose **Public** for each entry and click **Save**.
 
 | Sheet | Shows |
 |---|---|
 | Player | Recent form against the season average, the next opponent's defense, past seasons and the latest games |
-| Matchup | Two teams side by side, and what each allows to guards, forwards and centers |
-| Trends | Up to three players or teams over ten seasons, and one of them month by month |
+| Matchup | Two teams: who has the edge in each statistic, then every number, and what each allows to guards, forwards and centers |
+| Props | Up to 12 players, each with a statistic and a number of yours: how often they reached it this season, lately and against the opponent |
+| Trends | Up to three players or teams over ten seasons, one player game by game, and one month by month. Filters for home or away, opponent, starts and results. |
+| Fantasy | Your fantasy team in a points league: nights with empty lineup slots, whom to drop, and whom to add |
 
-Yellow cells are the ones to change. The other sheets hold the data, one table each, for your own PivotTables.
+Yellow cells are the ones to change. Sheets with a red tab hold the data, one table each, for your own PivotTables.
+
+What you type stays in your copy of the file. A new version starts empty: copy your yellow cells over.
 
 If a message about privacy or `Formula.Firewall` keeps coming back: **Data**, **Get Data**, **Query Options**, **Current Workbook**, **Privacy**, choose **Ignore the Privacy Levels**, then refresh again. Everything this workbook reads is public.
 

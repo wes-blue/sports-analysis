@@ -157,6 +157,8 @@ A team has a row for all three groups, with zeros when no opponent played at tha
 
 Covers the update date (US Eastern) and the six days after it. Empty when nothing is scheduled. Just before a new season it already lists the first games, with records of 0 and blank form.
 
+The workbook leaves out the games of earlier days whenever it refreshes, so the next game is never one of yesterday.
+
 ### 2.7 Lists and data notes
 
 | File | Columns |
