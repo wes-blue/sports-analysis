@@ -14,6 +14,7 @@ Written by the pipeline. Never edit them by hand: the next update replaces them.
 | `upcoming_games.csv` | The next 7 days, with both teams' records, form and rest |
 | `schedule.csv` | All games of this season, played or not |
 | `fantasy_players.csv` | Every player on a roster: team, games missed in a row, and what to expect per game |
+| `player_history.csv` | The same players' totals this season and over the past 3, 5 and 9 seasons: overall, home, away and against each team |
 | `seasons.csv`, `teams.csv` | Lists for lookups |
 | `status.csv` | When the data last changed and which day it runs through. A run that finds nothing new leaves it as it is. |
 | `sources.csv` | The source files used |

@@ -224,7 +224,7 @@ Totals of every player of `fantasy_players.csv`, for the Matchup Props sheet: th
 | `now_games`, `now_min`, `now_pts`, `now_reb`, `now_ast`, `now_fg3m`, `now_stl`, `now_blk`, `now_tov` | Games played this season, and the player's totals in them |
 | The same with `past3_`, `past5_` and `past9_` | The 3, 5 and 9 seasons before this one, together. This season is not in them. |
 
-All season types count, for any team the player was on. A row exists when the player has at least one such game this season or in the past 9 seasons; a part without games holds zeros. Sorted by player ID, then `ALL`, `HOME`, `AWAY`, then the teams by abbreviation.
+All season types count, for any team the player was on. The games are those of 2.8, so a game without player statistics does not count. A row exists when the player has at least one such game this season or in the past 9 seasons; a part without games holds zeros, and a player without any game has no row. Until a new season's first game is final, "this season" is the finished one, as in 2.10. Sorted by player ID, then `ALL`, `HOME`, `AWAY`, then the teams by abbreviation.
 
 ### 2.12 `GameLog` and `PlayerGames`, only in the workbook
 
@@ -256,7 +256,7 @@ A failed check stops the update and keeps the last good files.
 | One game a day | No team has two final games on one date |
 | No missing games | Every final game has two team rows and players on both sides |
 | Points add up | Each team's player points equal the final score, and so do its team statistics (2 x FGM + 3PM + FTM) |
-| Values in range | Percentages from 0 to 1 (`efg_pct` and `ts_pct` up to 1.5), no negative counts, makes never above attempts, overtime that fits the players' minutes, and a known position for at least 99% of a season's player lines. Points in the paint, on fast breaks and off turnovers are each no more than the team's score. |
+| Values in range | Percentages from 0 to 1 (`efg_pct` and `ts_pct` up to 1.5), no negative counts, makes never above attempts, overtime that fits the players' minutes, and a known position for at least 99% of a season's player lines. Points in the paint, on fast breaks and off turnovers are each no more than the team's score. Months, single games and `player_history.csv` add up to the same totals. |
 | No shrinking | No season has fewer games or box scores than at the last update, or over 1% fewer player lines. Each team also has at least as many games up to the date of the last update as it had then, so new games cannot hide lost ones. |
 | Second method | Every row, recalculated by separately written code, matches |
 

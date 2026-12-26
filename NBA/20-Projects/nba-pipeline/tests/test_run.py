@@ -56,6 +56,9 @@ def test_publish_then_nothing_new(options):
     assert len(table(options, "upcoming_games")) == 30
     assert [r["final"] for r in table(options, "schedule")] == ["1"] * 60 + ["0"] * 30
     assert len(table(options, "fantasy_players")) == 330
+    history = table(options, "player_history")
+    assert len({r["player_id"] for r in history}) == 240                   # without the 90 who never played
+    assert {(r["now_games"], r["past9_games"]) for r in history if r["split"] == "ALL"} == {("4", "4")}
     assert [(r["season"], r["kind"]) for r in table(options, "sources")][:4] == [
         ("2027", "nba_schedule"), ("2027", "player_box"), ("2027", "rosters"), ("2027", "team_box")]
     before = snapshot(options.data_dir)
@@ -127,6 +130,8 @@ def test_before_opening_night(options, raw):
     schedule = table(options, "schedule")
     assert [r["game_id"] for r in schedule] == [r["game_id"] for r in upcoming]
     assert {(r["season"], r["final"], r["home_score"], r["away_score"]) for r in schedule} == {("2027", "0", "", "")}
+    assert {(r["season"], r["now_games"], r["past3_games"]) for r in table(options, "player_history")
+            if r["split"] == "ALL"} == {("2026", "4", "4")}
 
 
 def test_a_new_season_moves_the_window(options, raw):
@@ -151,7 +156,7 @@ def test_one_name_per_player(options, raw):
     w.write(raw)
     run(options)
     for name in ("player_seasons", "player_months/player_months_2026", "player_form",
-                 "player_games/player_games_2026", "fantasy_players"):
+                 "player_games/player_games_2026", "fantasy_players", "player_history"):
         assert {r["player"] for r in table(options, name) if r["player_id"] == "100"} == {"New Spelling"}
 
 
@@ -186,6 +191,27 @@ def test_the_roster_decides_the_team(options, raw):
     result = run(options)
     assert (result.code, result.checks.alerts) == (PUBLISHED, []), result.checks.lines()
     assert team_of(options) == "T7"
+
+
+def test_history_has_the_players_of_fantasy_players(options, raw):
+    """Someone who left the league counts only while listed on a roster."""
+    old, now = World(2026), World(2027, scheduled_days=2)
+    for p in old.players:
+        if p["athlete_id"] == "100":
+            p["athlete_id"] = "9999"
+    old.write(raw)
+    now.write(raw)
+    of = lambda pid: [r["past3_games"] for r in table(options, "player_history")          # noqa: E731
+                      if (r["player_id"], r["split"]) == (pid, "ALL")]
+    run(options)
+    assert (of("9999"), of("100")) == ([], ["0"])
+    now.rosters.append(World.roster_row("3", "9999", "G"))
+    now.write(raw)
+    run(options)
+    assert of("9999") == ["4"]
+    (raw / "rosters_2027.csv").unlink()
+    run(options)
+    assert (of("9999"), of("100")) == ([], ["0"])
 
 
 def test_ids_with_decimals_and_rows_without_a_team_in_the_roster(options, raw):
@@ -305,6 +331,11 @@ def finished(options, config):
     ("schedule", lambda rows: rows.append(rows[-1]), "No duplicates", "schedule"),
     ("fantasy_players", lambda rows: rows.append(rows[0]), "No duplicates", "fantasy_players: 100 appears"),
     ("fantasy_players", lambda rows: rows[0].__setitem__(11, "999"), "Values in range", "mix_pts is 999"),
+    ("player_history", lambda rows: rows.append(rows[0]), "No duplicates", "player_history: 100 ALL appears"),
+    ("player_history", lambda rows: rows[0].__setitem__(5, "200000"), "Values in range", "now_min is 200000"),
+    ("player_history", lambda rows: rows[0].__setitem__(24, "1"), "Values in range", "for 100 ALL"),
+    ("player_history", lambda rows: rows.pop(1), "Values in range", "agree with player_games for 100 HOME"),
+    ("player_history", lambda rows: rows.append(["2027", "101", "X", "T1", *["0"] * 36]), "Values in range", "for 101 T1"),
 ])
 def test_a_wrong_table_fails_a_check(finished, table, change, check, message):
     columns, tables = finished

@@ -310,6 +310,75 @@ def test_missed_leaves_out_games_without_player_statistics(config):
     assert fantasy(config, w)["7000"]["missed"] == "2"
 
 
+# -- player history ------------------------------------------------------------------------------
+
+
+def history(config, *worlds: World, names=("7000",)) -> dict[str, dict]:
+    """The rows of player_history by split. The first world is the current season, the next ones go back in time."""
+    seasons = [build(w, config) for w in worlds]
+    abbr = {t: n[0] for t, n in seasons[0].team_names.items()}
+    rows = tables.history_rows(worlds[0].season, {pid: f"Name {pid}" for pid in names},
+                               [tables.history_totals(s) for s in seasons], abbr)
+    return {r["split"]: r for r in as_dicts("player_history", rows, config) if r["player_id"] == names[-1]}
+
+
+def test_history_of_a_traded_player(star, config):
+    rows = tables.history_rows(2027, {"7000": "AJ Star"}, [tables.history_totals(star)],
+                               {t: n[0] for t, n in star.team_names.items()})
+    found = as_dicts("player_history", rows, config)
+    # points 42, 32, 33 at home to T3, at T4 and, for the new team, at home to T5
+    assert [(r["split"], r["now_games"], r["now_pts"]) for r in found] == [
+        ("ALL", "3", "107"), ("HOME", "2", "75"), ("AWAY", "1", "32"), ("T3", "1", "42"), ("T4", "1", "32"), ("T5", "1", "33")]
+    assert found[0] == {
+        "season": "2027", "player_id": "7000", "player": "AJ Star", "split": "ALL", "now_games": "3", "now_min": "90",
+        "now_pts": "107", "now_reb": "24", "now_ast": "13", "now_fg3m": "3", "now_stl": "1", "now_blk": "2", "now_tov": "5",
+        **{f"past{n}_{c}": "0" for n in (3, 5, 9) for c in "games min pts reb ast fg3m stl blk tov".split()}}
+
+
+def test_history_counts_every_season_type_and_neutral_games_in_neither_place(config):
+    w = empty_world()
+    play(w, [1])
+    play(w, [2], start=date(2026, 12, 15), abbreviation="CC", neutral=True)
+    play(w, [4], start=date(2027, 4, 15), code="5")
+    play(w, [8], start=date(2027, 4, 20), code="3")
+    assert {k: (r["now_games"], r["now_pts"]) for k, r in history(config, w).items()} == {
+        "ALL": ("4", "30"), "HOME": ("3", "26"), "T30": ("4", "30")}
+
+
+def test_history_of_the_past_3_5_and_9_seasons(config):
+    worlds = []
+    for ago in range(10):                                   # 2 points this season, 4 last season, 8 before that, ...
+        w = empty_world(2027 - ago)
+        play(w, [2 ** ago], start=date(2026 - ago, 11, 1))
+        worlds.append(w)
+    r = history(config, *worlds)["ALL"]
+    assert [(r[f"{p}_games"], r[f"{p}_pts"]) for p in ("now", "past3", "past5", "past9")] == [
+        ("1", "2"), ("3", "28"), ("5", "124"), ("9", "2044")]
+
+
+def test_history_matches_opponents_by_id(config):
+    old = empty_world(2026)
+    play(old, [3], start=date(2025, 11, 1))
+    old.game()["away_abbreviation"] = "OLD"
+    now = empty_world()
+    now.add_game(date(2026, 11, 1), "1", "30")              # the player has not played this season
+    found = history(config, now, old)
+    assert list(found) == ["ALL", "HOME", "T30"]
+    assert (found["T30"]["now_games"], found["T30"]["past3_games"], found["T30"]["past9_pts"]) == ("0", "1", "6")
+
+
+def test_history_has_only_the_players_asked_for_in_order(config):
+    w = empty_world()
+    w.add_game(date(2026, 11, 1), "9", "10")
+    rows = tables.history_rows(2027, {"1000": "B", "901": "A", "5": "Never played"},
+                               [tables.history_totals(build(w, config))], {"9": "T9", "10": "T10"})
+    assert [r[1:4] for r in rows] == [["901", "A", "ALL"], ["901", "A", "HOME"], ["901", "A", "T10"],
+                                      ["1000", "B", "ALL"], ["1000", "B", "AWAY"], ["1000", "B", "T9"]]
+
+
+# -- upcoming games ------------------------------------------------------------------------------
+
+
 def test_upcoming(config):
     w = empty_world()
     w.add_game(date(2026, 11, 1), "1", "2")

@@ -51,6 +51,7 @@ class Built:
     games_left: int                    # games of the schedule from today on
     names: dict[str, str]              # player ID -> the spelling in the latest game
     team_names: dict[str, tuple[str, str]]
+    history: dict[tuple[str, str], list[int]]
     players: dict[str, tab.PlayerSeason] = field(default_factory=dict)       # this season and last season only
     team_days: dict[str, list[str]] = field(default_factory=dict)
 
@@ -92,7 +93,8 @@ def build_season(season: int, raw_dir: Path, config: settings.Config, current: i
                              "the game should be over") for g in s.scheduled if g.day <= today - timedelta(days=2)]
     built = Built(season, out, s.problems + overdue, len(s.players), sum(not p.position for p in s.players),
                   Counter(t for g in s.games if g.day.isoformat() <= last_update for t in g.ids),
-                  sum(g.day >= today for g in s.scheduled), {p.player_id: p.name for p in s.players}, s.team_names)
+                  sum(g.day >= today for g in s.scheduled), {p.player_id: p.name for p in s.players}, s.team_names,
+                  tab.history_totals(s))
     if season >= current - 1:
         built.players, built.team_days = tab.player_seasons(s), tab.regular_days(s)
     return built
@@ -227,9 +229,13 @@ class _Update:
         names = {pid: name for part in parts for pid, name in part.names.items()}        # the latest season wins
         self._one_name_per_player(tables, names)
         now, before = parts[-1], parts[-2]
+        abbr = {t: n[0] for t, n in now.team_names.items()}
         tables["fantasy_players"] = tab.fantasy_player_rows(
             current, now.players, before.players, None if self.next_schedule else now.team_days,
-            self._find_roster(now), names, {t: n[0] for t, n in now.team_names.items()})
+            self._find_roster(now), names, abbr)
+        tables["player_history"] = tab.history_rows(
+            current, {pid: name for _, pid, name, *_ in tables["fantasy_players"]},
+            [part.history for part in reversed(parts)], abbr)
         if self.next_schedule:
             tables["upcoming_games"] = tab.upcoming_rows([], self.next_schedule, [], self.next_names, self.o.today)
             tables["schedule"] = tab.schedule_rows(current + 1, self.next_schedule, self.next_names)

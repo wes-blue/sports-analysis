@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 
-from .settings import GAME_STATS, SPLITS
+from .settings import GAME_STATS, HISTORY_PARTS, HISTORY_STATS, SPLITS
 
 NAMES = ("Sources", "No duplicates", "One game a day", "No missing games", "Points add up",
          "Values in range", "No shrinking", "Second method")
@@ -22,6 +22,7 @@ KEYS = {
     "upcoming_games": ("game_id",),
     "schedule": ("game_id",),
     "fantasy_players": ("player_id",),
+    "player_history": ("player_id", "split"),
     "seasons": ("season",),
     "teams": ("team_id",),
     "sources": ("season", "kind"),
@@ -98,6 +99,8 @@ def _check_numbers(checks: Checks, table: str, cols: list[str], rows: list[list[
             low, high = 0.0, 1e6
         elif c in GAME_STATS:
             low, high = -400.0, 400.0       # a source error in a single game is published with an alert (clean.py)
+        elif c.startswith(("now_", "past")):
+            low, high = -400.0, 1e5         # against one opponent, a total can be a single game
         elif c.startswith("mix_"):
             low, high = 0.0, 400.0
         elif c in ("starter", "final", "neutral_site"):
@@ -133,6 +136,7 @@ def _check_totals(checks: Checks, columns, tables) -> None:
             if add_up(months, c, only) != add_up(seasons, c, only):
                 checks.fail("Values in range", f"{c} in {months} do not add up to {seasons}")
     _check_games(checks, columns, tables)
+    _check_history(checks, columns, tables)
     for table in ("player_form", "team_form"):
         cols = columns[table]
         bad = {r[cols.index("split")] for r in tables[table]} - set(SPLITS)
@@ -171,6 +175,34 @@ def _check_games(checks: Checks, columns, tables) -> None:
     for r in tables["seasons"]:
         if r[cols.index("season")] in final and int(r[cols.index("games")]) != final[r[cols.index("season")]]:
             checks.fail("Values in range", "schedule and seasons do not have the same number of final games")
+
+
+def _check_history(checks: Checks, columns, tables) -> None:
+    """The totals of every player of fantasy_players are those of the player's single games."""
+    cols = columns["player_games"]
+    season, pid, where, opponent = (cols.index(c) for c in ("season", "player_id", "home_away", "opponent_id"))
+    stats = [cols.index(c) for c in HISTORY_STATS]
+    cols = columns["fantasy_players"]
+    now = {r[cols.index("player_id")]: int(r[cols.index("season")]) for r in tables["fantasy_players"]}
+    abbr = {team_id: team for team_id, team, _ in tables["teams"]}
+    width = 1 + len(stats)
+    expected: dict[tuple, list[int]] = {}
+    for r in tables["player_games"]:
+        if r[pid] not in now:
+            continue
+        ago = now[r[pid]] - int(r[season])
+        line = [1, *(int(r[i]) for i in stats)]
+        for split in ("ALL", r[where], abbr.get(r[opponent], "?")):
+            total = expected.setdefault((r[pid], split), [0] * width * len(HISTORY_PARTS))
+            for part, (first, last) in enumerate(HISTORY_PARTS.values()):
+                if first <= ago <= last:
+                    for i, v in enumerate(line, part * width):
+                        total[i] += v
+    expected = {k: total for k, total in expected.items() if k[1] != "NEUTRAL"}
+    history = {(r[1], r[3]): [int(v) for v in r[4:]] for r in tables["player_history"]}
+    wrong = sorted(k for k in history.keys() | expected.keys() if history.get(k) != expected.get(k))
+    for player, split in wrong[:5]:
+        checks.fail("Values in range", f"player_history does not agree with player_games for {player} {split}")
 
 
 def check_shrinking(checks: Checks, columns, tables, published: dict[str, list[dict[str, str]]],
