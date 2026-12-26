@@ -16,6 +16,7 @@ SOURCES = {  # kind -> (release, file name)
     "nba_schedule": ("espn_nba_schedules", "nba_schedule_{season}.csv"),
 }
 TEAM_IDS = range(1, 31)          # real NBA teams; every exhibition team is outside this range
+UNMARKED_SEASON = 2024           # the source left out the did-not-play mark for many players on the bench
 NO_EXTRAS_SEASON = 2018          # the source has no paint, fast-break or turnover points for 2017-18
 UPCOMING_DAYS = 7
 
@@ -28,10 +29,18 @@ MAX_NEW_ERRORS = 10
 # normal break, around the All-Star game, is 7 days.
 MAX_DAYS_WITHOUT_GAMES = 8
 
+# From 1 November to this day a season must have games left to play. After it, the playoffs may still
+# be waiting for their next round.
+LAST_DAY_WITH_GAMES_LEFT = (4, 5)
+
+# A date fix only moves a game by the day or two that a wrong time zone can cost.
+MAX_DAYS_MOVED = 2
+
 # Kind of source error -> the check it belongs to, and what the pipeline does about it (TABLES.md 1 and 4).
 PROBLEMS = {
     "player listed twice": ("No duplicates", "Counted as two players"),
     "two games on one date": ("One game a day", "Counted on the date the source gives"),
+    "not in the schedule": ("No missing games", "Game left out"),
     "no final score": ("No missing games", "Game left out"),
     "no result": ("No missing games", "Not counted until the source has a result"),    # only ever an alert
     "no statistics": ("No missing games", "Counts in wins and losses only"),
@@ -53,13 +62,13 @@ SPLITS = ("SEASON", "LAST5", "LAST10", "LAST20", "HOME", "AWAY", "REST0", "REST1
 
 REQUIRED_COLUMNS = {
     "player_box": (
-        "game_id athlete_id athlete_display_name team_id minutes field_goals_made field_goals_attempted "
+        "game_id game_date athlete_id athlete_display_name team_id minutes field_goals_made field_goals_attempted "
         "three_point_field_goals_made three_point_field_goals_attempted free_throws_made "
         "free_throws_attempted offensive_rebounds defensive_rebounds rebounds assists steals blocks "
         "turnovers fouls plus_minus points starter did_not_play reason athlete_position_abbreviation"
     ).split(),
     "team_box": (
-        "game_id team_id field_goals_made field_goals_attempted three_point_field_goals_made "
+        "game_id game_date team_id field_goals_made field_goals_attempted three_point_field_goals_made "
         "three_point_field_goals_attempted free_throws_made free_throws_attempted offensive_rebounds "
         "defensive_rebounds assists steals blocks turnovers points_in_paint fast_break_points "
         "turnover_points"
@@ -156,18 +165,28 @@ class Config:
     scoring: dict[str, dict[str, float]]       # scoring set -> statistic -> points
     id_fixes: dict[str, str]                   # second ID -> player ID
     known_errors: list[dict[str, str]]
+    played: dict[tuple[str, str], bool]        # (game, player ID) -> whether the player really played
+    dates: dict[str, date]                     # game -> its real date
 
 
 def _read(path: Path) -> list[dict[str, str]]:
     try:
         with path.open(encoding="utf-8-sig", newline="") as f:
             header, *lines = [[v.strip() for v in line] for line in csv.reader(f)] or [[]]
+            header = [h.lower() if h.lower() in ("stat", "meaning") else h for h in header]
     except (OSError, UnicodeDecodeError, csv.Error) as e:
         raise ConfigError(f"{path.name} cannot be read. Save it as 'CSV UTF-8 (Comma delimited)'.") from e
     twice = {c for c in header if c and header.count(c) > 1}
     if twice:
         raise ConfigError(f"{path.name}: the column '{min(twice)}' is there twice")
     return [dict(zip(header, line + [""] * len(header))) for line in lines if any(line)]
+
+
+def _rows(path: Path, columns) -> list[dict[str, str]]:
+    rows = _read(path)
+    if any(set(columns) - set(r) for r in rows):
+        raise ConfigError(f"{path.name} does not have the expected columns")
+    return rows
 
 
 def load_config(folder: Path) -> Config:
@@ -180,6 +199,8 @@ def load_config(folder: Path) -> Config:
     for name in sets:
         if not re.fullmatch(r"[A-Za-z0-9_]+", name):
             raise ConfigError(f"fantasy_scoring.csv: name the column '{name}' with letters, digits and _ only")
+        if sum(other.lower() == name.lower() for other in sets) > 1:       # Excel sees them as one column
+            raise ConfigError(f"fantasy_scoring.csv: two columns are named '{name}', apart from the capitals")
     scoring: dict[str, dict[str, float]] = {name: {} for name in sets}
     seen = set()
     for r in scoring_rows:
@@ -195,19 +216,31 @@ def load_config(folder: Path) -> Config:
                 raise ConfigError(f"fantasy_scoring.csv: '{text}' for {stat} in {name} is not a number")
             scoring[name][stat] = float(text)
 
-    id_rows = _read(folder / "player_id_fixes.csv")
-    if any("second_id" not in r or "player_id" not in r for r in id_rows):
-        raise ConfigError("player_id_fixes.csv does not have the expected columns")
+    id_rows = _rows(folder / "player_id_fixes.csv", ("second_id", "player_id"))
     id_fixes = {r["second_id"]: r["player_id"] for r in id_rows}
     if not all(i.isdigit() for pair in id_fixes.items() for i in pair):
         raise ConfigError("player_id_fixes.csv: every second_id and player_id must be a number")
-    known = _read(folder / "known_source_errors.csv")
+    known = _rows(folder / "known_source_errors.csv", KNOWN_ERRORS)
     for r in known:
-        if set(KNOWN_ERRORS) - set(r):
-            raise ConfigError("known_source_errors.csv does not have the expected columns")
         if not (r["season"].isdigit() and r["game_id"].isdigit()):
             raise ConfigError(f"known_source_errors.csv: season '{r['season']}' or game '{r['game_id']}' "
                               "is not a number")
         if r["problem"] not in PROBLEMS:
             raise ConfigError(f"known_source_errors.csv: unknown problem '{r['problem']}'")
-    return Config(scoring, id_fixes, known)
+
+    played = {}
+    for r in _rows(folder / "player_line_fixes.csv", ("game_id", "player_id", "played")):
+        if not (r["game_id"].isdigit() and r["player_id"].isdigit() and r["played"] in ("0", "1")):
+            raise ConfigError("player_line_fixes.csv: game_id and player_id must be numbers and played 0 or 1, "
+                              f"not '{r['game_id']}', '{r['player_id']}' and '{r['played']}'")
+        played[r["game_id"], r["player_id"]] = r["played"] == "1"
+    dates = {}
+    for r in _rows(folder / "game_date_fixes.csv", ("game_id", "source_date", "game_date")):
+        try:
+            dates[r["game_id"]] = date.fromisoformat(r["game_date"])
+            moved = abs((dates[r["game_id"]] - date.fromisoformat(r["source_date"])).days)
+        except ValueError as e:
+            raise ConfigError(f"game_date_fixes.csv: game {r['game_id']} needs dates such as 2020-02-29") from e
+        if moved > MAX_DAYS_MOVED:
+            raise ConfigError(f"game_date_fixes.csv: game {r['game_id']} moves by {moved} days")
+    return Config(scoring, id_fixes, known, played, dates)

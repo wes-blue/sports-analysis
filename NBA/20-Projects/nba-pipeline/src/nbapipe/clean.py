@@ -6,7 +6,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
 
-from .settings import NO_EXTRAS_SEASON, TEAM_IDS, Config
+from .settings import NO_EXTRAS_SEASON, TEAM_IDS, UNMARKED_SEASON, Config
 from .source import SourceError
 
 # Order of the numbers in every statistics list.
@@ -109,7 +109,7 @@ def is_true(text: str) -> bool:
     return text.strip().lower() == "true"
 
 
-def clean_games(season: int, rows: list[dict[str, str]]
+def clean_games(season: int, rows: list[dict[str, str]], dates: dict[str, date]
                 ) -> tuple[list[Game], dict[str, tuple[str, str]], list[Problem]]:
     """Games between NBA teams, those over without a result left out."""
     real = {str(i) for i in TEAM_IDS}
@@ -133,7 +133,7 @@ def clean_games(season: int, rows: list[dict[str, str]]
             raise SourceError(f"nba_schedule_{season}.csv lists game {gid} twice")
         final = r["status_type_name"] == "STATUS_FINAL"
         try:
-            day = date.fromisoformat(r["game_date"])
+            day = dates.get(gid) or date.fromisoformat(r["game_date"])
         except ValueError as e:
             raise SourceError(f"nba_schedule_{season}.csv: game {gid} has no valid date") from e
         scores, periods = (0, 0), 4
@@ -163,17 +163,18 @@ def clean_games(season: int, rows: list[dict[str, str]]
 
 def clean_season(season: int, schedule: list[dict[str, str]], player_box: list[dict[str, str]],
                  team_box: list[dict[str, str]], config: Config) -> Season:
-    all_games, names, problems = clean_games(season, schedule)
+    all_games, names, problems = clean_games(season, schedule, config.dates)
     finals = [g for g in all_games if g.final]
     by_id = {g.game_id: g for g in finals}
     abbr = {t: n[0] for t, n in names.items()}
+    problems += _unscheduled(season, schedule, player_box + team_box, abbr)
 
     def report(game: Game, kind: str, detail: str, team_id: str = "") -> None:
         home, away = game.ids
         teams = abbr[team_id] if team_id in game.ids else f"{abbr[away]} at {abbr[home]}"
         problems.append(Problem(season, game.game_id, game.day.isoformat(), teams, kind, detail))
 
-    players = _player_lines(by_id, player_box, config.id_fixes, report)
+    players = _player_lines(season, by_id, player_box, config, report)
     boxes = _team_boxes(season, by_id, team_box, report)
 
     lines_in: dict[tuple[str, str], list[PlayerLine]] = defaultdict(list)
@@ -219,7 +220,21 @@ def clean_season(season: int, schedule: list[dict[str, str]], player_box: list[d
     return Season(season, finals, [g for g in all_games if not g.final], players, teams, names, rest, problems)
 
 
-def _player_lines(by_id, rows, id_fixes, report) -> list[PlayerLine]:
+def _unscheduled(season: int, schedule, box_rows, abbr: dict[str, str]) -> list[Problem]:
+    """Games between two NBA teams that have statistics but are missing from the schedule file."""
+    listed = {r["game_id"] for r in schedule}
+    sides: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for r in box_rows:
+        if r["game_id"] not in listed:
+            sides[r["game_id"], r["game_date"]].add(r["team_id"])
+    real = {str(i) for i in TEAM_IDS}
+    return [Problem(season, gid, day, " and ".join(abbr.get(t, t) for t in sorted(teams, key=int)),
+                    "not in the schedule", "it has statistics, but the schedule file does not list it")
+            for (gid, day), teams in sides.items() if len(teams) == 2 and teams <= real]
+
+
+def _player_lines(season, by_id, rows, config: Config, report) -> list[PlayerLine]:
+    id_fixes = {second: pid for second, pid in config.id_fixes.items() if second != pid}
     listed = {(r["game_id"], r["athlete_id"]) for r in rows}
     lines: dict[tuple[str, str], PlayerLine] = {}
     named: set[tuple[str, str, str]] = set()
@@ -232,17 +247,20 @@ def _player_lines(by_id, rows, id_fixes, report) -> list[PlayerLine]:
             if (r["game_id"], id_fixes[pid]) in listed:
                 continue
             pid = id_fixes[pid]
-        if r["minutes"] == "" or is_true(r["did_not_play"]):
-            continue
         name = r["athlete_display_name"].strip()
+        played = config.played.get((r["game_id"], r["athlete_id"]), config.played.get((r["game_id"], pid)))
+        if played is False or (is_true(r["did_not_play"]) and not played):
+            continue
+        if r["minutes"] == "" and pid:
+            continue
         s = [0] * len(STATS)
         try:
-            for stat, column in _PLAYER_SOURCE.items():
-                s[IX[stat]] = number(r[column])
-            if s[IX["min"]] == 0 and not r["reason"] and not any(s):
-                continue                   # on the bench, but the did-not-play mark is missing
             if not pid:
                 raise ValueError("no player ID")
+            for stat, column in _PLAYER_SOURCE.items():
+                s[IX[stat]] = number(r[column])
+            if season == UNMARKED_SEASON and not played and not r["reason"] and not any(s):
+                continue                   # on the bench, but the did-not-play mark is missing
             if r["team_id"] not in game.ids:
                 raise ValueError(f"team {r['team_id']} did not play in this game")
             if (game.game_id, pid) in lines:

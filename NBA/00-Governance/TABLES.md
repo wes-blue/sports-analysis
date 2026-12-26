@@ -30,17 +30,25 @@ Status: defined 2026-12-25.
 | What the source has | What the pipeline does | `problem` |
 |---|---|---|
 | A final game whose score is tied, 0 or not a whole number, or a finished game with an unknown status | Leaves the game out of everything | `no final score` |
-| A player row with minutes that has no player ID, names a team that did not play in the game, repeats a player ID already listed in the game, or has a number that is not whole | Leaves the row out (of repeated rows, keeps the first) | `unusable player line` |
+| A player row not marked did-not-play that has no player ID, or a player row with minutes that names a team that did not play in the game, repeats a player ID already listed in the game, or has a number that is not whole | Leaves the row out (of repeated rows, keeps the first) | `unusable player line` |
 | A team row that names a team that did not play in the game, repeats a team already listed, or has a number that is not whole (points in the paint and the like included) | Leaves the row out (of repeated rows, keeps the first) | `unusable team line` |
+| Player or team rows of a game between two NBA teams that is not in the schedule file at all | Leaves the game out of everything | `not in the schedule` |
 | No players with minutes for one or both teams | Leaves out all player rows of the game. Team rows still count when both are there. | `no player statistics`, or `no statistics` when a team row is missing too |
 | Players on both sides, but a team row missing | Adds up both teams' figures from their players. Points in the paint, on fast breaks and off turnovers stay blank. | `no team statistics` |
 | Players on both sides, but a team row whose shooting (2 x FGM + 3PM + FTM) is not the final score, or with any blank statistic | The same | `incomplete team statistics` |
 | Overtime in the schedule that does not fit the players' minutes: both teams' minutes give the same number of overtimes, (minutes - 240) / 25 rounded and never below 0, and the schedule has another number | Uses the number from the players' minutes | `not overtime`, `missing overtime` |
 | Points in the paint, on fast breaks or off turnovers below 0 or above the team's score | Leaves that value blank | `impossible value` |
 
-**Which players count in a game.** Those with minutes recorded and not marked did-not-play. The source rounds minutes, so a player with 0 minutes was on court only briefly and counts as a game played, with one exception: 0 minutes, no statistics and no reason given means the player did not play. The source left the did-not-play mark off about 130 such rows in 2023-24.
+**Which players count in a game.** Those with minutes recorded and not marked did-not-play. The source rounds minutes, so a player with 0 minutes was on court only briefly and counts as a game played. There are two exceptions:
 
-**Players with two IDs.** The source gives some players a second ID: Isaiah Canaan, Corey Brewer and Daryl Macon in the same games, Wayne Selden and Trevon Scott in another season. `config/player_id_fixes.csv` lists each second ID and the ID it becomes. When the player already has a row in that game, the second-ID row is dropped.
+- In 2023-24, 0 minutes, no statistics and no reason given means the player did not play. The source left the did-not-play mark off about 130 such rows in that season only.
+- `config/player_line_fixes.csv` lists single rows that are wrong in the source. `played` is `1` when the player did play and `0` when not, whatever the row says otherwise. A listed row with `1` still needs minutes.
+
+The list comes from comparing every player's games in all 10 seasons with Basketball-Reference. After it, 78 of about 8,900 rows still differ in games played: by 22 for Lachlan Olbrich (section 4), and by one or two for the others, mostly because the source has no statistics for the game or says did-not-play for a player who was on court for seconds.
+
+**Wrong dates.** `config/game_date_fixes.csv` lists the four games, all from February 2020, that the source dates a day late, with the right date. Months, last games and days of rest use that date. Every other game has the same date, teams and score as at Basketball-Reference.
+
+**Players with two IDs.** The source gives some players a second ID: Isaiah Canaan, Corey Brewer and Daryl Macon in the same games, Wayne Selden and Trevon Scott in another season. `config/player_id_fixes.csv` lists each second ID and the ID it becomes. When the player already has a row in that game, the second-ID row is dropped. An ID listed as its own `player_id` is another person with the same name, and is left alone.
 
 **Player names.** A player has one name in every table: the spelling in the player's latest game. The source changed some spellings between seasons, such as O.G. Anunoby to OG Anunoby.
 
@@ -196,14 +204,14 @@ A failed check stops the update and keeps the last good files.
 | No shrinking | No season has fewer games or box scores than at the last update, or over 1% fewer player lines. Each team also has at least as many games up to the date of the last update as it had then, so new games cannot hide lost ones. |
 | Second method | Every row, recalculated by separately written code, matches |
 
-An alert does not stop the update but asks someone to look: a new source error that was published, a game from two or more days ago without a result (`no result`, which can be added to the list too), or no new game for more than 8 days between November 1 and June 10.
+An alert does not stop the update but asks someone to look: a new source error that was published, a game from two or more days ago without a result (`no result`, which can be added to the list too), no new game for more than 8 days between November 1 and June 10, no game left to play in the schedule between November 1 and April 5, a player of the current season whose name also has another ID (the alert gives the line for `player_id_fixes.csv`), or a next-season schedule that cannot be read yet.
 
-**Known source errors.** The checks skip only the games listed in `config/known_source_errors.csv`, which is published as `known_gaps.csv` for the seasons covered. When a listed error is no longer in the source, the update continues and says so. New errors in one or two games of a date are published, with the effect `New, not reviewed yet` in `known_gaps.csv` and an alert, until someone adds them to the list. New errors in three or more games of a date, or in more than ten games together, stop the update. The starting list, counted twice independently on files of 2026-12-24:
+**Known source errors.** The checks skip only the games listed in `config/known_source_errors.csv`, which is published as `known_gaps.csv` for the seasons covered. When a listed error is no longer in the source, the update continues and says so. New errors in one or two games of a date are published, with the effect `New, not reviewed yet` in `known_gaps.csv` and an alert, until someone adds them to the list. New errors in three or more games of a date, or in more than ten games together, stop the update. The list, counted twice independently on files of 2026-12-24:
 
 - `no statistics`: Brooklyn at Boston on 2017-12-31, and the 6 play-in games of 2021. Only the final score is known.
 - `no player statistics`: New York at Orlando on 2018-11-18.
-- `points mismatch`: 9 team-games where player points differ from the final score by 2 to 9: Brooklyn on 2020-01-06, Philadelphia on 2020-12-29 and 7 Chicago games in 2025-26. The published figures use the source's player statistics as they are.
-- `two games on one date`: Golden State at Phoenix, which the source dates 2020-03-01, when Golden State also played Washington. It is probably a day late. It is kept as dated, so it counts in March.
+- `points mismatch`: 8 team-games where player points differ from the final score by 2 to 9: Philadelphia on 2020-12-29, where Mike Scott's line is missing, and 7 Chicago games in 2025-26. The published figures use the source's player statistics as they are.
+- `unusable player line`: 22 Chicago games in 2025-26 with a line that has no player ID, minutes or statistics. It is Lachlan Olbrich's. **His 2025-26 averages therefore cover 15 of the 37 games he played** and are too high.
 - `not overtime`: Sacramento at Golden State on 2020-02-25, which the source marks as overtime although the players' minutes add up to a normal game. It is treated as a normal game.
 - `impossible value`: Atlanta on 2026-02-20, with 200 points off turnovers in a 97-point game. The value is left blank.
 - `incomplete team statistics`: New Orleans at Portland on 2024-10-25, where the team statistics stop before the end of the game. Both teams' figures are added up from their players instead, and points in the paint, on fast breaks and off turnovers are left blank.

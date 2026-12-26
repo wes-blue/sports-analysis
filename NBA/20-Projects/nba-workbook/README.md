@@ -14,7 +14,7 @@ To use the workbook, see its Start sheet or [the project page](../../README.md#t
 | `src/nbaworkbook/package.py` | Adds the queries to the file, in the form Excel writes them |
 
 - Formulas find columns by their header, so a new or renamed scoring set needs no new workbook. A renamed column in a published file does, which is why [`TABLES.md`](../../00-Governance/TABLES.md) forbids it.
-- The committed workbook must equal a fresh build, and a test checks that. After a change to the code or the scoring file, build it again.
+- The committed workbook must equal a fresh build, and a test checks that. After a change to the code, or to the names of the scoring sets, build it again as a new version.
 - Formulas and queries use only what Excel 2019 knows. Dates such as "Fri, Dec 25" need an Excel with English date codes.
 - Sorting or filtering the data sheets changes nothing on the other sheets.
 - `GameLog` follows the pipeline's rules for who played. If those change, change both.

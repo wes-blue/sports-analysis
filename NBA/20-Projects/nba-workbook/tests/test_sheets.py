@@ -34,7 +34,7 @@ def players(condition):
     return next(r["player"] for r in T["PlayerSeasons"] if r["is_total"] == 1 and condition(r))
 
 
-TRADED = players(lambda r: r["team"] == "TOT" and r["season"] == NOW)
+TRADED = players(lambda r: r["team"] == "TOT")           # of the newest season that has one
 ACTIVE = {r["player_id"] for r in T["PlayerForm"]}
 RETIRED = players(lambda r: r["player_id"] not in ACTIVE and r["season_type"] == "POST" and r["games"] > 5)
 BUSY = {i for g in T["UpcomingGames"] for i in (g["home_team_id"], g["away_team_id"])}

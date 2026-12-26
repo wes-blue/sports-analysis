@@ -1,5 +1,6 @@
 """Cleaning rules and every kind of source problem."""
 
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -48,8 +49,9 @@ def test_unknown_season_type_stops(config):
         cleaned(w, config)
 
 
-def test_who_played(config):
-    w = World(2027, days=1)
+@pytest.mark.parametrize("season, bench", [(2027, {"9901"}), (2024, set())])
+def test_who_played(config, season, bench):
+    w = World(season, days=1)
     gid, team = w.game()["game_id"], w.game()["home_id"]
     w.players += [
         w.line(gid, team, "9901", "G", 0, pm=0, reason=""),                 # bench, mark missing
@@ -59,13 +61,52 @@ def test_who_played(config):
         {**w.line(gid, team, "9905", "G", 0, pm=0), "did_not_play": "true"},
     ]
     ids = {p.player_id for p in cleaned(w, config).players}
-    assert ids & {"9901", "9902", "9903", "9904", "9905"} == {"9902", "9903"}
+    assert ids & {"9901", "9902", "9903", "9904", "9905"} == {"9902", "9903"} | bench
+
+
+def test_a_listed_player_line(config):
+    """Lines that config/player_line_fixes.csv corrects, by the ID in the source or the one it becomes."""
+    w = World(2024, days=1)
+    gid, team = w.game()["game_id"], w.game()["home_id"]
+    w.players += [w.line(gid, team, "9901", "G", 0, pm=0, reason=""), w.line(gid, team, "9902", "G", 5),
+                  {**w.line(gid, team, "9903", "G", 0, pm=0), "did_not_play": "true"},
+                  w.line(gid, team, "9904", "G", ""), w.line(gid, team, "9905", "G", 5)]
+    fixed = replace(config, id_fixes={"9905": "9906"}, played={
+        (gid, "9901"): True, (gid, "9902"): False, (gid, "9903"): True, (gid, "9904"): True, (gid, "9906"): False})
+    s = cleaned(w, fixed)
+    assert {p.player_id for p in s.players if p.player_id.startswith("99")} == {"9901", "9903"}
+
+
+def test_a_listed_date(config):
+    w = World(2027, days=2, scheduled_days=1)
+    played, waiting = w.game(15)["game_id"], w.game(30)["game_id"]
+    s = cleaned(w, replace(config, dates={played: date(2026, 10, 21), waiting: date(2026, 10, 23)}))
+    assert [g.day for g in s.games if g.game_id == played] == [date(2026, 10, 21)]
+    assert [g.day for g in s.scheduled if g.game_id == waiting] == [date(2026, 10, 23)]
+    assert {s.rest[played, t] for t in ("1", "17")} == {0}
+
+
+def test_a_game_missing_from_the_schedule_is_noticed(config):
+    w = World(2027, days=2)
+    w.add_game(date(2026, 12, 1), "31", "32")                       # two exhibition teams: of no interest
+    del w.games[0], w.games[-1]
+    s = cleaned(w, config)
+    assert kinds(s) == [("not in the schedule", "T1 and T16")]
+    assert len(s.games) == 29
+
+
+def test_a_line_without_an_id_or_minutes_is_noticed(config):
+    w = World(2027, days=1)
+    gid = w.game()["game_id"]
+    w.players += [w.line(gid, "1", "", "G", ""), {**w.line(gid, "1", "", "G", ""), "did_not_play": "true"}]
+    s = cleaned(w, config)
+    assert kinds(s) == [("unusable player line", "T1")] and "no player ID" in s.problems[0].detail
 
 
 def test_second_ids(config):
     w = World(2027, days=2)
     fixes = {"9001": "100", "9002": "101"}
-    fixed = type(config)(config.scoring, fixes, [])
+    fixed = replace(config, id_fixes=fixes | {"102": "102"})          # 102 is another person: no change
     first, second = w.game(0)["game_id"], w.game(15)["game_id"]
     copy = next(p for p in w.player_rows(first) if p["athlete_id"] == "100")
     w.players.append({**copy, "athlete_id": "9001", "plus_minus": "-9"})     # same game: dropped
@@ -75,6 +116,7 @@ def test_second_ids(config):
     assert s.problems == [] and second
     assert sum(p.player_id == "100" for p in s.players) == 2
     assert sum(p.player_id == "101" for p in s.players) == 2
+    assert sum(p.player_id == "102" for p in s.players) == 2
 
 
 def test_an_unlisted_second_id_is_noticed(config):

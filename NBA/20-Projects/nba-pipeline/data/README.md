@@ -12,10 +12,10 @@ Written by the pipeline. Never edit them by hand: the next update replaces them.
 | `defense_by_position.csv` | What each team allows to guards, forwards and centers |
 | `upcoming_games.csv` | The next 7 days, with both teams' records, form and rest |
 | `seasons.csv`, `teams.csv` | Lists for lookups |
-| `status.csv` | When the data was updated and which day it runs through |
+| `status.csv` | When the data last changed and which day it runs through. A run that finds nothing new leaves it as it is. |
 | `sources.csv` | The source files used |
 | `known_gaps.csv` | Games where the source is wrong or incomplete, and what was done |
 
-A season is named by the year it ends: 2027 is 2026-27. [`TABLES.md`](../../../00-Governance/TABLES.md) explains every column.
+A season is named by the year it ends: 2027 is 2026-27. Positions are the source's labels, and some are debatable: Victor Wembanyama, Domantas Sabonis and Anthony Davis are listed as forwards, for example. [`TABLES.md`](../../../00-Governance/TABLES.md) explains every column.
 
 Data: SportsDataverse ([sportsdataverse.org](https://sportsdataverse.org)), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), originally from ESPN, modified here. See [`DATA-LICENSE.md`](../../../../DATA-LICENSE.md#nba-data).

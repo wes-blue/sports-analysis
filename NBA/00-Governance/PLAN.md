@@ -1,12 +1,20 @@
 # NBA plan
 
-Approved by the owner on 2026-12-25. Refer to any item by number and letter, for example 2C.
+Stages 1 to 5 were approved by the owner on 2026-12-25 and 26. **Stages 6 to 8 are proposed and wait for approval.** Refer to any item by number and letter, for example 6B.
 
-**Goal:** NBA statistics refreshed daily by GitHub Actions and loaded into Excel with Refresh All, for player, team, fantasy and 10-season trend analysis.
+**Goal:** NBA statistics refreshed daily by GitHub Actions and loaded into Excel with Refresh All, for player, team, player props, fantasy league and 10-season trend analysis.
 
-**Not included:** betting odds or records, predictions, injuries, live scores, personal details, NBA.com data, anything that runs on the owner's computer.
+**Not included:** betting odds or records, predictions, injury reports, live scores, personal details, NBA.com data, anything that runs on the owner's computer.
 
-## Stage 1. Foundation
+| Stage | Result | Status |
+|---|---|---|
+| 1 to 4 | Data files, daily update, workbook 1.000.00 | Done |
+| 5 | Review and launch | Running |
+| 6 | Workbook 1.001.00: easier to read, better Matchup and Trends | Proposed |
+| 7 | Workbook 1.002.00: new Props and Fantasy sheets | Proposed |
+| 8 | Draft sheet, for September 2027 | Proposed |
+
+## Stage 1. Foundation: done
 
 **1A. Project folders**
 - `00-Governance`: plan, handoff, table definitions
@@ -26,7 +34,7 @@ Approved by the owner on 2026-12-25. Refer to any item by number and letter, for
 
 *Done when: the table list and scoring match what the owner asked for.*
 
-## Stage 2. Data pipeline (Python)
+## Stage 2. Data pipeline (Python): done
 
 **2A. Download**
 - Player games, team games and schedules from SportsDataverse: the current season and the nine before it, rolling forward each October.
@@ -49,20 +57,20 @@ Approved by the owner on 2026-12-25. Refer to any item by number and letter, for
 - Exact columns: `TABLES.md`.
 
 **2D. Check**
-- Block publishing on duplicates, or on any missing game, blank game or points mismatch that is not in a list of known source errors (at the start: 2 missing games, 6 blank play-in games from 2021, 9 points mismatches, 1 wrong date, 1 wrong overtime, 1 impossible value, 1 game with incomplete team statistics). Show these gaps in the data notes.
+- Block publishing on duplicates, or on any missing game, blank game or points mismatch that is not in a list of known source errors (`TABLES.md` section 4). Show these gaps in the data notes.
 - New errors in one or two games of a date are published, marked in the data notes and raised as an alert. Three or more on a date, or more than ten in total, stop the update. (Decided by the owner on 2026-12-25.)
 - Recalculate the results by a second, independently written method and compare every row.
 
 *Done when: all 10 seasons build and every check passes.*
 
-## Stage 3. Daily automation (GitHub Actions)
+## Stage 3. Daily automation (GitHub Actions): done
 
 **3A. Daily run**
 - In season, run about 9:17 am US Eastern, with a second try about 1:17 pm. Both move an hour later in daylight saving time.
 - Publish only when there is new data and all checks pass; otherwise keep the last good files.
 
 **3B. Alerts and upkeep**
-- Open a GitHub issue when a run fails, or when data is more than two days old while games are being played.
+- Open a GitHub issue when a run fails, a game stays without a result for two days, or no new game arrives for more than eight days in season. `TABLES.md` section 4 has the full list.
 - Run twice a month in the off-season, with an empty commit if the repository is quiet, so GitHub does not switch the schedule off.
 
 **3C. Tests on every change**
@@ -70,7 +78,7 @@ Approved by the owner on 2026-12-25. Refer to any item by number and letter, for
 
 *Done when: the tests pass on the pull request. The first live run is checked in 5B.*
 
-## Stage 4. Excel workbook
+## Stage 4. Excel workbook: done
 
 **4A. Data connections**
 - Build `NBA-Analysis-1.000.00.xlsx`, with one Power Query per published table.
@@ -86,22 +94,76 @@ Approved by the owner on 2026-12-25. Refer to any item by number and letter, for
 
 ## Stage 5. Review and launch
 
-**5A. Independent review**
-- One committee checks the numbers. Another tries to break the pipeline and checks privacy and licence wording.
-- Fix the findings and retest.
+**5A. Independent review: done**
+- One committee recalculated the numbers and compared them with Basketball-Reference. Another tried to break the pipeline and checked privacy and licence wording. No critical finding.
+- The findings are fixed: 16 wrong game appearances, 4 wrong dates, a player with missing games now listed as a known gap, new alerts for games missing from the schedule and players with two IDs, and licence wording. The two that concern the workbook are in 6D and 7A.
 
-**5B. Merge and first run**
-- The owner merges the pull request. Scheduled runs work only after that. (Stages 1 to 3 merged 2026-12-25, ahead of the workbook. The first run passed.)
-- Check the first run and the published files.
+**5B. Merge**
+- The owner merges the pull request. That starts an update, which publishes the corrected files.
 
-**5C. Owner's Excel test**
-- The owner opens the workbook, runs Refresh All and reports the time and any message. The build environment has no Excel.
-- The workbook counts as released only after this passes. Target: under two minutes.
+**5C. Owner's Excel test: passed on 2026-12-26**
+- 1.000.00 opens, Refresh All takes about 15 seconds, and a missing season is a gap in the chart.
 
-**5D. Handoff**
-- Watch the daily runs and update `HANDOFF.md`.
+**5D. Watch the daily runs**
+- *Done when: seven daily runs in a row succeed without help, at least one of them with new data.*
 
-*Done when: seven daily runs in a row succeed without help.*
+## Stage 6. Readable workbook (1.001.00)
+
+Uses the data that is already published. All sheets stay.
+
+**6A. Colors**
+- Red tabs for the sheets that are not meant to be edited; blue for Player, Matchup and Trends; navy for Start, which has two settings.
+- Blue bands on every other row, thin lines between rows, and a darker line and tint where a new player or team starts. They adjust when a sheet is sorted or filtered.
+
+**6B. Matchup: who has the edge**
+- One line per statistic, from most to least important: the away team's offense against the home team's defense, and the reverse, with both ranks and a bar towards the team that has the edge.
+- The full figures move below, so nothing is lost.
+
+**6C. Trends, first half**
+- A second statistic in the chart, a comparison line (NBA average or the average of the position), and a choice of seasons.
+
+**6D. Corrections from the review**
+- The game log follows the corrected rule for who played. The Start sheet names the source files and says that the data was modified.
+
+**6E. Review and test**
+- Independent review, then the owner's Excel test. *Done when: the owner can read the sheets at a glance and Refresh All works.*
+
+## Stage 7. Props and Fantasy (1.002.00)
+
+**7A. New data files**
+- `player_games`: every player's statistics per game, one file per season. A finished season's file does not change again.
+- `schedule`: every game of the season. `fantasy_players`: every player's current team, position, form, averages and games missed in a row.
+- The same checks and second calculation as for the other tables. The workbook's game log then reads these files instead of the source's, so the rules and scoring live in one place.
+
+**7B. Props sheet (new)**
+- A sheet of its own: Matchup is about two teams, and the owner asked for it to be less crowded.
+- Top: up to 12 players, each with a statistic and a number. It shows how often the player reached the number this season, in the last 10 games and against this opponent, and what the opponent allows.
+- Below: one of them in detail. This season, home and away, against the opponent this season and in past seasons, at home and away, past seasons, and the NBA average of the position, plus the last 20 games as bars.
+- Small samples are marked: "3 of 4" instead of 75%.
+
+**7C. Fantasy sheet (new)**
+- Built at the same time as 7B, by another team.
+- The owner enters the roster once. Scoring values and lineup slots are cells to edit, set to ESPN's standard points league.
+- This week by day: who plays, how many can be used, and games lost because the slots are full.
+- Whom to drop: each player's score compared with their own season, last season, position and the league, games missed in a row, and the points the roster would lose.
+- Best players to add: ranked by the points they add in lineup slots that would stay empty. This rewards players whose teams play on other days than the roster's.
+- Rosters stay in the owner's file and are never committed.
+
+**7D. Trends, second half**
+- Game by game, with a rolling average, and filters: regular season or playoffs, home or away, opponent, started, won or lost.
+
+**7E. Join, review and test**
+- One workbook, independent review, then the owner's Excel test. Target for Refresh All: under a minute.
+
+## Stage 8. Draft and new season (September and October 2027)
+
+**8A. Draft sheet**
+- Value of each player over the best one left at the position, share of games played in three seasons, and clashes with the picks made so far.
+
+**8B. New season**
+- Watch the change to 2027-28 in October.
+
+**Later, if the owner asks:** category leagues.
 
 ## Who does the work
 
@@ -109,13 +171,16 @@ Approved by the owner on 2026-12-25. Refer to any item by number and letter, for
 |---|---|---|
 | Lead: planning, decisions, integration | Top tier | High |
 | Data and pipeline (Stage 2) | Top tier | High |
-| Automation and Excel (Stages 3 and 4) | Top tier | Medium |
-| Documents (Stage 1) | Mid tier | Low |
-| Independent review (5A) | Top tier, not the builders | High |
+| New data files (7A) | Top tier | High |
+| Automation and Excel (Stages 3, 4, 6, 7B to 7D and 8) | Top tier | Medium |
+| Documents | Mid tier | Low |
+| Independent review (5A, 6E, 7E) | Top tier, not the builders | High |
 
 ## What to expect
 
 - Updates are attempted daily. GitHub or the source can be late.
 - Ten seasons means 2017-18 to 2026-27: nine finished seasons plus the current one so far.
 - Positions are the source's labels, so defense by position is approximate.
+- How a player did against an opponent says little about the next game: over nine seasons the link is close to zero. The sheets show it, with the number of games.
+- The source has no injury reports. Games missed in a row stand in for them.
 - The licence covers SportsDataverse's compilation, not ESPN's own terms. This plan lowers the legal risk; it cannot remove it.

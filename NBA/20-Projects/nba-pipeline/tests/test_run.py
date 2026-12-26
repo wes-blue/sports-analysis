@@ -240,6 +240,51 @@ def test_a_season_that_does_not_start_or_stops_is_an_alert(options, raw):
     assert run(options).checks.alerts == []
 
 
+def test_a_schedule_without_games_left_is_an_alert(options, raw):
+    w = World(2027, start=date(2027, 3, 26))
+    w.write(raw)
+    message = "The schedule has no games left to play, although the season is not over."
+    options.today = date(2027, 4, 5)
+    assert run(options).checks.alerts == [message]
+    options.today = date(2027, 4, 6)
+    assert run(options).checks.alerts == []
+
+
+def test_a_second_id_of_a_player_is_an_alert(options, raw, config_dir):
+    w = World(2027, scheduled_days=2)
+    for p in w.players:
+        if p["athlete_id"] == "100":
+            p["athlete_id"] = "9001"                        # his name in 2026 belongs to ID 100
+    w.write(raw)
+    result = run(options)
+    assert result.code == PUBLISHED and len(result.checks.alerts) == 1
+    assert "config/player_id_fixes.csv: 9001,100,Player 100 (another" in result.checks.alerts[0]
+    path = config_dir / "player_id_fixes.csv"
+    header = path.read_text()
+    path.write_text(header + "9001,9001,Player 100\n")       # another player of that name
+    result = run(options)
+    assert (result.code, result.checks.alerts) == (NOTHING_NEW, [])
+    assert {r["player_id"] for r in table(options, "player_seasons") if r["player"] == "Player 100"} == {"100", "9001"}
+    path.write_text(header + "9001,100,Player 100\n")
+    assert run(options).checks.alerts == []
+    assert {r["player_id"] for r in table(options, "player_seasons") if r["player"] == "Player 100"} == {"100"}
+
+
+def test_listed_corrections_reach_both_methods(options, raw, config_dir):
+    w = World(2027, days=6, scheduled_days=2)
+    options.today = date(2026, 11, 2)
+    gid, other = w.game()["game_id"], w.game(60)["game_id"]
+    w.players += [w.line(gid, "1", "9901", "G", 4), {**w.line(gid, "1", "9902", "G", 4), "did_not_play": "true"}]
+    w.write(raw)
+    with (config_dir / "player_line_fixes.csv").open("a") as f:
+        f.write(f"{gid},9901,0\n{gid},9902,1\n")
+    with (config_dir / "game_date_fixes.csv").open("a") as f:
+        f.write(f"{other},{w.game(60)['game_date']},2026-10-27\n")
+    result = run(options)
+    assert (result.code, result.checks.alerts) == (PUBLISHED, []), result.checks.lines()
+    assert {r["player_id"] for r in table(options, "player_seasons") if r["player_id"].startswith("99")} == {"9902"}
+
+
 def test_too_many_new_errors_in_total_hold_the_update(options, raw):
     w = World(2027, days=12)
     options.today = date(2026, 11, 12)
@@ -351,6 +396,8 @@ def test_both_methods_agree_on_every_kind_of_fault(options, raw, monkeypatch):
     g, gid, *_ = next_game()                                               # nothing but the score
     w.players = [p for p in w.players if p["game_id"] != gid]
     w.teams = [t for t in w.teams if t["game_id"] != gid]
+    g, *_ = next_game()                                                    # statistics, but not in the schedule
+    w.games.remove(g)
     for change in ({"home_score": "0", "away_score": "0"}, {"home_score": "100", "away_score": "100"},
                    {"home_score": "nan"}, {"home_score": ""}, {"status_period": "5"}, {"status_period": "6"},
                    {"status_period": ""}, {"status_type_name": "STATUS_NEW"},
@@ -419,6 +466,26 @@ def test_a_dropped_download_is_tried_again(raw, server, tmp_path, monkeypatch, e
     monkeypatch.setattr(source.urllib.request, "urlopen", flaky)
     assert source.fetch("team_box", 2026, tmp_path).bytes == (raw / "team_box_2026.csv").stat().st_size
     assert len(calls) == 3
+
+
+def test_an_empty_schedule_of_the_next_season_is_an_alert(options, raw, server, tmp_path):
+    World(2025).write(raw)
+    path = raw / "nba_schedule_2027.csv"
+    path.write_text(path.read_text().splitlines()[0] + "\n")
+    options.today, options.offline, options.raw_dir = date(2026, 8, 1), False, tmp_path / "downloads"
+    result = run(options)
+    assert result.code == PUBLISHED, result.checks.lines()
+    assert result.checks.alerts == ["The schedule of 2026-27 cannot be used yet: nba_schedule_2027.csv is empty"]
+    assert table(options, "status")[0]["current_season"] == "2026"
+
+
+def test_an_empty_schedule_of_this_season_holds_the_update(options, raw, server, tmp_path):
+    options.offline, options.raw_dir = False, tmp_path / "downloads"
+    run(options)
+    path = raw / "nba_schedule_2027.csv"
+    path.write_text(path.read_text().splitlines()[0] + "\n")
+    result = run(options)
+    assert result.code == HELD and "is empty" in result.checks.failures["Sources"][0]
 
 
 def test_a_missing_file_holds_the_update(options, raw, server, tmp_path):

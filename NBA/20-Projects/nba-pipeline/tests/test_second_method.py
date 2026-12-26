@@ -80,8 +80,8 @@ PLAYERS = [
     player("1", 20, "Bo", 2, fg2=1, position="C"),
     player("1", 99, "Bo B", 2, fg2=1, position="C"),
     player("3", 99, "Bo", 2, fg2=3, position="C"),
-    # Not played: marked, no minutes, and 0 minutes without statistics or a reason.
-    player("2", 30, "Cy", 3, dnp="true", minutes=""),
+    # Not played: marked, and no minutes. The third row counts, except in season 2024.
+    player("2", 30, "Cy", 3, dnp="true", minutes="0.0"),
     player("3", 30, "Cy", 1, minutes=""),
     player("4", 30, "Cy", 1, minutes="0.0", reason="", plus_minus="0"),
     # Played briefly.
@@ -118,6 +118,22 @@ def book(folders):
     season = sm.Season(2025, folders[0], folders[2])
     yield season
     season.close()
+
+
+@pytest.fixture
+def fixed(folders):
+    """Recalculate, as any season, after writing rows to a file of corrections."""
+    raw, _, config = folders
+    columns = {"player_line_fixes": ["game_id", "player_id", "played"],
+               "game_date_fixes": ["game_id", "game_date"],
+               "player_id_fixes": ["second_id", "player_id"]}
+
+    def build(name, *rows, season=2025):
+        write(config / f"{name}.csv", [dict(zip(columns[name], r)) for r in rows], columns[name])
+        for path in list(raw.glob("*_2025.csv")):
+            path.rename(raw / path.name.replace("2025", str(season)))
+        return sm.Season(season, raw, config)
+    return build
 
 
 @pytest.fixture
@@ -170,12 +186,56 @@ def test_months_split_by_eastern_date(book):
 
 def test_who_played(book):
     rows = book.players(False)
-    assert not [r for r in rows if r["player_id"] in (30, 99)]
+    assert not [r for r in rows if r["player_id"] == 99]
+    assert pick(rows, player_id=30)["season_type"] == "CUP"  # game 4 only
     assert pick(rows, player_id=20)["pts_pg"] == 4  # 2 and 6, the second-ID double dropped
     brief = pick(rows, player_id=40, season_type="REG")
     assert (brief["games"], brief["minutes"], brief["position"]) == (1, 0, None)
     assert brief["fg_pct"] is None
     assert pick(rows, player_id=40, season_type="CUP")["is_total"] == 1
+
+
+@pytest.mark.parametrize("season, expected", [(2023, {30, 40}), (2024, {40}), (2025, {30, 40})])
+def test_zero_minutes_without_a_reason_is_no_game_in_2024_only(fixed, season, expected):
+    rows = fixed("player_line_fixes", season=season).players(False)
+    assert {r["player_id"] for r in rows if r["minutes"] == 0} == expected
+
+
+@pytest.mark.parametrize("gid, listed, played, pid, before, after", [
+    (1, 10, 0, 10, 4, 3),
+    (3, 20, 0, 20, 2, 1), (3, 99, 0, 20, 2, 1),  # a second ID, listed by either ID
+    (1, 99, 0, 20, 2, 2), (1, 99, 1, 20, 2, 2),  # dropped anyway
+    (4, 30, 1, 30, 0, 1),  # against the rule for season 2024
+    (2, 30, 1, 30, 0, 1),  # against the did-not-play mark
+    (3, 30, 1, 30, 0, 0),  # no minutes
+])
+def test_line_fixes(fixed, gid, listed, played, pid, before, after):
+    def games(book):
+        return sum(r["games"] for r in book.players(False)
+                   if r["player_id"] == pid and r["team"] != "TOT")
+    assert games(fixed("player_line_fixes", season=2024)) == before
+    assert games(fixed("player_line_fixes", (gid, listed, played), season=2024)) == after
+
+
+def test_an_id_listed_as_its_own_changes_nothing(fixed):
+    """In game 2 the row of 10, here a second ID, stands before the one of 70."""
+    ids = [(99, 20), (10, 70)]
+    without = fixed("player_id_fixes", *ids).players(False)
+    assert fixed("player_id_fixes", *ids, (20, 20), (70, 70)).players(False) == without
+
+
+def test_date_fixes(fixed):
+    """Game 3 becomes the first of the season, game 6 a day earlier and game 8 a day later."""
+    book = fixed("game_date_fixes", (3, "2024-11-28"), (6, "2025-01-18"), (8, "2025-01-22"))
+    months = [r for r in book.players(True) if r["player_id"] == 10]
+    assert [(r["year_month"], r["team"], r["games"]) for r in months] == [
+        ("2024-11", "T1", 2), ("2024-11", "T2", 1), ("2025-01", "T2", 1), ("2024-11", "TOT", 3)]
+    rest = {r["split"]: r["games"] for r in book.team_form() if r["team"] == "T1"}
+    assert (rest["REST0"], rest.get("REST1"), rest["REST2PLUS"]) == (2, None, 1)
+    assert pick(book.player_form(), player_id=10, split="SEASON")["last_game_date"] == "2025-01-18"
+    today, later = book.upcoming(TODAY)
+    assert (today["away_rest_days"], later["home_rest_days"]) == (1, 1)
+    assert (later["game_date"], later["tipoff_et"]) == ("2025-01-22", "19:00")
 
 
 def test_team_season(book):
@@ -327,6 +387,26 @@ def test_settings_as_excel_saves_them(folders):
         "second_id,player_id,player\r\n 99 , 20 ,Bo\r\n,,\r\n", encoding="utf-8")
     book = sm.Season(2025, raw, config)
     assert pick(book.players(False), player_id=20)["games"] == 2
+    (config / "game_date_fixes.csv").write_text(
+        "\ufeffSeason,Game_ID , GAME_DATE,,\r\n2025, 1 , 2024-10-29 ,,\r\n,,,,\r\n\r\n",
+        encoding="utf-8")
+    (config / "player_line_fixes.csv").write_text(
+        "\ufeffGame_ID, Player_ID ,Played,,\r\n 3 , 20 , 0 ,,\r\n,,,,\r\n", encoding="utf-8")
+    book = sm.Season(2025, raw, config)
+    assert pick(book.players(True), player_id=20)["year_month"] == "2024-10"
+
+
+@pytest.mark.parametrize("name", ["game_date_fixes", "player_line_fixes"])
+def test_a_header_alone_changes_nothing(fixed, book, name):
+    assert fixed(name).players(True) == book.players(True)
+
+
+@pytest.mark.parametrize("name, row", [
+    ("game_date_fixes", (1, "11/28/2024")), ("game_date_fixes", (1, "")),
+    ("player_line_fixes", (1, 10, "")), ("player_line_fixes", (1, 10, "yes"))])
+def test_unclear_corrections_are_refused(fixed, name, row):
+    with pytest.raises(sm.READ_ERRORS):
+        fixed(name, row)
 
 
 @pytest.mark.parametrize("rows, message", [

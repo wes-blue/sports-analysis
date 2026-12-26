@@ -17,11 +17,13 @@ from zoneinfo import ZoneInfo
 EASTERN = ZoneInfo("America/New_York")
 MAX_MESSAGES = 50
 FIRST_SEASON_WITH_EXTRAS = 2019  # points in the paint, on fast breaks and off turnovers
+UNMARKED_SEASON = 2024  # the source left out some did-not-play marks
 READ_ERRORS = (OSError, ValueError, TypeError, LookupError, OverflowError, csv.Error, sqlite3.Error)
 UNREADABLE = (ValueError, OverflowError)
 POSITIONS = {"G": "G", "PG": "G", "SG": "G", "F": "F", "SF": "F", "PF": "F", "C": "C"}
 NO_RESULT = ("POSTPONED", "CANCEL", "SUSPEND", "FORFEIT")
 LAST_N = {"LAST5": 5, "LAST10": 10, "LAST20": 20}
+CONFIG_COLS = "stat meaning second_id player_id game_id game_date played".split()
 
 # Our name -> source column, for statistics present in both box score files.
 BOX = {
@@ -110,9 +112,12 @@ def read_config(path: Path) -> list[dict[str, str]]:
     header, *rows = [row for row in rows if any(row)]
     if any(any(row[len(header):]) for row in rows):
         raise ValueError(f"{path.name} has a value outside its columns")
-    header = [h.lower() if h.lower() in ("stat", "meaning", "second_id", "player_id") else h
-              for h in header]
+    header = [h.lower() if h.lower() in CONFIG_COLS else h for h in header]
     return [{h: row[i] if i < len(row) else "" for i, h in enumerate(header) if h} for row in rows]
+
+
+def read_optional(path: Path) -> list[dict[str, str]]:
+    return read_config(path) if path.is_file() else []
 
 
 def read_columns(path: Path, columns: list[str]):
@@ -171,6 +176,24 @@ def read_scoring(config_dir: Path) -> dict[str, dict[str, float]]:
             for name in rows[0] if name not in ("stat", "meaning")}
 
 
+def read_id_fixes(config_dir: Path) -> dict[str, str]:
+    """Second ID -> player ID. An ID listed as its own is a namesake, who keeps it."""
+    return {r["second_id"]: r["player_id"] for r in read_config(config_dir / "player_id_fixes.csv")
+            if r["second_id"] != r["player_id"]}
+
+
+def read_date_fixes(config_dir: Path) -> dict[str, str]:
+    """Game ID -> the right date."""
+    return {r["game_id"]: dt.date.fromisoformat(r["game_date"]).isoformat()
+            for r in read_optional(config_dir / "game_date_fixes.csv")}
+
+
+def read_line_fixes(config_dir: Path) -> dict[tuple[str, str], bool]:
+    """(Game ID, player ID) -> whether the player played, whatever the source says."""
+    return {(r["game_id"], r["player_id"]): {"0": False, "1": True}[r["played"]]
+            for r in read_optional(config_dir / "player_line_fixes.csv")}
+
+
 # ---------------------------------------------------------------- one season in SQLite
 
 
@@ -182,7 +205,7 @@ def season_type(source_type: str, headline: str) -> str | None:
     return {"3": "POST", "5": "PLAYIN"}.get(source_type)
 
 
-def load_schedule(db: sqlite3.Connection, path: Path) -> dict[int, str]:
+def load_schedule(db: sqlite3.Connection, path: Path, dates: dict[str, str]) -> dict[int, str]:
     """Fill `slate`: each game twice, once per team, final (final=1) or still to play (0).
 
     Games that are over without a usable result are left out. Returns the team abbreviations.
@@ -210,7 +233,7 @@ def load_schedule(db: sqlite3.Connection, path: Path) -> dict[int, str]:
             continue
         start = dt.datetime.fromisoformat(g["date"].replace("Z", "+00:00")).astimezone(EASTERN)
         timed = true(g["time_valid"])
-        date = start.date().isoformat() if timed else g["game_date"]
+        date = dates.get(g["game_id"], start.date().isoformat() if timed else g["game_date"])
         tip = start.strftime("%H:%M") if timed else None
         periods = whole_or_none(g["status_period"]) or 4
         games.append((g["game_id"], date, tip, kind, int(true(g["neutral_site"])), int(final),
@@ -239,7 +262,8 @@ def load_schedule(db: sqlite3.Connection, path: Path) -> dict[int, str]:
     return teams
 
 
-def load_players(db: sqlite3.Connection, path: Path, fixes: dict[str, str]) -> None:
+def load_players(db: sqlite3.Connection, path: Path, season: int, fixes: dict[str, str],
+                 lines: dict[tuple[str, str], bool]) -> None:
     """Fill `pg`: one row per player who played in a final game.
 
     Games with players on one side only are left out. Overtime is then set to what the
@@ -255,7 +279,11 @@ def load_players(db: sqlite3.Connection, path: Path, fixes: dict[str, str]) -> N
     own_id = {(r[0], r[1]) for r in records if r[1] not in fixes}
     rows = []
     for gid, pid, name, team, position, starter, dnp, reason, minutes, *values in records:
-        if minutes == "" or true(dnp) or (pid in fixes and (gid, fixes[pid]) in own_id):
+        # True or False from player_line_fixes.csv, by either ID; None when not listed.
+        listed = lines.get((gid, pid), lines.get((gid, fixes.get(pid, pid))))
+        if minutes == "" or listed is False or (true(dnp) and not listed):
+            continue
+        if pid in fixes and (gid, fixes[pid]) in own_id:
             continue
         try:
             pid, team, played = whole(fixes.get(pid, pid)), whole(team), whole(minutes)
@@ -264,7 +292,8 @@ def load_players(db: sqlite3.Connection, path: Path, fixes: dict[str, str]) -> N
             continue
         if pid is None or (gid, team) not in known:
             continue
-        if played == 0 and not any(numbers) and not reason:
+        if (season == UNMARKED_SEASON and not listed
+                and played == 0 and not any(numbers) and not reason):
             continue
         s = dict(zip(stats, numbers))
         tens = sum(s[c] >= 10 for c in ("pts", "reb", "ast", "stl", "blk"))
@@ -428,14 +457,14 @@ class Season:
                  schedule_only: bool = False):
         self.season = season
         self.scoring = read_scoring(config_dir)
-        fixes = {r["second_id"]: r["player_id"]
-                 for r in read_config(config_dir / "player_id_fixes.csv")}
         self.db = sqlite3.connect(":memory:")
         self.db.row_factory = sqlite3.Row
-        self.teams = load_schedule(self.db, raw_dir / f"nba_schedule_{season}.csv")
+        self.teams = load_schedule(self.db, raw_dir / f"nba_schedule_{season}.csv",
+                                   read_date_fixes(config_dir))
         self.teams[0] = "LEAGUE"
         if not schedule_only:
-            load_players(self.db, raw_dir / f"player_box_{season}.csv", fixes)
+            load_players(self.db, raw_dir / f"player_box_{season}.csv", season,
+                         read_id_fixes(config_dir), read_line_fixes(config_dir))
             load_teams(self.db, raw_dir / f"team_box_{season}.csv", season)
 
     def close(self) -> None:

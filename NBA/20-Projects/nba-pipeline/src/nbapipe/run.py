@@ -48,6 +48,7 @@ class Built:
     lines: int                         # player lines, and how many of them have no position
     no_position: int
     games_then: dict[str, int]         # games per team up to the date of the last update
+    games_left: int                    # games of the schedule from today on
 
 
 def run(options: Options) -> Result:
@@ -84,7 +85,8 @@ def build_season(season: int, raw_dir: Path, config: settings.Config, current: b
                              " at ".join(s.team_names[t][0] for t in reversed(g.ids)), "no result",
                              "the game should be over") for g in s.scheduled if g.day <= today - timedelta(days=2)]
     return Built(season, out, s.problems + overdue, len(s.players), sum(not p.position for p in s.players),
-                 Counter(t for g in s.games if g.day.isoformat() <= last_update for t in g.ids))
+                 Counter(t for g in s.games if g.day.isoformat() <= last_update for t in g.ids),
+                 sum(g.day >= today for g in s.scheduled))
 
 
 class _Update:
@@ -93,7 +95,8 @@ class _Update:
         self.config = settings.load_config(options.config_dir)
         self.columns = settings.table_columns(list(self.config.scoring))
         self.published = publish.read_published(options.data_dir, self.columns)
-        self.last_update = (self.published.get("status") or [{}])[0].get("data_through", "")
+        status = (self.published.get("status") or [{}])[0]
+        self.last_update, self.published_season = status.get("data_through", ""), status.get("current_season", "")
         self.checks = chk.Checks()
         self.files: dict[tuple[int, str], source.SourceFile] = {}
 
@@ -151,9 +154,17 @@ class _Update:
         self.next_names: dict[str, tuple[str, str]] = {}
         try:
             self._fetch("nba_schedule", newest)
+            games, names, _ = clean.clean_games(newest, source.read("nba_schedule", newest, self.raw), self.config.dates)
         except source.NotPublished:
             return newest - 1
-        games, names, _ = clean.clean_games(newest, source.read("nba_schedule", newest, self.raw))
+        except source.SourceError as e:
+            if self.published_season == str(newest) or self.o.offline:
+                raise
+            # Over the summer the new schedule may be empty or half written.
+            self.checks.alerts.append(f"The schedule of {settings.season_label(newest)} cannot be used yet: {e}")
+            self.files.pop((newest, "nba_schedule"), None)
+            (self.raw / settings.source_name("nba_schedule", newest)).unlink(missing_ok=True)
+            return newest - 1
         if any(g.final for g in games):
             return newest
         self.next_schedule, self.next_names = games, names
@@ -178,7 +189,9 @@ class _Update:
                 self.checks.notes.append(f"{part.season}: {part.no_position} player lines without a position")
         last_day = max(r[4] for r in tables["seasons"])
         self._no_recent_games(last_day)
+        self._no_games_left(parts[-1])
         tables["known_gaps"] = self._known_gaps(parts, last_day)
+        self._second_ids(tables["player_seasons"], str(current))
         self._one_name_per_player(tables)
         if self.next_schedule:
             tables["upcoming_games"] = tab.upcoming_rows([], self.next_schedule, [], self.next_names, self.o.today)
@@ -193,6 +206,29 @@ class _Update:
         in_season = (11, 1) <= (today.month, today.day) or (today.month, today.day) <= (6, 10)
         if in_season and (today - date.fromisoformat(last_day)).days > settings.MAX_DAYS_WITHOUT_GAMES:
             self.checks.alerts.append(f"There has been no new game since {last_day}. The source may have stopped updating.")
+
+    def _no_games_left(self, current: Built) -> None:
+        today = (self.o.today.month, self.o.today.day)
+        if (today >= (11, 1) or today <= settings.LAST_DAY_WITH_GAMES_LEFT) and not current.games_left:
+            self.checks.alerts.append("The schedule has no games left to play, although the season is not over.")
+
+    def _second_ids(self, player_seasons: list[list[str]], current: str) -> None:
+        """A player of this season who also appears under another ID would be split into two players."""
+        cols = self.columns["player_seasons"]
+        season, pid, name = cols.index("season"), cols.index("player_id"), cols.index("player")
+        newest: dict[str, dict[str, str]] = defaultdict(dict)          # name -> ID -> newest season
+        spelling = {}
+        for r in player_seasons:
+            key = r[name].casefold()
+            newest[key][r[pid]] = max(r[season], newest[key].get(r[pid], ""))
+            spelling[key] = r[name]
+        for key, ids in newest.items():
+            others = [i for i in ids if i not in self.config.id_fixes]          # those listed as their own ID
+            if len(others) > 1 and max(ids.values()) == current:
+                old, *_, new = sorted(others, key=lambda i: (ids[i], int(i)))
+                self.checks.alerts.append(
+                    f"{spelling[key]} has two IDs. If it is one player, add to config/player_id_fixes.csv: "
+                    f"{new},{old},{spelling[key]} (another player of that name: {new},{new},{spelling[key]})")
 
     def _known_gaps(self, parts: list[Built], last_day: str) -> list[list[str]]:
         """Source errors to publish as known gaps. New ones fail their check, unless there are few.

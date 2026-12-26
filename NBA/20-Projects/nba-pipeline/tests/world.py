@@ -68,7 +68,7 @@ class World:
     def line(gid, team, pid, position, minutes, fgm=0, fga=0, fg3m=0, fg3a=0, ftm=0, fta=0, oreb=0, dreb=0,
              ast=0, stl=0, blk=0, tov=0, pf=0, pm=1, starter=False, name=None, reason="COACH'S DECISION") -> dict:
         return {
-            "game_id": gid, "athlete_id": pid, "athlete_display_name": name or f"Player {pid}", "team_id": team,
+            "game_id": gid, "game_date": "", "athlete_id": pid, "athlete_display_name": name or f"Player {pid}", "team_id": team,
             "minutes": str(minutes), "field_goals_made": str(fgm), "field_goals_attempted": str(fga),
             "three_point_field_goals_made": str(fg3m), "three_point_field_goals_attempted": str(fg3a),
             "free_throws_made": str(ftm), "free_throws_attempted": str(fta), "offensive_rebounds": str(oreb),
@@ -83,7 +83,7 @@ class World:
         columns = ("field_goals_made field_goals_attempted three_point_field_goals_made "
                    "three_point_field_goals_attempted free_throws_made free_throws_attempted "
                    "offensive_rebounds defensive_rebounds assists steals blocks turnovers").split()
-        return {"game_id": gid, "team_id": team, **{c: str(sum(int(p[c]) for p in lines)) for c in columns},
+        return {"game_id": gid, "game_date": "", "team_id": team, **{c: str(sum(int(p[c]) for p in lines)) for c in columns},
                 "points_in_paint": "40", "fast_break_points": "10", "turnover_points": "12"}
 
     # -- helpers for tests -----------------------------------------------------------------------

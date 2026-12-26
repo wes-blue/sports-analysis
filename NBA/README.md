@@ -2,11 +2,11 @@
 
 AI: read AGENTS.md, then 00-Governance/HANDOFF.md, before you do anything.
 
-NBA statistics for ten seasons. They update daily on GitHub and load into an Excel workbook.
+NBA statistics for ten seasons. They update daily on GitHub from October to June, twice a month in summer, and load into an Excel workbook.
 
 ## Status
 
-The [data files](20-Projects/nba-pipeline/data/) update daily. The workbook is new and is being tested in Excel. [`status.csv`](20-Projects/nba-pipeline/data/status.csv) shows how recent the data is.
+The [data files](20-Projects/nba-pipeline/data/) update by themselves. The workbook works in desktop Excel; a refresh took about 15 seconds. New sheets for player props and fantasy leagues are planned: see the [plan](00-Governance/PLAN.md). [`status.csv`](20-Projects/nba-pipeline/data/status.csv) shows how recent the data is.
 
 ## The workbook
 

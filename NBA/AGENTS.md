@@ -70,5 +70,9 @@ Decisions and facts that apply only to this project, one dated line each, or a p
 - 2026-12-25: I merge pull requests. Claude does not.
 - 2026-12-25: For work in `NBA/`, this file adds to the repository's `.claude/CLAUDE.md`, whose privacy rules still apply.
 - 2026-12-25: The staffing table in the plan sets the model tier and effort for each kind of work.
+- 2026-12-26: Always ask clarifying questions with an interactive form, for everything from now on.
+- 2026-12-26: Keep all sheets of the workbook. From now on, only improve them or add new ones.
+- 2026-12-26: Sheets that inform and are not meant to be edited get a red tab.
+- 2026-12-26: I chose these designs: blue bands for tables; "who has the edge" for Matchup; Props and Fantasy as new sheets, built together; ESPN points first, with scoring and slots I can edit; compact game files published for Excel. Details are in the plan.
 - Plan: `00-Governance/PLAN.md`.
 - Table definitions: `00-Governance/TABLES.md`.

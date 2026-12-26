@@ -2,41 +2,46 @@
 
 Rewritten at the end of every session. One page at most.
 
-**Updated:** 2026-12-25
+**Updated:** 2026-12-26
 
 ## State
 
-Stages 1 (foundation), 2 (data pipeline) and 3 (daily automation) are merged and running. The first run on `main` passed on 2026-12-25 and found nothing new. Stage 4 (the workbook) is built and in a draft pull request. **No one has opened the workbook in Excel yet.**
+Stages 1 to 4 are done. The data pipeline runs daily on `main`. Workbook 1.000.00 passed the owner's test in desktop Excel on 2026-12-26: it opens, Refresh All takes about 15 seconds, and a missing season is a gap in the chart.
 
-## Done in Stage 4
+Stage 5 is running. The independent review is finished and its findings are fixed on branch `agents/great-gates-qp3936`, in the pull request that also holds the workbook.
 
-- `../30-Deliverables/NBA-Analysis-1.000.00.xlsx`: 15 queries, and the sheets Start, Player, Matchup and Trends. It ships without data.
-- `../20-Projects/nba-workbook/`: the generator and its tests. Its README says how to build, test and make a new version.
-- Checked without Excel: the queries return every published row; the game log's averages match all published season averages for 10 seasons; every number on the three sheets matches a separate calculation, also after the data sheets are sorted; the file follows the Excel file standard.
-- Independently reviewed by someone who did not build it. No critical finding; the two major and six minor ones are fixed or documented.
+## Done in this session
+
+- Compared 10 seasons with Basketball-Reference: every game's date, teams and score, and every player's games and averages. `TABLES.md` sections 1 and 4 say what still differs.
+- Corrected 16 wrong game appearances and 4 wrong dates, with two new lists in `config/`: `player_line_fixes.csv` and `game_date_fixes.csv`.
+- Lachlan Olbrich's 22 missing games of 2025-26 are now listed in the known gaps.
+- New alerts: a game missing from the schedule, a player with two IDs, a schedule without games left, and a next-season schedule that cannot be read yet.
+- The licence section says that the NBA files are CC BY 4.0.
+- `PLAN.md` has the owner's new requests as Stages 6 to 8.
 
 ## Next
 
-Stage 5 in `PLAN.md`: 5A independent review (the workbook's is done; a last look at the whole remains), 5B merge, 5C the owner's Excel test, 5D watching the daily runs.
+1. The owner merges the pull request. The update then starts by itself and publishes the corrected files.
+2. Watch the daily runs (5D).
+3. Stage 6, after the owner approves the plan.
 
 ## Waiting on the owner
 
-- Approve the start of Stage 5.
-- Merge the Stage 4 pull request.
-- Test the workbook in desktop Excel: open it, **Data > Refresh All**, and report the time and any message. It reads `main`, so this works before or after the merge.
+- Approve Stages 6 to 8.
+- Merge the pull request.
 
 ## Still unproven
 
-- The workbook in real Excel: opening without a repair message, the sign-in and privacy questions, and the time a refresh takes.
-- A daily run that commits new data by itself. The first chance is 2026-12-26, about 9:17 am US Eastern.
+- A scheduled run that commits new data by itself. The first chance is 2026-12-26.
 
 ## Good to know
 
+- Workbook 1.000.00 still uses the old rule for 0-minute rows in its game log, so a few players of older seasons show one game fewer there than in the tables. 6D corrects it.
+- GitHub started the first scheduled run four and a half hours late.
 - The source files of 2017-18 and 2018-19 write `--` for a missing plus-minus. The game log query treats it as blank.
-- LibreOffice does not update chart titles that are linked to a cell, and draws a missing season as zero. Excel should do neither.
-- If Excel refuses the anonymous sign-in to `raw.githubusercontent.com`, use full addresses in `Web.Contents` instead of `RelativePath`, as the NFL workbook does.
+- LibreOffice does not update chart titles that are linked to a cell, and draws a missing season as zero. Excel does neither.
 - Expect 25 to 40 MB of git growth per season from daily commits.
 
 ## Unfinished work
 
-None. Branch `agents/great-gates-qp3936`.
+None besides the pull request.
