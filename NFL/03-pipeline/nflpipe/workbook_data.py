@@ -7,6 +7,10 @@
 Only statistics that the scoring rules can use are kept, and no individual defenders, because the
 workbook scores the rows itself and every extra column costs refresh time in Excel.
 
+Each big file repeats in every row what the workbook's queries need to know about the file itself: when it last
+changed (``built_no``) and its newest season or game day. So a query that reads one of them needs no second download, and
+every table shows which copy of the file it was made from.
+
 Files that cannot be built, or that fail their check, are never published: the last published copy of all three
 stays and the rest of the data goes out, as with the matchup tables.
 """
@@ -37,10 +41,15 @@ FILES = (PLAYER_GAMES, GAMES, ABOUT)
 POSITION_GROUPS = ("QB", "RB", "WR", "TE", "DST")          # kickers are in the group SPEC: they count by position
 PLAYER_ID_HEADER = ["season", "week", "season_type", "player_id", "player", "position", "team", "opponent", "venue"]
 POINTS_HEADER = "published_points"
+# The same value in every row. All are whole numbers without a sign, because workbooks made before these columns existed
+# read any column they do not know as a number.
+PLAYER_FILE_HEADER = ["data_season", "built_no"]
+GAMES_FILE_HEADER = ["last_day_no", "built_no"]
 GAMES_HEADER = ["season", "week", "season_type", "game_type", "gameday", "gametime", "away", "home", "neutral",
                 "away_score", "home_score", "away_rest", "home_rest", "away_spread", "home_spread", "total_line",
-                "roof"]
-ABOUT_HEADER = ["data_season", "data_week", "last_gameday", "built_utc", "player_rows", "game_rows"]
+                "roof", *GAMES_FILE_HEADER]
+ABOUT_HEADER = ["data_season", "data_week", "last_gameday", "built_utc", "player_rows", "game_rows",
+                "player_built_no", "games_built_no"]
 
 # A team defense's points or yards allowed that are not known yet. 0 would earn the bonus for a shutout, and the
 # file has no blank numbers; no points-allowed band reaches below 0.
@@ -113,10 +122,15 @@ def number_text(metric: str, position: str, text: str) -> str:
 
 
 def player_header(metrics: list[str]) -> list[str]:
-    return PLAYER_ID_HEADER + metrics + [POINTS_HEADER]
+    return PLAYER_ID_HEADER + metrics + [POINTS_HEADER] + PLAYER_FILE_HEADER
 
 
 # ---- schedule ------------------------------------------------------------------------------
+
+def as_number(moment: str) -> str:
+    """A date or a UTC time as digits only: 2026-12-25T15:00:00Z -> 20261225150000, 2026-12-21 -> 20261221."""
+    return "".join(c for c in moment if c.isdigit())
+
 
 def _team(code: str) -> str:
     code = code.strip()
@@ -128,7 +142,7 @@ def _negative(value: float | None) -> float | None:
 
 
 def game_rows(games: Iterable[dict[str, str]], first_season: int) -> list[list]:
-    """games.csv: every scheduled game from ``first_season`` on, upcoming ones included.
+    """games.csv without its last two columns: every scheduled game from ``first_season`` on, upcoming ones included.
 
     nflverse's ``spread_line`` is the number of points the home team is favored by. The two spread columns
     have the betting sign instead: the favorite is negative. A score is given only when both are known.
@@ -192,8 +206,9 @@ def build(players: Iterable[PlayerRow], metrics: list[str], games: Iterable[dict
           now: str, published: dict[str, bytes]) -> dict[str, bytes]:
     """The bytes of the three files by relative path.
 
-    ``published``: the files as published last (absent ones left out). ``built_utc`` is ``now`` only when
-    something else in the files changed, so a run with nothing new has nothing to publish.
+    ``published``: the files as published last (absent ones left out). Each of the two big files keeps its
+    ``built_no`` until something else in that file changes, and ``built_utc`` belongs to the newer of the two. So a run
+    with nothing new has nothing to publish.
     """
     schedule = game_rows(games, first_season)
     venue = venues(schedule)
@@ -211,18 +226,29 @@ def build(players: Iterable[PlayerRow], metrics: list[str], games: Iterable[dict
         raise WorkbookDataError("the season files have no player rows")
     rows.sort(key=lambda r: (-int(r[0]), -int(r[1])))        # newest first; the season files' order within a week
 
-    text = csv_bytes(player_header(metrics), rows)
-    # Another zlib version can pack the same rows into other bytes. That is no new content: keep the published file.
-    old = published.get(PLAYER_GAMES)
-    packed = old if _same_text(old, text) else compress(text)
-    schedule_bytes = csv_bytes(GAMES_HEADER, schedule)
+    before = dict(zip(ABOUT_HEADER, _previous_about(published.get(ABOUT))))
+    number = as_number(now)
 
-    facts = [str(last[0]), str(last[1]), last[2], str(len(rows)), str(len(schedule))]
-    before = _previous_about(published.get(ABOUT))
-    same = (before and before[3] and before[:3] + before[4:] == facts and packed == old
-            and schedule_bytes == lf_bytes(published.get(GAMES, b"")))
-    about = csv_bytes(ABOUT_HEADER, [facts[:3] + [before[3] if same else now] + facts[3:]])
-    return {PLAYER_GAMES: packed, GAMES: schedule_bytes, ABOUT: about}
+    def player_text(built: str) -> bytes:
+        return csv_bytes(player_header(metrics), [r + [str(last[0]), built] for r in rows])
+
+    def games_text(built: str) -> bytes:
+        return csv_bytes(GAMES_HEADER, [r + [as_number(last[2]), built] for r in schedule])
+
+    # Another zlib version can pack the same rows into other bytes. That is no new content: keep the published file.
+    old, player_built = published.get(PLAYER_GAMES), before.get("player_built_no")
+    if player_built and _same_text(old, player_text(player_built)):
+        packed = old
+    else:
+        packed, player_built = compress(player_text(number)), number
+    games_built = before.get("games_built_no")
+    if not games_built or games_text(games_built) != lf_bytes(published.get(GAMES, b"")):
+        games_built = number
+    facts = [str(last[0]), str(last[1]), last[2]]
+    counts = [str(len(rows)), str(len(schedule)), player_built, games_built]
+    same = before.get("built_utc") and [*before.values()] == facts + [before["built_utc"]] + counts
+    about = csv_bytes(ABOUT_HEADER, [facts + [before["built_utc"] if same else now] + counts])
+    return {PLAYER_GAMES: packed, GAMES: games_text(games_built), ABOUT: about}
 
 
 # ---- the check -----------------------------------------------------------------------------
@@ -294,7 +320,7 @@ def check_files(files: dict[str, bytes], players: Iterable[PlayerRow], metrics: 
     about = _table(files[ABOUT], ABOUT_HEADER, "about.csv")
     problems = _game_problems(schedule, games, first_season)
 
-    ids = len(PLAYER_ID_HEADER)
+    ids, points_at = len(PLAYER_ID_HEADER), header.index(POINTS_HEADER)
     team_at, opponent_at, venue_at = (header.index(c) for c in ("team", "opponent", "venue"))
     published = {tuple(r[:4]): r for r in rows}
     count, wrong_points, wrong_values, missing = 0, [], [], []
@@ -305,11 +331,11 @@ def check_files(files: dict[str, bytes], players: Iterable[PlayerRow], metrics: 
         if r is None:
             missing.append("/".join(key))
             continue
-        if r[-1] != player.points:
-            wrong_points.append(f"{'/'.join(key)} {r[-1] or 'blank'} instead of {player.points or 'blank'}")
+        if r[points_at] != player.points:
+            wrong_points.append(f"{'/'.join(key)} {r[points_at] or 'blank'} instead of {player.points or 'blank'}")
         if r[:venue_at] != player.identity or any(
                 a != b and (b or a != number_text(m, player.identity[5], b))
-                for m, a, b in zip(metrics, r[ids:-1], player.numbers)):
+                for m, a, b in zip(metrics, r[ids:points_at], player.numbers)):
             wrong_values.append("/".join(key))
     if count != len(rows):
         problems.append(f"player_games.csv.gz has {len(rows)} rows, the season files {count}")
@@ -340,8 +366,17 @@ def check_files(files: dict[str, bytes], players: Iterable[PlayerRow], metrics: 
         if found:
             problems.append(f"{label}: {_some(found)}")
     latest = max(((int(r[0]), int(r[1])) for r in rows), default=("", ""))
-    if len(about) != 1 or about[0][:2] + about[0][4:] != [str(v) for v in (*latest, len(rows), len(schedule))]:
+    fact = dict(zip(ABOUT_HEADER, about[0])) if len(about) == 1 else {}
+    if [fact.get(c) for c in ("data_season", "data_week", "player_rows", "game_rows")] != [
+            str(v) for v in (*latest, len(rows), len(schedule))]:
         problems.append("about.csv does not agree with the two other files")
+    # The workbook tells tables of different refreshes apart by these columns.
+    in_rows = {tuple(r[points_at + 1:]) for r in rows}, {tuple(r[at(GAMES_FILE_HEADER[0]):]) for r in schedule}
+    built = [fact.get("player_built_no", ""), fact.get("games_built_no", "")]
+    if (in_rows != ({(str(latest[0]), built[0])}, {(as_number(fact.get("last_gameday", "")), built[1])})
+            or not all(len(b) == 14 and b.isdigit() for b in built)
+            or max(built) != as_number(fact.get("built_utc", ""))):
+        problems.append("the columns about the files (built_no, data_season, last_day_no) do not agree with about.csv")
     summary = f"{len(rows)} player games and {len(schedule)} scheduled games"
     if unscored:
         names = "; ".join(f"{s} week {w} {a} at {h}" for s, w, a, h in sorted(unscored))

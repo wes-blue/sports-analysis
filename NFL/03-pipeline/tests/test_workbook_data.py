@@ -79,8 +79,8 @@ def test_the_first_publish_creates_the_folder_and_lists_the_files(project, done)
     assert project.run() == 0
     manifest = {r["file"]: r for r in read_table(project.data / "manifest.csv")}
     assert {(f, manifest[f]["kind"], manifest[f]["season"], manifest[f]["rows"], manifest[f]["columns"])
-            for f in wd.FILES} == {(wd.PLAYER_GAMES, "workbook", "", "27", "29"), (wd.GAMES, "workbook", "", "9", "17"),
-                                   (wd.ABOUT, "workbook", "", "1", "6")}
+            for f in wd.FILES} == {(wd.PLAYER_GAMES, "workbook", "", "27", "31"), (wd.GAMES, "workbook", "", "9", "19"),
+                                   (wd.ABOUT, "workbook", "", "1", "8")}
     assert recorded(project) == dict(gate_id="WB-DATA", gate=wd.GATE_NAME, severity="advisory", result="PASS",
                                      detail="27 player games and 9 scheduled games")
     assert "workbook files" not in read_table(project.data / "run_log.csv")[-1]["notes"]
@@ -104,7 +104,8 @@ def test_player_games_by_hand(project, done):
     assert project.run() == 0
     rows = player_games(files(project)[wd.PLAYER_GAMES])
     metrics = wd.scoring_metrics(load_config(project.config))
-    assert list(rows[0]) == wd.PLAYER_ID_HEADER + metrics + ["published_points"]
+    assert list(rows[0]) == wd.PLAYER_ID_HEADER + metrics + ["published_points", "data_season", "built_no"]
+    assert {(r["data_season"], r["built_no"]) for r in rows} == {(str(C), about(project)["player_built_no"])}
     assert all(value != "" for r in rows for value in r.values())
     assert mw.CB3 not in {r["player_id"] for r in rows}      # no individual defenders
     assert mw.K2 in {r["player_id"] for r in rows}
@@ -120,7 +121,10 @@ def test_games_by_hand(project, world):
     assert project.run() == 0
     lines = files(project)[wd.GAMES].decode().splitlines()
     assert lines[0] == ("season,week,season_type,game_type,gameday,gametime,away,home,neutral,away_score,home_score,"
-                        "away_rest,home_rest,away_spread,home_spread,total_line,roof")
+                        "away_rest,home_rest,away_spread,home_spread,total_line,roof,last_day_no,built_no")
+    end = f",{C}0918,{about(project)['games_built_no']}"           # the same in every row
+    assert all(x.endswith(end) for x in lines[1:])
+    lines = [x.removesuffix(end) for x in lines]
     assert lines[1] == f"{P},1,REG,REG,{P}-09-07,20:20,KC,LV,0,20,17,7,6,3.5,-3.5,44.5,outdoors"      # OAK is LV
     assert lines[2] == f"{P},2,POST,SB,{C}-02-08,18:30,LV,KC,1,3,30,7,6,3.5,-3.5,44.5,outdoors"
     assert f"{C},2,REG,REG,{C}-09-17,09:30,BUF,MIA,1,20,20,7,6,0,0,44.5,outdoors" in lines
@@ -158,7 +162,8 @@ def test_a_run_with_nothing_new_skips_however_late_it_is(project, done, monkeypa
     clock(monkeypatch, "2030-01-01T00:00:00Z")
     assert project.run() == 0
     assert about(project) == dict(data_season=str(C), data_week="2", last_gameday=f"{C}-09-18",
-                                  built_utc="2030-01-01T00:00:00Z", player_rows="27", game_rows="9")
+                                  built_utc="2030-01-01T00:00:00Z", player_rows="27", game_rows="9", player_built_no="20300101000000",
+                                  games_built_no="20300101000000")
     before = snapshot(project.data)
     for day, seasons in ((2, "current"), (3, "all")):
         clock(monkeypatch, f"2030-01-0{day}T00:00:00Z")
@@ -178,7 +183,26 @@ def test_built_utc_moves_with_a_new_line(project, done, monkeypatch):
     assert project.run(*CURRENT) == 0
     assert changed(before, snapshot(project.data)) - VOLATILE_FILES == {wd.GAMES, wd.ABOUT}
     assert about(project)["built_utc"] == "2030-01-02T00:00:00Z"
+    assert (about(project)["player_built_no"], about(project)["games_built_no"]) == ("20300101000000", "20300102000000")
+    assert project.check() == 0
     assert project.run(*CURRENT) == 3
+
+
+def test_files_without_the_columns_about_themselves_are_renewed_once(project, done, monkeypatch):
+    """The files as pipeline 1.4.0 first wrote them."""
+    clock(monkeypatch, "2030-01-01T00:00:00Z")
+    assert project.run() == 0
+    before = snapshot(project.data)
+    for f in wd.FILES:
+        data = files(project)[f]
+        header, *rows = csv.reader(io.StringIO((gzip.decompress(data) if f.endswith(".gz") else data).decode(), newline=""))
+        short = wd.csv_bytes(header[:-2], [r[:-2] for r in rows])
+        (project.data / f).write_bytes(wd.compress(short) if f.endswith(".gz") else short)
+    clock(monkeypatch, "2030-01-02T00:00:00Z")
+    assert project.run(*CURRENT) == 0
+    assert changed(before, snapshot(project.data)) - VOLATILE_FILES == set(wd.FILES)
+    assert (about(project)["player_built_no"], about(project)["games_built_no"]) == ("20300102000000",) * 2
+    assert project.check() == 0 and project.run(*CURRENT) == 3
 
 
 def test_a_config_only_run_renews_the_points(project, done, monkeypatch):
@@ -191,6 +215,7 @@ def test_a_config_only_run_renews_the_points(project, done, monkeypatch):
     after = files(project)
     assert after[wd.GAMES] == before[wd.GAMES]
     assert about(project)["built_utc"] == "2030-01-02T00:00:00Z"
+    assert about(project)["games_built_no"] == "20300101000000"
     points = {r["published_points"] for r in player_games(after[wd.PLAYER_GAMES])
               if (r["player_id"], r["season"], r["week"]) == (RB1, str(C), "1")}
     assert points == {"16"}                                  # 80 yards
@@ -279,6 +304,11 @@ DAMAGE = {
     "game blank": (wd.GAMES, set_cell(-1, "away_rest", ""), "blank numbers in games.csv: 1"),
     "one score": (wd.GAMES, set_cell(0, "away_score", ""), "has one score"),
     "spread sign": (wd.GAMES, set_cell(0, "away_spread", "-3.5"), "spreads do not mirror"),
+    "player stamp": (wd.PLAYER_GAMES, set_cell(0, "built_no", "20200101000000"), "the columns about the files"),
+    "season in rows": (wd.PLAYER_GAMES, set_cell(3, "data_season", str(P)), "the columns about the files"),
+    "game stamp": (wd.GAMES, set_cell(2, "built_no", "20200101000000"), "the columns about the files"),
+    "last day": (wd.GAMES, set_cell(2, "last_day_no", "20200101"), "the columns about the files"),
+    "about stamp": (wd.ABOUT, set_cell(0, "built_utc", "2020-01-01T00:00:00Z"), "the columns about the files"),
     "about": (wd.ABOUT, set_cell(0, "player_rows", "1"), "about.csv does not agree"),
 }
 

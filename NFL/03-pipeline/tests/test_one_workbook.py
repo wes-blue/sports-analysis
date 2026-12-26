@@ -150,7 +150,7 @@ def check_defense(files, rules, expected: list[dict]) -> None:
     seasons = sorted({int(e["season"]) for e in expected})
     compared = 0
     for season in seasons:
-        built = {"DefenseRanks": tables.defense_ranks(scored, {"data_season": season})}
+        built = {"DefenseRanks": tables.defense_ranks([{**r, "data_season": season} for r in scored if r["season"] <= season])}
         rows = [r for r in as_dicts("DefenseRanks", built) if r["season"] == season and r["setting"] == "all"]
         for p in ("QB", "RB", "WR", "TE", "K", "OFF", "DST", "ALL"):
             column = "ffa_" + ("total" if p == "ALL" else p.lower())
@@ -325,11 +325,31 @@ def test_every_game_of_the_schedule_is_in_team_games_or_upcoming(default, files,
     assert len(blank) == 2 and all(r["fp_dst"] is r["result"] is r["fpa_off"] is r["fp_games_ago"] is None for r in blank)
 
 
-def test_every_table_carries_the_time_of_its_data(default, files):
-    for name in book.LOADED:
-        assert {r["built_utc"] for r in as_dicts(name, default)} == {files.about["built_utc"]}
-        if name != "About":
-            assert "Built = About_Raw{0}[built_utc]" in code(name)
+def test_every_table_carries_the_time_of_its_data(default, files, lines):
+    """The time is in the rows of the two big files. The test gives every file a time of its own."""
+    at = files.names.index("built_no")
+    mixed = files._replace(games=[[*v[:at], "20270101000000", *v[at + 1:]] for v in files.games if v[0] >= files.about["data_season"] - 1],
+                           schedule=[{**g, "built_no": "20270202000000"} for g in files.schedule])
+    built = tables.build(mixed, book.rules_in_use(lines))
+    newest = {"player_built_no": "20270101000000", "games_built_no": "20270202000000"}
+    assert book.STAMPS.keys() == {t for t in book.LOADED if t != "About"}
+    for name, stamps in book.STAMPS.items():
+        for column, about in stamps:
+            assert {r[column] for r in as_dicts(name, default)} == {files.about[about]}, name
+            assert {r[column] for r in as_dicts(name, built)} == {newest[about]}, name
+
+
+def test_only_about_reads_the_small_file_and_no_query_reads_a_file_it_does_not_need():
+    """Every loaded query downloads its files itself, so this is the number of requests of one Refresh All."""
+    def files_of(name: str) -> set[str]:
+        text = re.sub(r'"(?:[^"]|"")*"', '""', code(name))
+        mine = set(re.findall(r'RelativePath = "@FOLDER@([^"]+)"', code(name)))
+        return mine.union(*(files_of(n) for n in book.STAGING if n != name and re.search(rf"\b{n}\b", text)))
+
+    asked = {n: files_of(n) for n in book.LOADED}
+    players, games = "player_games.csv.gz", "games.csv"
+    assert asked == {"About": {"about.csv"}, "PlayerGames": {players}, "PlayerSeasons": {players}, "TeamGames": {players, games},
+                     "DefenseRanks": {players}, "Upcoming": {games}}
 
 
 def test_no_rule_counts_points_or_yards_allowed_that_are_not_known(files, lines):
@@ -645,7 +665,7 @@ def test_checks_names_old_tables_and_missing_games(small, config, tmp_path, monk
         built = real(files, rules)
         week_at = tables.COLUMNS["TeamGames"].index("week")
         built["TeamGames"] = [r for r in built["TeamGames"] if (r[0], r[week_at]) != (season, week)]
-        built["PlayerSeasons"] = [[*r[:-1], "2026-01-01T00:00:00Z"] for r in built["PlayerSeasons"]]
+        built["PlayerSeasons"] = [[*r[:-1], "20260101000000"] for r in built["PlayerSeasons"]]
         return built
 
     (tmp_path / "in").mkdir()
@@ -688,8 +708,10 @@ def test_the_bar_says_when_a_table_was_not_refreshed(package, small, lines, tmp_
         parts[name] = text.encode()
 
     again, waiting = "Not all tables were refreshed: click Data > Refresh All again", "Scoring changed, not applied yet"
-    old = "2026-01-01T00:00:00Z"
-    cases = {f"data {t}": ({}, [(t, "built_utc", old)], again, t) for t in book.LOADED}
+    old = "20260101000000"
+    cases = {f"data {t}": ({}, [(t, "built_utc", old)], again, t) for t in book.LOADED if t != "About"}
+    cases["data About"] = ({}, [("About", "player_built_no", old), ("About", "games_built_no", old)], again, "About")
+    cases["schedule TeamGames"] = ({}, [("TeamGames", "games_built_no", old)], again, "TeamGames")
     cases |= {f"rules {t}": (own, [(x, "rules_id", changed) for x in scored if x != t], again, t) for t in scored}
     cases |= {f"empty {t}": ({}, [(t, "season", None)], again, t) for t in ("PlayerSeasons", "TeamGames", "DefenseRanks")}
     cases["all applied"] = (own, [(x, "rules_id", changed) for x in scored], "Your own rules are in use", "")
@@ -716,7 +738,7 @@ def test_the_player_file_has_the_newest_season_first(files):
     """DefenseRanks stops reading after two seasons (CONTRACTS.md, player_games.csv.gz: newest first)."""
     seasons = [v[files.names.index("season")] for v in files.games]
     assert seasons == sorted(seasons, reverse=True)
-    assert "Table.FirstN(Games_Scored, each [season] >= FirstSeason)" in code("DefenseRanks")
+    assert "Table.FirstN(Games_Scored, each [season] >= [data_season] - 1)" in code("DefenseRanks")
 
 
 def test_the_check_of_the_cells_covers_every_column_that_is_shown():

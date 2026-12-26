@@ -8,7 +8,7 @@ let
     Later = "Wait an hour, then click Data > Refresh All again. The old numbers stay until a refresh works.",
     Source = Csv.Document(File, [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
     Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
-    Wanted = {"data_season", "data_week", "last_gameday", "built_utc", "player_rows", "game_rows"},
+    Wanted = {"data_season", "data_week", "last_gameday", "built_utc", "player_rows", "game_rows", "player_built_no", "games_built_no"},
     Complete =
         if List.IsEmpty(List.Difference(Wanted, Table.ColumnNames(Promoted))) and Table.RowCount(Promoted) = 1 then
             Table.SelectColumns(Promoted, Wanted)
@@ -18,7 +18,7 @@ let
         Complete,
         {
             {"data_season", Int64.Type}, {"data_week", Int64.Type}, {"last_gameday", type date}, {"built_utc", type text},
-            {"player_rows", Int64.Type}, {"game_rows", Int64.Type}
+            {"player_rows", Int64.Type}, {"game_rows", Int64.Type}, {"player_built_no", type text}, {"games_built_no", type text}
         },
         "en-US"
     ),

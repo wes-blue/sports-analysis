@@ -54,7 +54,12 @@ def until(files, season: int, week: int, coming: bool = True, **changes):
                 for g in files.schedule if done(g["season"], g["week"]) or coming and g["season"] <= season + (week >= 22)]
     last = max(g["gameday"] for g in schedule if done(g["season"], g["week"]))
     built = date.fromordinal(last.toordinal() + 1)
-    return files._replace(games=games, schedule=schedule, about={**files.about, "data_season": season, "data_week": week, "last_gameday": last, "built_utc": f"{built}T15:00:00Z"})
+    number = f"{built:%Y%m%d}150000"                             # the two big files say the same about themselves
+    games = [[*v[:-2], season, number] for v in games]
+    assert files.names[-2:] == ["data_season", "built_no"]
+    schedule = [{**g, "last_day_no": int(f"{last:%Y%m%d}"), "built_no": number} for g in schedule]
+    return files._replace(games=games, schedule=schedule, about={**files.about, "data_season": season, "data_week": week, "last_gameday": last, "built_utc": f"{built}T15:00:00Z",
+                                                                           "player_built_no": number, "games_built_no": number})
 
 
 def odd_games(files):

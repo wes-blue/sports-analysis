@@ -7,7 +7,7 @@ let
     },
     Regular = Table.SelectRows(Games_Scored, each [season_type] = "REG"),
     Games = Table.SelectColumns(
-        Regular, {"season", "week", "player_id", "player", "position", "team", "fantasy_points", "rules_id"} & Totals
+        Regular, {"season", "week", "player_id", "player", "position", "team", "fantasy_points", "rules_id", "built_utc"} & Totals
     ),
     Grouped = Table.Buffer(
         Table.Group(
@@ -20,7 +20,8 @@ let
                 {"games", each Table.RowCount(_), Int64.Type},
                 {"fantasy_points", each Number.Round(List.Sum([fantasy_points]), 2, RoundingMode.AwayFromZero), type number},
                 {"best_game", each List.Max([fantasy_points]), type number},
-                {"rules_id", each List.First([rules_id]), type text}
+                {"rules_id", each List.First([rules_id]), type text},
+                {"built_utc", each List.First([built_utc]), type text}
             }
                 & List.Transform(Totals, (name) => {name, (rows) => List.Sum(Table.Column(rows, name)), type number})
         )
@@ -52,9 +53,7 @@ let
             }
         }
     ),
-    // The same text as in About. If it differs there, this table is left over from an earlier refresh.
-    Built = About_Raw{0}[built_utc],
-    Together = Table.AddColumn(Table.Combine(Ranked[players]), "built_utc", each Built, type text),
+    Together = Table.Combine(Ranked[players]),
     Shown = Table.SelectColumns(
         Together,
         {

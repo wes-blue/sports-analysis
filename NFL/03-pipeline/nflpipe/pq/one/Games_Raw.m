@@ -15,8 +15,8 @@ let
         else
             error Error.Record("NFL data", "The file " & FileName & " could not be read. " & Later),
     Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
-    WholeColumns = {"season", "week"},
-    TextColumns = {"season_type", "player_id", "player", "position", "team", "opponent", "venue"},
+    WholeColumns = {"season", "week", "data_season"},
+    TextColumns = {"season_type", "player_id", "player", "position", "team", "opponent", "venue", "built_no"},
     // The number columns that the other queries name. Statistics that only a scoring rule uses are checked in Games_Scored.
     NamedColumns = {
         "passing_yards", "passing_tds", "passing_interceptions", "completions", "attempts", "rushing_yards", "rushing_tds",

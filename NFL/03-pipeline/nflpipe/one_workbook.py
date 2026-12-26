@@ -42,6 +42,10 @@ FOREGROUND = {"About"}
 
 STAGING = ["Games_Raw", "Schedule_Raw", "About_Raw", "My_Rules", "Games_Scored"]                       # connection only
 LOADED = ["About", "PlayerGames", "PlayerSeasons", "TeamGames", "DefenseRanks", "Upcoming"]            # refresh order
+# Which copy of the two big files a table was made from: (its column, the column of About with the time of the newest copy). Each
+# table reads its time in the rows of the file itself, so it needs no second download, and the time cannot belong to another file.
+STAMPS = {**{t: [("built_utc", "player_built_no")] for t in ("PlayerGames", "PlayerSeasons", "DefenseRanks")},
+          "TeamGames": [("built_utc", "player_built_no"), ("games_built_no", "games_built_no")], "Upcoming": [("built_utc", "games_built_no")]}
 DATA_TABS = ["PlayerGames", "PlayerSeasons", "TeamGames", "DefenseRanks", "Upcoming", "About"]         # tab order
 FRONT_TABS = ["Home", "Matchup", "Player Props", "Game Bets", "Players"]      # left of My Scoring; one_screens.py
 NAVIGATION = ["Home", "Matchup", "Player Props", "Game Bets", "Players", "My Scoring", "Glossary"]    # cells C1 to I1
@@ -540,15 +544,18 @@ def my_scoring(strings: rw.Strings, looks: Looks, lines: list[Line], tabs: list[
     span = lambda a: f"{a}{first}:{a}{last}"
     league_line = ("The league rules are in use, and all tabs are up to date", "Fantasy points on every tab are counted with the rules below.")
     scored = ("PlayerGames", "PlayerSeasons", "TeamGames", "DefenseRanks")
-    # A table is old if its data has an older time stamp than another table's, or if it is empty, or if only some of the four scored
+    # Every table shows when the file it was made from last changed, and About shows the same for the newest files (STAMPS).
+    # A table is old if its time is older than About's, and About is old if a table's time is newer. A table is also old if it is
+    # empty, or if only some of the four scored
     # tables have the rules in use. If none of the four has them, the change is not applied yet, and no table is old for that reason.
     filled = lambda t: f'ISNUMBER(INDEX({t}[{"data_season" if t == "About" else "season"}],1))'
-    stamp = lambda t: f"INDEX({t}[built_utc],1)"
+    stamp = lambda t, c: f"INDEX({t}[{c}],1)"
     others = [t for t in LOADED if t != "About"]
     new = "(" + "+".join(f"IFERROR(--(INDEX({t}[rules_id],1)=K5),0)" for t in scored) + ")"
-    behind = {"About": "+".join(f"({stamp(t)}>{stamp('About')})" for t in others) + ">0"}
+    behind = {"About": "+".join(f"IFERROR(--({stamp(t, a)}>{stamp('About', b)}),0)" for t in others for a, b in STAMPS[t]) + ">0"}
     for t in others:
-        why = [f"{stamp(t)}<{stamp('About')}"] if t == "Upcoming" else [f"NOT({filled(t)})", f"{stamp(t)}<{stamp('About')}"]
+        why = [] if t == "Upcoming" else [f"NOT({filled(t)})"]
+        why += [f"{stamp(t, a)}<{stamp('About', b)}" for a, b in STAMPS[t]]
         if t in scored:
             why.append(f"AND(M3>0,M3<{len(scored)},INDEX({t}[rules_id],1)<>K5)")
         both = f"OR({','.join(why)})" if len(why) > 1 else why[0]
@@ -624,7 +631,7 @@ def checks(strings: rw.Strings, looks: Looks, data: dict[str, list[list]], tabs:
     differ = sum(abs(a - b) > 0.004 for a, b in zip(column("PlayerGames", "fantasy_points"), column("PlayerGames", "published_points")))
     in_both = len(data["TeamGames"]) / 2 + len(data["Upcoming"])
     others = [t for t in LOADED if t != "About"]
-    old = [t for t in others if data[t] and column(t, "built_utc")[0] != about.get("built_utc")]
+    old = [t for t in others if data[t] and any(column(t, a)[0] != about.get(b) for a, b in STAMPS[t])]
     finals = "COUNTIFS(TeamGames[gameday],INDEX(About[last_gameday],1),TeamGames[game_type],\"CON\")>0"
     pause = any(a == about.get("last_gameday") and b == "CON" for a, b in zip(column("TeamGames", "gameday"), column("TeamGames", "game_type")))
     loaded = sum(1 for t in LOADED if t != "Upcoming" and data[t])
@@ -641,15 +648,13 @@ def checks(strings: rw.Strings, looks: Looks, data: dict[str, list[list]], tabs:
     rows = [  # (check, found, its value, expected, its value, is it OK, what to do)
         ("Player games and D/ST games loaded", "COUNT(PlayerGames[fantasy_points])", len(data["PlayerGames"]),
          "INDEX(About[player_rows],1)", about.get("player_rows", 0), "F{r}=G{r}", again),
-        ("Games in the schedule file", "INDEX(About[schedule_rows],1)", about.get("schedule_rows", 0),
-         "INDEX(About[game_rows],1)", about.get("game_rows", 0), "F{r}=G{r}", again),
         ("Tables with data", "+".join(f"ISNUMBER(INDEX({t}[{'data_season' if t == 'About' else 'season'}],1))" for t in LOADED if t != "Upcoming"), loaded,
          None, len(LOADED) - 1, "F{r}=G{r}", again),
         ("Tables left over from an earlier refresh", "Tables_Old", len(old), None, 0, "F{r}=G{r}",
          F(f'IF(F{{r}}=0,"{again}","Old: "&Tables_OldNames&"- click Data > Refresh All again.")',
            "Old: " + "".join(t + " " for t in old) + "- click Data > Refresh All again." if old else again)),
         ("Games of the schedule found in TeamGames or Upcoming", "COUNT(TeamGames[season])/2+COUNT(Upcoming[season])", in_both,
-         "INDEX(About[schedule_rows],1)", about.get("schedule_rows", 0), "F{r}=G{r}", again),
+         "INDEX(About[game_rows],1)", about.get("game_rows", 0), "F{r}=G{r}", again),
         ("Games whose fantasy points differ from the published points", 'IF(IFERROR(INDEX(PlayerGames[rules_id],1),0)=Rules_LeagueId,'
          'SUMPRODUCT(--(ABS(PlayerGames[fantasy_points]-PlayerGames[published_points])>0.004)),"own rules")', differ,
          None, 0, 'OR(F{r}=G{r},F{r}="own rules")', "Checked with the league rules only. Click Data > Refresh All again."),
@@ -700,6 +705,8 @@ def checks(strings: rw.Strings, looks: Looks, data: dict[str, list[list]], tabs:
         ("If a refresh fails", (
             "Read the message. If it names a rule, correct that rule on My Scoring.",
             "Otherwise wait until Excel has finished, then click Data > Refresh All once more.",
+            "To read the error again: Data > Queries & Connections, then point at the query with the triangle.",
+            "A triangle that goes away by itself needs no action. If it stays, note the text and the name of the query.",
             "Still an error? Close without saving and open the file again: the old numbers are still there.")),
     ):
         s.span("B", "I", r, title, looks.section)

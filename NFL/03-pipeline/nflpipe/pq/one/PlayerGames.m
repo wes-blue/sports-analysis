@@ -6,7 +6,7 @@ let
         "published_points", "passing_yards", "passing_tds", "passing_interceptions", "completions", "attempts", "rushing_yards",
         "rushing_tds", "carries", "receptions", "targets", "receiving_yards", "receiving_tds", "fumbles_lost_total", "fg_made",
         "fg_missed", "pat_made", "pat_missed", "dst_sacks", "dst_interceptions", "dst_fumble_recoveries", "dst_points_allowed",
-        "dst_yards_allowed", "rules_id"
+        "dst_yards_allowed", "rules_id", "built_utc"
     },
     Games = Table.SelectColumns(Games_Scored, Wanted),
     // Buffered, so that counting the games below does not score everything a second time.
@@ -17,9 +17,6 @@ let
     Ago = List.Buffer(List.Combine(List.Transform(Counts, each {1 .. _}))),
     Numbered = Table.AddIndexColumn(Sorted, "row", 0, 1),
     WithAgo = Table.AddColumn(Numbered, "games_ago", each Ago{[row]}, Int64.Type),
-    // The same text as in About. If it differs there, this table is left over from an earlier refresh.
-    Built = About_Raw{0}[built_utc],
-    Stamped = Table.AddColumn(WithAgo, "built_utc", each Built, type text),
-    Shown = Table.SelectColumns(Stamped, Wanted & {"games_ago", "built_utc"})
+    Shown = Table.SelectColumns(WithAgo, List.RemoveItems(Wanted, {"built_utc"}) & {"games_ago", "built_utc"})
 in
     Shown

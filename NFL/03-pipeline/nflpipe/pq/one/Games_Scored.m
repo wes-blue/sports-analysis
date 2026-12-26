@@ -17,8 +17,8 @@ let
                 ),
     // Only the columns that the other queries show and the statistics of the rules in use.
     Shown = {
-        "season", "week", "season_type", "player_id", "player", "position", "team", "opponent", "venue", "passing_yards",
-        "passing_tds", "passing_interceptions", "completions", "attempts", "rushing_yards", "rushing_tds", "carries", "receptions",
+        "season", "week", "data_season", "season_type", "player_id", "player", "position", "team", "opponent", "venue", "built_no",
+        "passing_yards", "passing_tds", "passing_interceptions", "completions", "attempts", "rushing_yards", "rushing_tds", "carries", "receptions",
         "targets", "receiving_yards", "receiving_tds", "fumbles_lost_total", "fg_made", "fg_missed", "pat_made", "pat_missed",
         "dst_sacks", "dst_interceptions", "dst_fumble_recoveries", "dst_points_allowed", "dst_yards_allowed", "published_points"
     },
@@ -106,6 +106,9 @@ let
     Scored = Table.AddColumn(Blanked, "fantasy_points", each Score(Record.FieldValues(_)), type number),
     // Fullbacks count as running backs everywhere.
     Positions = Table.ReplaceValue(Scored, "FB", "RB", Replacer.ReplaceValue, {"position"}),
-    WithId = Table.AddColumn(Positions, "rules_id", each RulesId, type text)
+    WithId = Table.AddColumn(Positions, "rules_id", each RulesId, type text),
+    // The file carries the time of its last change in every row, so each table shows which copy of the file it was made from. The
+    // tab My Scoring compares it with About: a difference means that the table is left over from an earlier refresh.
+    Stamped = Table.RenameColumns(WithId, {{"built_no", "built_utc"}})
 in
-    WithId
+    Stamped

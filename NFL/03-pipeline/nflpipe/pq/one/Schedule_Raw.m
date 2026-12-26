@@ -9,8 +9,8 @@ let
     Later = "Wait an hour, then click Data > Refresh All again. The old numbers stay until a refresh works.",
     Source = Csv.Document(File, [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
     Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
-    TextColumns = {"season_type", "game_type", "gametime", "away", "home", "roof"},
-    WholeColumns = {"season", "week", "neutral", "away_score", "home_score", "away_rest", "home_rest"},
+    TextColumns = {"season_type", "game_type", "gametime", "away", "home", "roof", "built_no"},
+    WholeColumns = {"season", "week", "neutral", "away_score", "home_score", "away_rest", "home_rest", "last_day_no"},
     NumberColumns = {"away_spread", "home_spread", "total_line"},
     DateColumns = {"gameday"},
     Wanted = TextColumns & WholeColumns & NumberColumns & DateColumns,
@@ -39,7 +39,7 @@ let
         )
     ),
     // These columns are never blank in a good file.
-    Needed = {"season", "week", "season_type", "game_type", "away", "home", "neutral"},
+    Needed = {"season", "week", "season_type", "game_type", "away", "home", "neutral", "last_day_no", "built_no"},
     Readable = (row as record) as logical =>
         try
             List.NonNullCount(Record.FieldValues(row)) > 0
@@ -53,6 +53,20 @@ let
                 true
             else
                 error Error.Record("NFL data", "The file " & FileName & " has an empty or unreadable cell. " & Later)
-    )
+    ),
+    // Two facts that are the same in every row: the date of the last game with player statistics (20261221 = 2026-12-21), and when
+    // the file last changed.
+    WithLastDay = Table.AddColumn(
+        Checked,
+        "last_gameday",
+        each
+            #date(
+                Number.IntegerDivide([last_day_no], 10000),
+                Number.Mod(Number.IntegerDivide([last_day_no], 100), 100),
+                Number.Mod([last_day_no], 100)
+            ),
+        type date
+    ),
+    Stamped = Table.RenameColumns(Table.RemoveColumns(WithLastDay, {"last_day_no"}), {{"built_no", "games_built_no"}})
 in
-    Checked
+    Stamped

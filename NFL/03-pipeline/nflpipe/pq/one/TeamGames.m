@@ -4,13 +4,10 @@
 // never 0, and the tab Checks names the game. A team's games stand together, newest first.
 // games_ago counts all played games; fp_games_ago counts only those with fantasy points and is blank for the others.
 let
-    LastDay = About_Raw{0}[last_gameday],
-    // The same text as in About. If it differs there, this table is left over from an earlier refresh.
-    Built = About_Raw{0}[built_utc],
     Positions = {"QB", "RB", "WR", "TE", "K", "DST"},
     ByPosition = Table.Group(
-        Table.SelectColumns(Games_Scored, {"season", "week", "team", "rules_id", "position", "fantasy_points"}),
-        {"season", "week", "team", "rules_id", "position"},
+        Table.SelectColumns(Games_Scored, {"season", "week", "team", "rules_id", "built_utc", "position", "fantasy_points"}),
+        {"season", "week", "team", "rules_id", "built_utc", "position"},
         {{"points", each Number.Round(List.Sum([fantasy_points]), 2, RoundingMode.AwayFromZero), type number}}
     ),
     Wide = Table.Pivot(ByPosition, Positions, "position", "points"),
@@ -24,8 +21,10 @@ let
     ),
     Points = Table.Buffer(WithOffense),
     RulesId = List.First(Points[rules_id]),
+    // This table is made from both files: built_utc belongs to the player file, games_built_no to the schedule.
+    Built = List.First(Points[built_utc]),
     Schedule = Schedule_Raw,
-    Common = {"season", "week", "season_type", "game_type", "gameday", "neutral", "total_line", "roof"},
+    Common = {"season", "week", "season_type", "game_type", "gameday", "neutral", "total_line", "roof", "last_gameday", "games_built_no"},
     Side = (own as text, other as text, place as text) as table =>
         let
             Columns = {
@@ -61,7 +60,7 @@ let
                 Table.AddColumn(
                     Table.SelectRows(
                         NoPoints,
-                        each ([points_for] <> null and [points_against] <> null) or ([gameday] <> null and [gameday] <= LastDay)
+                        each ([points_for] <> null and [points_against] <> null) or ([gameday] <> null and [gameday] <= [last_gameday])
                     ),
                     "has_points",
                     each false,
@@ -129,7 +128,7 @@ let
             "season", "week", "season_type", "game_type", "gameday", "team", "opponent", "venue", "games_ago", "fp_games_ago", "points_for",
             "points_against", "margin", "result", "spread", "margin_v_spread", "beat_spread", "total_line", "total_points",
             "over_under", "rest_days", "roof", "fp_qb", "fp_rb", "fp_wr", "fp_te", "fp_k", "fp_off", "fp_dst", "fpa_qb", "fpa_rb",
-            "fpa_wr", "fpa_te", "fpa_k", "fpa_off", "fpa_dst", "rules_id", "built_utc"
+            "fpa_wr", "fpa_te", "fpa_k", "fpa_off", "fpa_dst", "rules_id", "built_utc", "games_built_no"
         }
     )
 in

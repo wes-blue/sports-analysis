@@ -1,2 +1,2 @@
-data_season,data_week,last_gameday,built_utc,player_rows,game_rows
-2026,15,2026-12-21,2026-12-25T15:00:00Z,70558,2766
+data_season,data_week,last_gameday,built_utc,player_rows,game_rows,player_built_no,games_built_no
+2026,15,2026-12-21,2026-12-25T15:00:00Z,70558,2766,20261225150000,20261225150000

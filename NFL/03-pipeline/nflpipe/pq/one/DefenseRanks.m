@@ -6,14 +6,13 @@ let
         "fantasy_points", "passing_yards", "passing_tds", "passing_interceptions", "completions", "attempts", "rushing_yards",
         "rushing_tds", "carries", "receptions", "targets", "receiving_yards", "receiving_tds", "fg_made", "pat_made"
     },
-    FirstSeason = About_Raw{0}[data_season] - 1,
-    // The file has the newest season first, so reading stops after two seasons.
-    TwoSeasons = Table.FirstN(Games_Scored, each [season] >= FirstSeason),
+    // data_season is the latest season in the file, the same in every row. The newest season comes first, so reading stops after two.
+    TwoSeasons = Table.FirstN(Games_Scored, each [season] >= [data_season] - 1),
     Recent = Table.SelectRows(TwoSeasons, each [season_type] = "REG"),
     PerGame = Table.Buffer(
         Table.Group(
-            Table.SelectColumns(Recent, {"season", "week", "team", "opponent", "venue", "position", "rules_id"} & Measures),
-            {"season", "week", "team", "opponent", "venue", "position", "rules_id"},
+            Table.SelectColumns(Recent, {"season", "week", "team", "opponent", "venue", "position", "rules_id", "built_utc"} & Measures),
+            {"season", "week", "team", "opponent", "venue", "position", "rules_id", "built_utc"},
             List.Transform(Measures, (name) => {name, (rows) => List.Sum(Table.Column(rows, name)), type number})
         )
     ),
@@ -132,8 +131,7 @@ let
             {"fantasy_points_rank", Order.Ascending}, {"defense", Order.Ascending}
         }
     ),
-    // The same text as in About. If it differs there, this table is left over from an earlier refresh.
-    Built = About_Raw{0}[built_utc],
+    Built = List.First(PerGame[built_utc]),
     Stamped = Table.AddColumn(Sorted, "built_utc", each Built, type text)
 in
     Stamped

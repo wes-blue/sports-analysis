@@ -2958,7 +2958,18 @@
       "title": "Q-031: does the full 4.0 workbook work in the owner's Excel, and does Refresh All work from every tab?",
       "detail": "NFL-Workbook-TEST3.xlsx has the five screens, My Scoring, Checks and the data. In test 1 Refresh All failed for some tables when another tab was in front. Suspects: loading in the foreground (changed in TEST2 and TEST3), or GitHub's limit on downloads.",
       "rating": "High",
-      "response": "Asked in BLOCKERS.csv Q-031. If the downloads are limited, the number of downloads per refresh is reduced next.",
+      "response": "Outcome: on 2026-12-26 it opens and all screens work. Refresh from PlayerSeasons took under a minute; from Home some queries showed triangles for a few minutes, then it finished. TEST4 has fewer downloads. The owner is not sure about the look: Q-032.",
+      "owner": "User",
+      "target_version": "3.006",
+      "status": "Closed"
+    },
+    {
+      "id": "RAID-132",
+      "type": "Question",
+      "title": "Q-032: how far should the NFL workbook follow the NBA workbook?",
+      "detail": "The owner asked for a review of the NBA project in this repository and whether NFL can be structured like that. It can. The choice decides whether scoring can still be changed in Excel.",
+      "rating": "High",
+      "response": "Asked in BLOCKERS.csv Q-032 with a recommendation: the look and the sheets of the NBA workbook, scoring stays in Excel.",
       "owner": "User",
       "target_version": "3.006",
       "status": "Open"

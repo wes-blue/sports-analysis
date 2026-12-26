@@ -47,18 +47,20 @@ COLUMNS: dict[str, list[str]] = {
     "TeamGames": ["season", "week", "season_type", "game_type", "gameday", "team", "opponent", "venue", "games_ago",
                   "fp_games_ago", "points_for", "points_against", "margin", "result", "spread", "margin_v_spread", "beat_spread", "total_line",
                   "total_points", "over_under", "rest_days", "roof", *("fp_" + b for b in BUCKETS),
-                  *("fpa_" + b for b in BUCKETS), "rules_id", "built_utc"],
+                  *("fpa_" + b for b in BUCKETS), "rules_id", "built_utc", "games_built_no"],
     "DefenseRanks": ["key", "season", "setting", "defense", "position", "games",
                      *(name for m in MEASURES for name in (m, m + "_league", m + "_rank")), "rules_id", "built_utc"],
     "Upcoming": ["week_no", "game", "kickoff", "season", "week", "season_type", "game_type", "gameday", "gametime", "away",
                  "home", "neutral", "away_spread", "home_spread", "total_line", "away_rest", "home_rest", "roof", "built_utc"],
-    "About": ["data_season", "data_week", "last_gameday", "built_utc", "player_rows", "game_rows", "schedule_rows"],
+    "About": ["data_season", "data_week", "last_gameday", "built_utc", "player_rows", "game_rows", "player_built_no",
+              "games_built_no"],
 }
 _TEXT = {"season_type", "game_type", "player_id", "player", "position", "team", "opponent", "venue", "result", "beat_spread",
-         "over_under", "roof", "key", "setting", "defense", "game", "kickoff", "gametime", "away", "home", "built_utc", "rules_id"}
+         "over_under", "roof", "key", "setting", "defense", "game", "kickoff", "gametime", "away", "home", "built_utc",
+         "rules_id", "built_no", "player_built_no", "games_built_no"}
 _WHOLE = {"season", "week", "games", "games_ago", "fp_games_ago", "rank_at_position", "players_at_position", "points_for",
           "points_against", "margin", "total_points", "rest_days", "week_no", "neutral", "away_score", "home_score", "away_rest", "home_rest", "data_season",
-          "data_week", "player_rows", "game_rows", "schedule_rows"}
+          "data_week", "player_rows", "game_rows", "last_day_no"}
 
 
 def kind(column: str) -> str:
@@ -169,7 +171,7 @@ def games_scored(files: Files, rules: list[Rule]) -> list[dict]:
         row = dict(zip(names, values))
         row["fantasy_points"] = round_half_away(total + extra, 2)
         row["position"] = "RB" if position == "FB" else position
-        row["rules_id"], row["built_utc"] = number, files.about["built_utc"]
+        row["rules_id"], row["built_utc"] = number, row["built_no"]
         out.append(row)
     return out
 
@@ -214,12 +216,18 @@ def player_seasons(scored: list[dict]) -> list[list]:
     return _listed("PlayerSeasons", rows)
 
 
-def team_games(scored: list[dict], schedule: list[dict], about: dict) -> list[list]:
+def last_day(game: dict) -> date:
+    """The date of the last game with player statistics. Every row of the schedule file has it, as 20261221."""
+    n = game["last_day_no"]
+    return date(n // 10_000, n // 100 % 100, n % 100)
+
+
+def team_games(scored: list[dict], schedule: list[dict]) -> list[list]:
     found: dict[tuple, dict[str, float]] = defaultdict(lambda: defaultdict(float))
-    number = None
+    number = built = None
     for r in scored:
         found[r["season"], r["week"], r["team"]][r["position"]] += r["fantasy_points"]
-        number = r["rules_id"]
+        number, built = r["rules_id"], r["built_utc"]
     points = {}
     for side, by in found.items():
         if "DST" in by and any(p in by for p in OFFENSE):
@@ -234,7 +242,7 @@ def team_games(scored: list[dict], schedule: list[dict], about: dict) -> list[li
             scored_, allowed, spread, line = g[own + "_score"], g[other + "_score"], g[own + "_spread"], g["total_line"]
             has_points = mine is not None and theirs is not None
             known = scored_ is not None and allowed is not None
-            if not known and not has_points and (g["gameday"] is None or g["gameday"] > about["last_gameday"]):
+            if not known and not has_points and (g["gameday"] is None or g["gameday"] > last_day(g)):
                 continue                                               # a coming game: it is in Upcoming
             margin = scored_ - allowed if known else None
             total = scored_ + allowed if known else None
@@ -248,7 +256,7 @@ def team_games(scored: list[dict], schedule: list[dict], about: dict) -> list[li
                 "beat_spread": None if against is None else "yes" if against > 0 else "no" if against < 0 else "push",
                 "total_points": total,
                 "over_under": None if total is None or line is None else "over" if total > line else "under" if total < line else "push",
-                "rest_days": g[own + "_rest"], "rules_id": number, "built_utc": about["built_utc"],
+                "rest_days": g[own + "_rest"], "rules_id": number, "built_utc": built, "games_built_no": g["built_no"],
                 **{"fp_" + b: mine[b] if has_points else None for b in BUCKETS},
                 **{"fpa_" + b: theirs[b] if has_points else None for b in BUCKETS}})
     rows.sort(key=lambda r: (r["team"], -r["season"], -r["week"]))
@@ -262,9 +270,8 @@ def team_games(scored: list[dict], schedule: list[dict], about: dict) -> list[li
     return _listed("TeamGames", rows)
 
 
-def defense_ranks(scored: list[dict], about: dict) -> list[list]:
-    first = about["data_season"] - 1
-    recent = [r for r in scored if r["season"] >= first and r["season_type"] == "REG"]
+def defense_ranks(scored: list[dict]) -> list[list]:
+    recent = [r for r in scored if r["season"] >= r["data_season"] - 1 and r["season_type"] == "REG"]
     if not recent:
         return []
     loaded = {(r["season"], r["week"], r["team"]) for r in recent if r["position"] == "DST"}
@@ -314,12 +321,12 @@ def day_text(d: date | None) -> str:
     return "date not set" if d is None else f"{_DAYS[d.weekday()]} {_MONTHS[d.month - 1]} {d.day}"
 
 
-def upcoming(schedule: list[dict], about: dict) -> list[list]:
+def upcoming(schedule: list[dict]) -> list[list]:
     rows = [dict(g) for g in schedule if (g["away_score"] is None or g["home_score"] is None)
-            and (g["gameday"] is None or g["gameday"] > about["last_gameday"])]
+            and (g["gameday"] is None or g["gameday"] > last_day(g))]
     weeks = sorted({(g["season"], g["week"]) for g in rows})
     for g in rows:
-        g["built_utc"] = about["built_utc"]
+        g["built_utc"] = g["built_no"]
         g["week_no"] = weeks.index((g["season"], g["week"])) + 1
         teams = f"{g['away']} v {g['home']} (neutral)" if g["neutral"] == 1 else f"{g['away']} at {g['home']}"
         g["game"] = f"{teams} · {day_text(g['gameday'])}"
@@ -338,8 +345,8 @@ def build(files: Files, rules: list[Rule]) -> dict[str, list[list]]:
     return {
         "PlayerGames": player_games(scored),
         "PlayerSeasons": player_seasons(scored),
-        "TeamGames": team_games(scored, files.schedule, files.about),
-        "DefenseRanks": defense_ranks(scored, files.about),
-        "Upcoming": upcoming(files.schedule, files.about),
-        "About": _listed("About", [{**files.about, "schedule_rows": len(files.schedule)}]),
+        "TeamGames": team_games(scored, files.schedule),
+        "DefenseRanks": defense_ranks(scored),
+        "Upcoming": upcoming(files.schedule),
+        "About": _listed("About", [files.about]),
     }
