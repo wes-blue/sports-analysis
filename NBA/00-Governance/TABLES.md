@@ -73,6 +73,7 @@ The list comes from comparing every player's games in all 10 seasons with Basket
 | `upcoming_games.csv` | a scheduled game in the next 7 days | Current |
 | `schedule.csv` | a game, played or not | Current |
 | `fantasy_players.csv` | a player on a roster | Current |
+| `player_history.csv` | a player and a split, such as one opponent | This season and the past 3, 5 and 9 |
 | `seasons.csv`, `teams.csv` | a season; a team | Lists for the workbook |
 | `status.csv`, `sources.csv`, `known_gaps.csv` | the last update; a source file; a known source error | Data notes |
 
@@ -211,7 +212,21 @@ One row per player who is on a team's roster or has played this season, sorted b
 
 **Rosters** come from the source's roster file: the coming season's while `schedule.csv` holds that season, otherwise the current season's. A file counts only when it lists 10 to 25 players for each of the 30 teams, and when at least half of its players who have played this season are on the team of their latest game (before anyone has played, only the first rule applies). IDs are read as numbers (`123.0` is 123), rows without a player ID or an NBA team are left out, and of repeated players the first row counts. When the coming season's file does not count, the current season's is used. When that does not count either, the table has only the players with a game this season, with the team of their latest game, until the file is back.
 
-### 2.11 `GameLog` and `PlayerGames`, only in the workbook
+### 2.11 `player_history.csv`
+
+Totals of every player of `fantasy_players.csv`, for the Matchup Props sheet: this season, and the seasons before it. An average is a total divided by the games beside it.
+
+| Columns | Meaning |
+|---|---|
+| `season` | The current season, as in `fantasy_players.csv` |
+| `player_id`, `player` | |
+| `split` | `ALL`: every game. `HOME`, `AWAY`: a game at a neutral site counts in neither. A team abbreviation, as in `teams.csv`: games against that team, wherever played. |
+| `now_games`, `now_min`, `now_pts`, `now_reb`, `now_ast`, `now_fg3m`, `now_stl`, `now_blk`, `now_tov` | Games played this season, and the player's totals in them |
+| The same with `past3_`, `past5_` and `past9_` | The 3, 5 and 9 seasons before this one, together. This season is not in them. |
+
+All season types count, for any team the player was on. A row exists when the player has at least one such game this season or in the past 9 seasons; a part without games holds zeros. Sorted by player ID, then `ALL`, `HOME`, `AWAY`, then the teams by abbreviation.
+
+### 2.12 `GameLog` and `PlayerGames`, only in the workbook
 
 Both are read from the files of 2.8. `GameLog` holds every player of the season picked on the Start sheet. `PlayerGames` holds the players of `fantasy_players.csv` over the last seasons, as many as the Start sheet says.
 
