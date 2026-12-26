@@ -30,17 +30,25 @@ Status: defined 2026-12-25.
 | What the source has | What the pipeline does | `problem` |
 |---|---|---|
 | A final game whose score is tied, 0 or not a whole number, or a finished game with an unknown status | Leaves the game out of everything | `no final score` |
-| A player row with minutes that has no player ID, names a team that did not play in the game, repeats a player ID already listed in the game, or has a number that is not whole | Leaves the row out (of repeated rows, keeps the first) | `unusable player line` |
+| A player row not marked did-not-play that has no player ID, or a player row with minutes that names a team that did not play in the game, repeats a player ID already listed in the game, or has a number that is not whole | Leaves the row out (of repeated rows, keeps the first) | `unusable player line` |
 | A team row that names a team that did not play in the game, repeats a team already listed, or has a number that is not whole (points in the paint and the like included) | Leaves the row out (of repeated rows, keeps the first) | `unusable team line` |
+| Player or team rows of a game between two NBA teams that is not in the schedule file at all | Leaves the game out of everything | `not in the schedule` |
 | No players with minutes for one or both teams | Leaves out all player rows of the game. Team rows still count when both are there. | `no player statistics`, or `no statistics` when a team row is missing too |
 | Players on both sides, but a team row missing | Adds up both teams' figures from their players. Points in the paint, on fast breaks and off turnovers stay blank. | `no team statistics` |
 | Players on both sides, but a team row whose shooting (2 x FGM + 3PM + FTM) is not the final score, or with any blank statistic | The same | `incomplete team statistics` |
 | Overtime in the schedule that does not fit the players' minutes: both teams' minutes give the same number of overtimes, (minutes - 240) / 25 rounded and never below 0, and the schedule has another number | Uses the number from the players' minutes | `not overtime`, `missing overtime` |
 | Points in the paint, on fast breaks or off turnovers below 0 or above the team's score | Leaves that value blank | `impossible value` |
 
-**Which players count in a game.** Those with minutes recorded and not marked did-not-play. The source rounds minutes, so a player with 0 minutes was on court only briefly and counts as a game played, with one exception: 0 minutes, no statistics and no reason given means the player did not play. The source left the did-not-play mark off about 130 such rows in 2023-24.
+**Which players count in a game.** Those with minutes recorded and not marked did-not-play. The source rounds minutes, so a player with 0 minutes was on court only briefly and counts as a game played. There are two exceptions:
 
-**Players with two IDs.** The source gives some players a second ID: Isaiah Canaan, Corey Brewer and Daryl Macon in the same games, Wayne Selden and Trevon Scott in another season. `config/player_id_fixes.csv` lists each second ID and the ID it becomes. When the player already has a row in that game, the second-ID row is dropped.
+- In 2023-24, 0 minutes, no statistics and no reason given means the player did not play. The source left the did-not-play mark off about 130 such rows in that season only.
+- `config/player_line_fixes.csv` lists single rows that are wrong in the source. `played` is `1` when the player did play and `0` when not, whatever the row says otherwise. A listed row with `1` still needs minutes.
+
+The list comes from comparing every player's games in all 10 seasons with Basketball-Reference. After it, 78 of about 8,900 rows still differ in games played: by 22 for Lachlan Olbrich (section 4), and by one or two for the others, mostly because the source has no statistics for the game or says did-not-play for a player who was on court for seconds.
+
+**Wrong dates.** `config/game_date_fixes.csv` lists the four games, all from February 2020, that the source dates a day late, with the right date. Months, last games and days of rest use that date. Every other game has the same date, teams and score as at Basketball-Reference.
+
+**Players with two IDs.** The source gives some players a second ID: Isaiah Canaan, Corey Brewer and Daryl Macon in the same games, Wayne Selden and Trevon Scott in another season. `config/player_id_fixes.csv` lists each second ID and the ID it becomes. When the player already has a row in that game, the second-ID row is dropped. An ID listed as its own `player_id` is another person with the same name, and is left alone.
 
 **Player names.** A player has one name in every table: the spelling in the player's latest game. The source changed some spellings between seasons, such as O.G. Anunoby to OG Anunoby.
 
@@ -61,11 +69,12 @@ Status: defined 2026-12-25.
 | `team_months.csv` | the same, per calendar month | 10 |
 | `team_form.csv` | a team and a split | Current |
 | `defense_by_position.csv` | a team, season, season type and opposing position | 10 |
+| `player_games/player_games_<season>.csv` | a player and a game played | 10, one file each |
 | `upcoming_games.csv` | a scheduled game in the next 7 days | Current |
+| `schedule.csv` | a game, played or not | Current |
+| `fantasy_players.csv` | a player on a roster | Current |
 | `seasons.csv`, `teams.csv` | a season; a team | Lists for the workbook |
 | `status.csv`, `sources.csv`, `known_gaps.csv` | the last update; a source file; a known source error | Data notes |
-
-Game-by-game logs are not published here. The workbook loads one chosen season of them straight from SportsDataverse.
 
 ### 2.1 `player_seasons.csv` and `player_months`
 
@@ -158,6 +167,59 @@ Covers the update date (US Eastern) and the six days after it. Empty when nothin
 | `sources.csv` | `season`, `kind`, `url`, `last_modified`, `bytes`, `sha256` |
 | `known_gaps.csv` | `season`, `game_id`, `game_date`, `teams`, `problem`, `effect` |
 
+In the workbook, `UpcomingGames` has two more columns: `game`, the label for the list on the Matchup sheet, and `game_order`, which counts up by date and time.
+
+### 2.8 `player_games/player_games_<season>.csv`
+
+One row per player and game played, one file per season. Sorted by date, game, team ID and player ID, so that a new day adds lines at the end. A finished season's file changes only when a name, a scoring value or a correction does.
+
+| Columns | Meaning |
+|---|---|
+| `season`, `season_type`, `game_id`, `game_date` | |
+| `game_no` | The player's first game of the season is 1. All season types count, in order of date. |
+| `player_id`, `player`, `position` | The name as in every table (section 1), and the position listed for that game |
+| `team_id`, `team`, `home_away`, `opponent_id`, `opponent` | `home_away` is `HOME`, `AWAY` or, on a neutral court, `NEUTRAL` |
+| `team_score`, `opponent_score` | |
+| `starter` | 1 or 0 |
+| `min`, `pts`, `reb`, `ast`, `fg3m`, `stl`, `blk`, `tov`, `oreb`, `dreb`, `pf`, `plus_minus`, `fgm`, `fga`, `fg3a`, `ftm`, `fta` | As in 2.1, for the one game |
+| `fp_<scoring>` | Fantasy points in the game |
+
+The rows are exactly the ones that the averages of 2.1 are made of. Games with known source errors are included as they are counted there.
+
+### 2.9 `schedule.csv`
+
+Every game of the current season between two NBA teams, played or not, sorted by date, tip-off (games without a time first) and game. Before a new season's first game, the file holds the new season, as `upcoming_games.csv` does. Games over without a result are left out.
+
+`season`, `season_type`, `game_id`, `game_date`, `tipoff_et`, `neutral_site`, `home_team_id`, `home_team`, `away_team_id`, `away_team`, `final` (1 or 0), `home_score`, `away_score` (blank until final)
+
+### 2.10 `fantasy_players.csv`
+
+One row per player who is on a team's roster or has played this season, sorted by player ID. It feeds the Fantasy sheet, which applies the owner's own scoring values. Until a new season's first game is final, the figures stay those of the finished season, and only the rosters move on.
+
+| Columns | Meaning |
+|---|---|
+| `season`, `player_id`, `player`, `position` | The position listed most often this season (section 1). Without a game this season, the roster's. |
+| `team_id`, `team` | The team whose roster lists the player now. Blank: on no roster. |
+| `games`, `last_game_date` | Regular-season games this season, and the date of the last one |
+| `missed` | Games in a row that the player's team has played without the player: its final regular-season games after the date of the player's last regular-season game, or all of them when the player has not played. Games without player statistics do not count. Blank without a team, and while `schedule.csv` holds the coming season. |
+| `last_season_games` | Regular-season games last season |
+| `mix_min`, `mix_pts`, `mix_reb`, `mix_ast`, `mix_fg3m`, `mix_stl`, `mix_blk`, `mix_tov`, `mix_oreb`, `mix_dreb`, `mix_pf`, `mix_fgm`, `mix_fga`, `mix_fg3a`, `mix_ftm`, `mix_fta`, `mix_dd`, `mix_td` | What to expect in a game that the player plays, rounded to 3 decimals. It knows nothing of injuries: look at `missed`. |
+
+**The mix** is 70% season average and 30% average of the last 10 games, regular season only. The last 10 games are of this season only. In the season average, last season counts as 10 more games, at last season's average, if the player had at least 10 games in it. Without a game this season, the mix is last season's average. Without enough games in either, it is blank. Over nine seasons this mix came closer to the next four weeks than the season average or the last 10 games alone (average error 4.5 fantasy points, against 4.8 and 5.2).
+
+**Rosters** come from the source's roster file: the coming season's while `schedule.csv` holds that season, otherwise the current season's. A file counts only when it lists 10 to 25 players for each of the 30 teams, and when at least half of its players who have played this season are on the team of their latest game (before anyone has played, only the first rule applies). IDs are read as numbers (`123.0` is 123), rows without a player ID or an NBA team are left out, and of repeated players the first row counts. When the coming season's file does not count, the current season's is used. When that does not count either, the table has only the players with a game this season, with the team of their latest game, until the file is back.
+
+### 2.11 `GameLog` and `PlayerGames`, only in the workbook
+
+Both are read from the files of 2.8. `GameLog` holds every player of the season picked on the Start sheet. `PlayerGames` holds the players of `fantasy_players.csv` over the last seasons, as many as the Start sheet says.
+
+| Columns | Meaning |
+|---|---|
+| The columns of 2.8 | `GameLog` leaves out `game_no`. `PlayerGames` leaves out the IDs of games and teams, position, scores, offensive and defensive rebounds and fouls. |
+| `result` | `W` or `L` |
+| `pra`, `pr`, `pa`, `ra`, `sb`, the percentages, `dd`, `td` | As in 2.1, for the one game. `dd` and `td` are 1 or 0. `PlayerGames` leaves out the percentages, `dd` and `td`. |
+| `game_order` | Counts up by date over all rows. The sheets use it to find the latest games. |
+
 ## 3. Fantasy scoring
 
 One file: `NBA/20-Projects/nba-pipeline/config/fantasy_scoring.csv`. Each row is a statistic. Each column after `meaning` is a scoring set, and its header becomes the column name in the tables.
@@ -181,14 +243,14 @@ A failed check stops the update and keeps the last good files.
 | No shrinking | No season has fewer games or box scores than at the last update, or over 1% fewer player lines. Each team also has at least as many games up to the date of the last update as it had then, so new games cannot hide lost ones. |
 | Second method | Every row, recalculated by separately written code, matches |
 
-An alert does not stop the update but asks someone to look: a new source error that was published, a game from two or more days ago without a result (`no result`, which can be added to the list too), or no new game for more than 8 days between November 1 and June 10.
+An alert does not stop the update but asks someone to look: a new source error that was published, a game from two or more days ago without a result (`no result`, which can be added to the list too), no new game for more than 8 days between November 1 and June 10, no game left to play in the schedule between November 1 and April 5, a player of the current season whose name also has another ID (the alert gives the line for `player_id_fixes.csv`), a next-season schedule that cannot be read yet, or a roster file that is missing or does not count (section 2.10). The coming season's roster file may be missing without an alert.
 
-**Known source errors.** The checks skip only the games listed in `config/known_source_errors.csv`, which is published as `known_gaps.csv` for the seasons covered. When a listed error is no longer in the source, the update continues and says so. New errors in one or two games of a date are published, with the effect `New, not reviewed yet` in `known_gaps.csv` and an alert, until someone adds them to the list. New errors in three or more games of a date, or in more than ten games together, stop the update. The starting list, counted twice independently on files of 2026-12-24:
+**Known source errors.** The checks skip only the games listed in `config/known_source_errors.csv`, which is published as `known_gaps.csv` for the seasons covered. When a listed error is no longer in the source, the update continues and says so. New errors in one or two games of a date are published, with the effect `New, not reviewed yet` in `known_gaps.csv` and an alert, until someone adds them to the list. New errors in three or more games of a date, or in more than ten games together, stop the update. The list, counted twice independently on files of 2026-12-24:
 
 - `no statistics`: Brooklyn at Boston on 2017-12-31, and the 6 play-in games of 2021. Only the final score is known.
 - `no player statistics`: New York at Orlando on 2018-11-18.
-- `points mismatch`: 9 team-games where player points differ from the final score by 2 to 9: Brooklyn on 2020-01-06, Philadelphia on 2020-12-29 and 7 Chicago games in 2025-26. The published figures use the source's player statistics as they are.
-- `two games on one date`: Golden State at Phoenix, which the source dates 2020-03-01, when Golden State also played Washington. It is probably a day late. It is kept as dated, so it counts in March.
+- `points mismatch`: 8 team-games where player points differ from the final score by 2 to 9: Philadelphia on 2020-12-29, where Mike Scott's line is missing, and 7 Chicago games in 2025-26. The published figures use the source's player statistics as they are.
+- `unusable player line`: 22 Chicago games in 2025-26 with a line that has no player ID, minutes or statistics. It is Lachlan Olbrich's. **His 2025-26 averages therefore cover 15 of the 37 games he played** and are too high.
 - `not overtime`: Sacramento at Golden State on 2020-02-25, which the source marks as overtime although the players' minutes add up to a normal game. It is treated as a normal game.
 - `impossible value`: Atlanta on 2026-02-20, with 200 points off turnovers in a 97-point game. The value is left blank.
 - `incomplete team statistics`: New Orleans at Portland on 2024-10-25, where the team statistics stop before the end of the game. Both teams' figures are added up from their players instead, and points in the paint, on fast breaks and off turnovers are left blank.
@@ -202,3 +264,4 @@ From the [SportsDataverse releases](https://github.com/sportsdataverse/sportsdat
 | `espn_nba_player_boxscores` | `player_box_<season>.csv` | Player statistics |
 | `espn_nba_team_boxscores` | `team_box_<season>.csv` | Team statistics |
 | `espn_nba_schedules` | `nba_schedule_<season>.csv` | Final scores, season types, dates, overtime, upcoming games |
+| `espn_nba_rosters` | `rosters_<season>.csv` | Current teams for `fantasy_players.csv`. Only the newest season. |

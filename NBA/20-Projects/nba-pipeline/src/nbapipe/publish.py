@@ -9,10 +9,11 @@ import shutil
 from pathlib import Path
 
 Table = list[list[str]]
+SEASON_FOLDERS = ("player_months", "player_games")      # tables with one file per season
 
 
 def file_for(table: str, season: str = "") -> str:
-    return f"player_months/player_months_{season}.csv" if table == "player_months" else f"{table}.csv"
+    return f"{table}/{table}_{season}.csv" if table in SEASON_FOLDERS else f"{table}.csv"
 
 
 def csv_line(values: list[str]) -> str:
@@ -22,11 +23,11 @@ def csv_line(values: list[str]) -> str:
 
 
 def write_tables(folder: Path, columns: dict[str, list[str]], tables: dict[str, Table]) -> list[str]:
-    """Write every table; returns the file names. Player months go to one file per season."""
+    """Write every table; returns the file names."""
     written = []
     for table, rows in tables.items():
         parts: dict[str, Table] = {}
-        if table == "player_months":
+        if table in SEASON_FOLDERS:
             for r in rows:
                 parts.setdefault(r[0], []).append(r)
         else:
@@ -43,24 +44,17 @@ def write_tables(folder: Path, columns: dict[str, list[str]], tables: dict[str, 
     return written
 
 
-def read_published(folder: Path, columns: dict[str, list[str]]) -> dict[str, list[dict[str, str]]]:
-    """The tables published last time. A table whose columns differ from today's is left out."""
+def read_published(folder: Path, columns: dict[str, list[str]], tables: tuple[str, ...]
+                   ) -> dict[str, list[dict[str, str]]]:
+    """These tables as published last time. A table whose columns differ from today's is left out."""
     result: dict[str, list[dict[str, str]]] = {}
-    for table, cols in columns.items():
-        paths = sorted((folder / "player_months").glob("player_months_*.csv")) if table == "player_months" \
-            else [folder / file_for(table)]
-        rows: list[dict[str, str]] = []
-        for path in paths:
-            if not path.is_file():
-                break
+    for table in tables:
+        path = folder / file_for(table)
+        if path.is_file():
             with path.open(encoding="utf-8", newline="") as f:
                 reader = csv.DictReader(f)
-                if reader.fieldnames != cols:
-                    break
-                rows += list(reader)
-        else:
-            if paths:
-                result[table] = rows
+                if reader.fieldnames == columns[table]:
+                    result[table] = list(reader)
     return result
 
 
@@ -73,7 +67,7 @@ def changed_files(staged: Path, folder: Path, names: list[str]) -> list[str]:
 
 
 def _obsolete(folder: Path, names: list[str]) -> list[str]:
-    present = {p.relative_to(folder).as_posix() for p in folder.glob("player_months/player_months_*.csv")}
+    present = {p.relative_to(folder).as_posix() for t in SEASON_FOLDERS for p in folder.glob(file_for(t, "*"))}
     return sorted(present - set(names))
 
 

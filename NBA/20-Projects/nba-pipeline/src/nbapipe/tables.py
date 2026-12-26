@@ -7,11 +7,12 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from datetime import date, timedelta
 from math import fsum
 
-from .clean import EXTRAS, IX, STATS, TEAM_LINE, Game, PlayerLine, Season, TeamLine
-from .settings import SEASON_TYPES, SPLITS, UPCOMING_DAYS, season_label
+from .clean import EXTRAS, IX, STATS, TEAM_LINE, Game, PlayerLine, RosterPlayer, Season, TeamLine
+from .settings import GAME_STATS, MIX_STATS, SEASON_TYPES, SPLITS, UPCOMING_DAYS, season_label
 
 Row = list[str]
 Scoring = dict[str, dict[str, float]]
@@ -93,6 +94,103 @@ def player_rows(season: Season, scoring: Scoring, monthly: bool) -> list[Row]:
         for team_id, part in by_team.items():
             rows.append(keys + [position_of(part), team_id, season.team_names[team_id][0], str(int(alone))]
                         + player_stats(part, scoring))
+    return rows
+
+
+def player_game_rows(season: Season, scoring: Scoring) -> list[Row]:
+    """One row per player and game, in order of date, game, team and player."""
+    stats = [IX["pm" if c == "plus_minus" else c] for c in GAME_STATS]
+    abbr = {t: names[0] for t, names in season.team_names.items()}
+    game_no: Counter = Counter()
+    rows = []
+    for p in season.players:
+        g = p.game
+        side = g.side(p.team_id)
+        opponent = g.ids[1 - side]
+        game_no[p.player_id] += 1
+        totals = dict(zip(STATS, p.stats))
+        rows.append([str(season.season), g.season_type, g.game_id, g.day.isoformat(), str(game_no[p.player_id]),
+                     p.player_id, p.name, p.position, p.team_id, abbr[p.team_id],
+                     "NEUTRAL" if g.neutral else ("HOME", "AWAY")[side], opponent, abbr[opponent],
+                     str(g.scores[side]), str(g.scores[1 - side]), str(totals["starts"])]
+                    + [str(p.stats[i]) for i in stats]
+                    + [show(fantasy(totals, points)) for points in scoring.values()])
+    return rows
+
+
+# ---- fantasy players ---------------------------------------------------------------------------
+
+SEASON_SHARE = 0.7               # of the mix; the last 10 games are the rest
+MIX_LAST_GAMES = 10
+PRIOR_GAMES = 10                 # last season counts as this many games, and needs as many to count at all
+
+
+@dataclass
+class PlayerSeason:
+    """One player's season, as far as fantasy_players.csv needs it. Only `position` and `team_id`, the
+    team of the latest game, count more than the regular season."""
+    position: str
+    team_id: str
+    days: list[str]              # of the games, in order
+    total: list[int]
+    last: list[int]              # total of the last 10 games
+
+
+def player_seasons(season: Season) -> dict[str, PlayerSeason]:
+    def total(lines: list[PlayerLine]) -> list[int]:
+        return [sum(column) for column in zip(*(p.stats for p in lines))]
+
+    result = {}
+    for pid, lines in _by(season.players, lambda p: p.player_id).items():
+        regular = [p for p in lines if p.game.season_type == "REG"]
+        result[pid] = PlayerSeason(position_of(lines), lines[-1].team_id, [p.game.day.isoformat() for p in regular],
+                                   total(regular), total(regular[-MIX_LAST_GAMES:]))
+    return result
+
+
+def regular_days(season: Season) -> dict[str, list[str]]:
+    """The dates of each team's regular-season games that have player statistics."""
+    days: dict[str, list[str]] = defaultdict(list)
+    with_players = {p.game.game_id for p in season.players}
+    for g in season.games:
+        if g.season_type == "REG" and g.game_id in with_players:
+            for t in g.ids:
+                days[t].append(g.day.isoformat())
+    return days
+
+
+def mix(now: PlayerSeason | None, before: PlayerSeason | None) -> Row:
+    """What to expect per game: 70% season average, 30% average of the last 10 games."""
+    games = len(now.days) if now else 0
+    prior = len(before.days) if before else 0
+    row = []
+    for i in (IX[c] for c in MIX_STATS):
+        old = before.total[i] / prior if prior >= PRIOR_GAMES else None
+        if not games:
+            row.append(show(old, 3))
+            continue
+        average = now.total[i] / games if old is None else (now.total[i] + PRIOR_GAMES * old) / (games + PRIOR_GAMES)
+        recent = now.last[i] / min(games, MIX_LAST_GAMES)
+        row.append(show(SEASON_SHARE * average + (1 - SEASON_SHARE) * recent, 3))
+    return row
+
+
+def fantasy_player_rows(season: int, now: dict[str, PlayerSeason], before: dict[str, PlayerSeason],
+                        team_days: dict[str, list[str]] | None, roster: dict[str, RosterPlayer] | None,
+                        names: dict[str, str], abbr: dict[str, str]) -> list[Row]:
+    """Everyone on a roster or with a game this season. Without a roster (None), a player's team is that of
+    the latest game. Without team days (None), `missed` stays blank."""
+    rows = []
+    for pid in sorted(set(now) | set(roster or {}), key=int):
+        this, listed = now.get(pid), (roster or {}).get(pid)
+        days = this.days if this else []
+        last_day = days[-1] if days else ""
+        team = listed.team_id if listed else this.team_id if roster is None else ""
+        missed = str(sum(d > last_day for d in team_days.get(team, []))) if team and team_days is not None else ""
+        rows.append([str(season), pid, names[pid] if pid in names else listed.name,
+                     this.position if this else listed.position, team, abbr.get(team, ""),
+                     str(len(days)), last_day, missed, str(len(before[pid].days) if pid in before else 0)]
+                    + mix(this, before.get(pid)))
     return rows
 
 
@@ -276,11 +374,25 @@ def upcoming_rows(finals: list[Game], scheduled: list[Game], team_lines: list[Te
     return rows
 
 
+def schedule_rows(season: int, games: list[Game], names: dict[str, tuple[str, str]]) -> list[Row]:
+    rows = []
+    for g in sorted(games, key=lambda g: (g.day, g.tipoff, g.game_id)):
+        home, away = g.ids
+        rows.append([str(season), g.season_type, g.game_id, g.day.isoformat(), g.tipoff, str(int(g.neutral)),
+                     home, names[home][0], away, names[away][0], str(int(g.final))]
+                    + ([str(s) for s in g.scores] if g.final else ["", ""]))
+    return rows
+
+
 # ---- order -------------------------------------------------------------------------------------
+
+IN_ORDER = ("player_games", "schedule", "fantasy_players")       # their functions return the rows in order
 
 
 def sorted_rows(table: str, columns: list[str], rows: list[Row]) -> list[Row]:
     """A fixed order, newest season first, so that a daily update changes few lines."""
+    if table in IN_ORDER:
+        return rows
     at = {c: i for i, c in enumerate(columns)}
     types = {t: i for i, t in enumerate(SEASON_TYPES)}
     splits = {s: i for i, s in enumerate(SPLITS)}

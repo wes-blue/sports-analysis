@@ -44,7 +44,7 @@ GitHub Actions downloads the statistics, scores them, runs the checks, publishes
 | `NFL/05-excel/` | How to get the workbook | No |
 | `NFL/06-qa/` | Test fixtures and evidence the checks read | Yes |
 | `NFL/maintainer/` | How the project is run (plans, decisions, reviews). You can ignore it. | Yes |
-| [`NBA/`](NBA/README.md) | The NBA project (being built: data files that update daily, no workbook yet) | Yes, if you only want the NFL workbook |
+| [`NBA/`](NBA/README.md) | The NBA project: data files that update daily, and an Excel workbook that loads them | Yes, if you only want the NFL workbook |
 | `.github/workflows/` | The scheduled workflows | Yes |
 | `.claude/` | Instructions for Claude sessions | Yes |
 | `LICENSE`, `DATA-LICENSE.md` | Licences and attribution | |
@@ -60,6 +60,6 @@ Open an issue on this repository.
 ## Licence and attribution
 
 - **Code and documentation:** MIT licence, see [`LICENSE`](LICENSE).
-- **Data:** derived from [nflverse](https://github.com/nflverse/nflverse-data) data, licensed CC BY 4.0. See [`DATA-LICENSE.md`](DATA-LICENSE.md).
+- **Data:** derived from [nflverse](https://github.com/nflverse/nflverse-data) data, licensed CC BY 4.0. NBA data: derived from [SportsDataverse](https://github.com/sportsdataverse/sportsdataverse-data) data, also CC BY 4.0. See [`DATA-LICENSE.md`](DATA-LICENSE.md).
 
-This project is not affiliated with or endorsed by nflverse, the NFL or ESPN.
+This project is not affiliated with or endorsed by nflverse, SportsDataverse, the NFL, the NBA or ESPN.

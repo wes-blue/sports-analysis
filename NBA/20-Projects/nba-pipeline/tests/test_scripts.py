@@ -56,6 +56,8 @@ def new_data(repo):
     (data / "status.csv").write_text("updated_utc,data_through\ny,2026-12-24\n")
     (data / "player_months").mkdir()
     (data / "player_months" / "new.csv").write_text("b\n")
+    (data / "player_games").mkdir()
+    (data / "player_games" / "player_games_2027.csv").write_text("c\n")
     (data / "old.csv").unlink()
     (repo / "work" / "raw.bin").write_text("never commit this\n")
     (data / "README.md").write_text("changed by accident\n")
@@ -66,7 +68,8 @@ def test_new_data_is_committed_and_nothing_else(repo):
     assert "Pushed" in publish(repo)
     assert server(repo, "log", "-1", "--format=%s|%an", "main") == "NBA data through 2026-12-24|github-actions[bot]"
     assert server(repo, "show", "--name-status", "--format=", "main").split("\n") == [
-        f"D\t{DATA}/old.csv", f"A\t{DATA}/player_months/new.csv", f"M\t{DATA}/status.csv"]
+        f"D\t{DATA}/old.csv", f"A\t{DATA}/player_games/player_games_2027.csv",
+        f"A\t{DATA}/player_months/new.csv", f"M\t{DATA}/status.csv"]
 
 
 def test_commits_made_meanwhile_are_kept(repo):

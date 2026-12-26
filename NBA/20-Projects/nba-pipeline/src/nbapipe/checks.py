@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 
-from .settings import SPLITS
+from .settings import GAME_STATS, SPLITS
 
 NAMES = ("Sources", "No duplicates", "One game a day", "No missing games", "Points add up",
          "Values in range", "No shrinking", "Second method")
@@ -18,7 +18,10 @@ KEYS = {
     "team_months": ("season", "season_type", "year_month", "team_id"),
     "team_form": ("team_id", "split"),
     "defense_by_position": ("season", "season_type", "team_id", "position"),
+    "player_games": ("season", "game_id", "player_id"),
     "upcoming_games": ("game_id",),
+    "schedule": ("game_id",),
+    "fantasy_players": ("player_id",),
     "seasons": ("season",),
     "teams": ("team_id",),
     "sources": ("season", "kind"),
@@ -93,19 +96,26 @@ def _check_numbers(checks: Checks, table: str, cols: list[str], rows: list[list[
             low, high = 0.0, 400.0
         elif c in ("games", "box_games", "wins", "losses", "starts", "minutes", "dd", "td"):
             low, high = 0.0, 1e6
+        elif c in GAME_STATS:
+            low, high = -400.0, 400.0       # a source error in a single game is published with an alert (clean.py)
+        elif c.startswith("mix_"):
+            low, high = 0.0, 400.0
+        elif c in ("starter", "final", "neutral_site"):
+            low, high = 0.0, 1.0
+        elif c in ("game_no", "missed", "last_season_games"):
+            low, high = 0.0, 120.0
+        elif c.endswith("_score"):
+            low, high = 1.0, 400.0
         else:
             continue
-        for r in rows:
-            if r[i] == "":
-                continue
-            value = float(r[i])
-            if not low <= value <= high:
-                checks.fail("Values in range", f"{table}: {c} is {r[i]} in the row {' '.join(r[:9])}")
-                break
+        wrong = {v for v in {r[i] for r in rows} if v and not low <= float(v) <= high}
+        if wrong:
+            row = next(r for r in rows if r[i] in wrong)
+            checks.fail("Values in range", f"{table}: {c} is {row[i]} in the row {' '.join(row[:9])}")
 
 
 def _check_totals(checks: Checks, columns, tables) -> None:
-    """The tables agree with each other: months add up to seasons, and every player counts once."""
+    """The tables agree with each other: months and single games add up to seasons, and every player counts once."""
     def add_up(table: str, column: str, only: str | None) -> Counter:
         cols = columns[table]
         s, k, v = cols.index("season"), cols.index("season_type"), cols.index(column)
@@ -122,6 +132,7 @@ def _check_totals(checks: Checks, columns, tables) -> None:
         for c in names:
             if add_up(months, c, only) != add_up(seasons, c, only):
                 checks.fail("Values in range", f"{c} in {months} do not add up to {seasons}")
+    _check_games(checks, columns, tables)
     for table in ("player_form", "team_form"):
         cols = columns[table]
         bad = {r[cols.index("split")] for r in tables[table]} - set(SPLITS)
@@ -129,12 +140,45 @@ def _check_totals(checks: Checks, columns, tables) -> None:
             checks.fail("Values in range", f"{table}: unknown split {bad}")
 
 
+def _check_games(checks: Checks, columns, tables) -> None:
+    """Every player's games add up to the player's season, and the schedule has every final game."""
+    cols = columns["player_seasons"]
+    key = [cols.index(c) for c in ("season", "season_type", "player_id")]
+    values = [cols.index(c) for c in ("games", "minutes", "starts", "dd", "td")]
+    total = cols.index("is_total")
+    seasons = {tuple(r[i] for i in key): [int(r[i]) for i in values]
+               for r in tables["player_seasons"] if r[total] == "1"}
+
+    cols = columns["player_games"]
+    season, kind, pid, minutes, starter = (cols.index(c) for c in ("season", "season_type", "player_id", "min", "starter"))
+    tens = [cols.index(c) for c in ("pts", "reb", "ast", "stl", "blk")]
+    games: dict[tuple, list[int]] = {}
+    for r in tables["player_games"]:
+        t = games.setdefault((r[season], r[kind], r[pid]), [0] * 5)
+        over = sum(int(r[i]) >= 10 for i in tens)
+        t[0] += 1
+        t[1] += int(r[minutes])
+        t[2] += r[starter] == "1"
+        t[3] += over > 1
+        t[4] += over > 2
+    wrong = sorted(k for k in seasons.keys() | games.keys() if seasons.get(k) != games.get(k))
+    for k in wrong[:5]:
+        checks.fail("Values in range", f"player_games do not add up to player_seasons for {' '.join(k)}")
+
+    cols = columns["schedule"]
+    final = Counter(r[cols.index("season")] for r in tables["schedule"] if r[cols.index("final")] == "1")
+    cols = columns["seasons"]
+    for r in tables["seasons"]:
+        if r[cols.index("season")] in final and int(r[cols.index("games")]) != final[r[cols.index("season")]]:
+            checks.fail("Values in range", "schedule and seasons do not have the same number of final games")
+
+
 def check_shrinking(checks: Checks, columns, tables, published: dict[str, list[dict[str, str]]],
                     games_then: dict[str, dict[str, int]]) -> None:
     """Nothing published before may be missing now. `games_then` holds each season's games per team up to
     the date of the last update, so that new games cannot hide lost ones. Player lines may fall by up to
     1%, because the source sometimes removes a line it had wrongly added."""
-    new = {t: [dict(zip(columns[t], r)) for r in tables[t]] for t in tables}
+    new = {t: [dict(zip(columns[t], r)) for r in tables[t]] for t in ("status", "team_seasons", "player_seasons")}
 
     old_status, status = (published.get("status") or [None])[0], new["status"][0]
     for c in ("current_season", "data_through") if old_status else ():

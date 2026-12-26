@@ -19,6 +19,8 @@ Downloads the SportsDataverse files, cleans them, calculates the tables, checks 
 | `config/fantasy_scoring.csv` | Change the fantasy scoring, or add a column for another league |
 | `config/known_source_errors.csv` | Accept a source error that stopped an update |
 | `config/player_id_fixes.csv` | Join two IDs of the same player |
+| `config/player_line_fixes.csv` | Correct single games in which the source wrongly says that a player did or did not play |
+| `config/game_date_fixes.csv` | Correct the date of a game |
 
 ## Run it
 
@@ -73,7 +75,15 @@ A problem opens one issue, "NBA update needs attention". It closes by itself whe
 
 Look the game up. If only the source is wrong, [edit `config/known_source_errors.csv`](https://github.com/wes-blue/sports-analysis/edit/main/NBA/20-Projects/nba-pipeline/config/known_source_errors.csv), paste the lines at the end and commit. The update then runs again and closes the issue. Without this, errors in one or two games of a date are published and the issue stays open. Three games of a date, or more than ten in total, keep the update held.
 
-**Games still have no result, or no new game.** The source is late or has stopped updating. Compare with the [source files](https://github.com/sportsdataverse/sportsdataverse-data/releases). There is nothing to change here.
+**A player has two IDs.** The source sometimes gives a player a new ID, which would split them into two players. The issue shows two lines. Add the one that fits to [`config/player_id_fixes.csv`](https://github.com/wes-blue/sports-analysis/edit/main/NBA/20-Projects/nba-pipeline/config/player_id_fixes.csv): the first joins the two IDs, the second says that they are two people with the same name.
+
+**The new season's schedule cannot be used yet.** The source has not finished it. The old season stays as it is, and the issue closes when the schedule is complete.
+
+**No roster file can be used.** The file is missing, or it cannot be right: it does not list 10 to 25 players for every team, or it has most players on another team than in their latest game. Until it is back, `fantasy_players.csv` has only the players with a game this season, on the team of their latest game. Everything else is up to date. If it lasts, the program needs a fix.
+
+**The rosters of the coming season cannot be used yet.** The same, for the new season's file. Until it is right, this season's rosters stay in place.
+
+**Games still have no result, no new game, or no games left.** The source is late or has stopped updating. Compare with the [source files](https://github.com/sportsdataverse/sportsdataverse-data/releases). There is nothing to change here.
 
 **No shrinking, or "went back".** Games disappeared from the source. If that is right, start the update by hand and tick "Publish although games disappeared".
 
@@ -90,7 +100,7 @@ Look the game up. If only the source is wrong, [edit `config/known_source_errors
 | `checks.py` | The checks on the finished tables |
 | `second_method.py` | Recalculates everything a different way, written separately from the definitions. Keep it separate: it must not use code from the files above. |
 | `publish.py` | Compares with the published files and replaces them |
-| `run.py` | Puts the steps in order. Every update downloads about 200 MB and recalculates all 10 seasons, so no old result is carried over. |
+| `run.py` | Puts the steps in order. Every update downloads about 200 MB and recalculates all 10 seasons, so no old result is carried over. It takes about 20 seconds without the download. |
 
 ## Tests
 

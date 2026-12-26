@@ -1,6 +1,6 @@
 """Calculations checked against numbers worked out by hand."""
 
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from world import World
@@ -147,6 +147,167 @@ def test_form_splits(config):
             "SEASON": "7", "LAST5": "5", "LAST10": "7", "LAST20": "7", "HOME": "5", "AWAY": "1",
             "REST0": "1", "REST1": "3", "REST2PLUS": "2"}
         assert {r["last_game_date"] for r in mine.values()} == {"2026-11-24"}
+
+
+def test_player_games(star, config):
+    rows = as_dicts("player_games", tables.player_game_rows(star, config.scoring), config)
+    assert len(rows) == 3 * 16
+    mine = [r for r in rows if r["player_id"] == "7000"]
+    assert mine[0] == {
+        "season": "2027", "season_type": "REG", "game_id": "202700001", "game_date": "2026-10-30", "game_no": "1",
+        "player_id": "7000", "player": "A. Star", "position": "F", "team_id": "1", "team": "T1", "home_away": "HOME",
+        "opponent_id": "3", "opponent": "T3", "team_score": mine[0]["team_score"],
+        "opponent_score": mine[0]["opponent_score"], "starter": "1", "min": "40", "pts": "42", "reb": "10",
+        "ast": "10", "fg3m": "2", "stl": "1", "blk": "0", "tov": "4", "oreb": "2", "dreb": "8", "pf": "3",
+        "plus_minus": "5", "fgm": "10", "fga": "20", "fg3a": "8", "ftm": "20", "fta": "22", "fp_ESPN_Points": "68"}
+    assert [(r["game_no"], r["team"], r["home_away"], r["opponent"], r["position"], r["starter"], r["plus_minus"],
+             r["fp_ESPN_Points"]) for r in mine[1:]] == [
+        ("2", "T1", "AWAY", "T4", "F", "0", "-8", "41"), ("3", "T2", "HOME", "T5", "G", "1", "0", "56")]
+    for r in rows:                      # the scores belong to the right team
+        assert int(r["team_score"]) == sum(int(x["pts"]) for x in rows
+                                           if (x["game_id"], x["team"]) == (r["game_id"], r["team"]))
+
+
+def test_player_games_of_every_season_type_in_order(config):
+    w = empty_world()
+    w.add_game(date(2027, 5, 1), "10", "9", code="3")
+    w.add_game(date(2026, 12, 15), "9", "10", abbreviation="CC", neutral=True)
+    w.add_game(date(2026, 11, 1), "9", "10")
+    w.add_game(date(2027, 4, 15), "9", "10", code="5")
+    rows = as_dicts("player_games", tables.player_game_rows(build(w, config), config.scoring), config)
+    assert [(r["season_type"], r["game_no"], r["home_away"]) for r in rows if r["player_id"] == "900"] == [
+        ("REG", "1", "HOME"), ("CUP", "2", "NEUTRAL"), ("PLAYIN", "3", "HOME"), ("POST", "4", "AWAY")]
+    assert [int(r["player_id"]) for r in rows[:16]] == [*range(900, 908), *range(1000, 1008)]
+
+
+def test_fantasy_points_of_a_game_keep_two_decimals(config):
+    w = empty_world()
+    replace_player(w, w.add_game(date(2026, 11, 1), "1", "2"), "1", 0, dreb=3, ast=1)
+    s = build(w, config)
+    rows = tables.player_game_rows(s, {"A": {"reb": 1.25, "ast": 1.5}, "B": {"reb": 0.111}, "C": {"reb": 1.0}})
+    assert next(r[-3:] for r in rows if r[5] == "100") == ["5.25", "0.33", "3"]
+
+
+def test_schedule(config):
+    w = empty_world()
+    w.add_game(date(2026, 11, 5), "4", "1", final=False)
+    w.add_game(date(2026, 11, 3), "1", "3", abbreviation="CC", neutral=True)
+    w.add_game(date(2026, 11, 3), "5", "6")
+    w.add_game(date(2026, 11, 3), "7", "8", final=False)
+    w.games[1]["game_date_time"] = "2026-11-03T21:00:00.000-0500"
+    w.games[3]["time_valid"] = "false"
+    w.add_game(date(2026, 11, 3), "9", "10", final=False)
+    w.games[4]["status_type_name"] = "STATUS_POSTPONED"
+    s = build(w, config)
+    rows = as_dicts("schedule", tables.schedule_rows(2027, s.games + s.scheduled, s.team_names), config)
+    assert [(r["game_date"], r["tipoff_et"], r["home_team"], r["season_type"], r["neutral_site"], r["final"])
+            for r in rows] == [
+        ("2026-11-03", "", "T7", "REG", "0", "0"), ("2026-11-03", "19:30", "T5", "REG", "0", "1"),
+        ("2026-11-03", "21:00", "T1", "CUP", "1", "1"), ("2026-11-05", "19:30", "T4", "REG", "0", "0")]
+    assert (rows[1]["home_score"], rows[1]["away_score"]) == (w.games[2]["home_score"], w.games[2]["away_score"])
+    assert (rows[0]["home_score"], rows[0]["away_score"]) == ("", "")
+
+
+# -- fantasy players -----------------------------------------------------------------------------
+
+
+def play(w: World, field_goals: list[int], team="1", start=date(2026, 11, 1), pid="7000", **game):
+    """One game every second day in which the player makes these field goals, two points each."""
+    for i, fgm in enumerate(field_goals):
+        gid = w.add_game(start + timedelta(days=2 * i), team, "30", **game)
+        replace_player(w, gid, team, 0, pid=pid, fgm=fgm, fga=20, dreb=10)
+
+
+def fantasy(config, now: World, before: World | None = None, roster="7000 on T1") -> dict[str, dict]:
+    s, old = build(now, config), build(before, config) if before else None
+    if roster == "7000 on T1":
+        roster = {"7000": clean.RosterPlayer("Roster Name", "C", "1")}
+    rows = tables.fantasy_player_rows(
+        now.season, tables.player_seasons(s), tables.player_seasons(old) if old else {}, tables.regular_days(s),
+        roster, {p.player_id: p.name for x in (old, s) if x for p in x.players}, {str(i): f"T{i}" for i in range(1, 31)})
+    assert [int(r[1]) for r in rows] == sorted(int(r[1]) for r in rows)
+    return {r["player_id"]: r for r in as_dicts("fantasy_players", rows, config)}
+
+
+def last_season(games: int) -> World:
+    w = empty_world(2026)
+    play(w, [10] * games, start=date(2025, 11, 1))
+    return w
+
+
+def test_the_mix(config):
+    w = empty_world()
+    play(w, [5, 5] + [15] * 10)
+    # Season 340 points in 12 games, last 10 games 30 per game, last season 20 per game.
+    r = fantasy(config, w, last_season(12))["7000"]
+    assert (r["season"], r["games"], r["last_season_games"], r["last_game_date"]) == ("2027", "12", "12", "2026-11-23")
+    assert r["mix_pts"] == "25.545"                         # 0.7 x (320 + 10 x 20) / 22 + 0.3 x 30
+    assert r["mix_dd"] == "1" and r["mix_td"] == "0" and r["mix_fga"] == "20"
+    r = fantasy(config, w, last_season(9))["7000"]          # too few games last season
+    assert (r["last_season_games"], r["mix_pts"]) == ("9", "27.667")                # 0.7 x 320 / 12 + 0.3 x 30
+    r = fantasy(config, w)["7000"]
+    assert (r["last_season_games"], r["mix_pts"]) == ("0", "27.667")
+
+
+def test_the_mix_of_a_few_games(config):
+    w = empty_world()
+    play(w, [10, 15])
+    assert fantasy(config, w)["7000"]["mix_pts"] == "25"
+    assert fantasy(config, w, last_season(10))["7000"]["mix_pts"] == "22.083"       # 0.7 x (50 + 200) / 12 + 0.3 x 25
+
+
+def test_the_mix_without_a_game_this_season(config):
+    w = empty_world()
+    w.add_game(date(2026, 11, 1), "1", "2")
+    w.add_game(date(2026, 11, 3), "1", "3")
+    r = fantasy(config, w, last_season(10))["7000"]
+    assert (r["games"], r["last_game_date"], r["missed"], r["last_season_games"]) == ("0", "", "2", "10")
+    assert (r["position"], r["player"], r["mix_pts"], r["mix_reb"]) == ("C", "Player 7000", "20", "10")
+    r = fantasy(config, w, last_season(9))["7000"]
+    assert r["last_season_games"] == "9" and {v for c, v in r.items() if c.startswith("mix_")} == {""}
+    r = fantasy(config, w)["7000"]
+    assert (r["player"], r["mix_min"]) == ("Roster Name", "")
+
+
+def test_only_the_regular_season_counts_in_the_mix(config):
+    w = empty_world()
+    play(w, [5])
+    play(w, [20], start=date(2026, 12, 15), abbreviation="CC", neutral=True)
+    play(w, [20], start=date(2027, 4, 20), code="3")
+    play(w, [20], start=date(2027, 4, 22), code="3", pid="8000")            # playoffs only
+    players = fantasy(config, w)
+    r = players["7000"]
+    assert (r["games"], r["last_game_date"], r["missed"], r["mix_pts"]) == ("1", "2026-11-01", "0", "10")
+    r = players["8000"]
+    assert (r["games"], r["last_game_date"], r["position"], r["team"], r["mix_pts"]) == ("0", "", "G", "", "")
+
+
+def test_missed_games_are_those_of_the_team_he_is_on_now(config):
+    w = empty_world()
+    play(w, [5, 5])                                         # November 1 and 3, for team 1
+    w.add_game(date(2026, 11, 5), "1", "9")
+    for day in (2, 3, 4, 6):
+        w.add_game(date(2026, 11, day), "2", "8")
+    w.add_game(date(2026, 11, 8), "2", "8", abbreviation="CC", neutral=True)
+    w.add_game(date(2026, 11, 10), "2", "8", final=False)
+    on = lambda team: {"7000": clean.RosterPlayer("X", "C", team)}          # noqa: E731
+    r = fantasy(config, w, roster=on("2"))["7000"]
+    assert (r["team_id"], r["team"], r["missed"], r["position"]) == ("2", "T2", "2", "G")
+    assert fantasy(config, w, roster=on("1"))["7000"]["missed"] == "1"
+    r = fantasy(config, w, roster={})["7000"]               # on no roster
+    assert (r["team_id"], r["team"], r["missed"], r["games"], r["mix_pts"]) == ("", "", "", "2", "10")
+    play(w, [5], team="2", start=date(2026, 11, 12))
+    r = fantasy(config, w, roster=None)["7000"]             # no roster file: the team of the latest game
+    assert (r["team"], r["missed"], r["games"]) == ("T2", "0", "3")
+
+
+def test_missed_leaves_out_games_without_player_statistics(config):
+    w = empty_world()
+    play(w, [5])                                            # November 1
+    gone = [w.add_game(date(2026, 11, day), "1", "9") for day in (3, 5, 7)][1]
+    assert fantasy(config, w)["7000"]["missed"] == "3"
+    w.players = [p for p in w.players if (p["game_id"], p["team_id"]) != (gone, "9")]          # one team is enough
+    assert fantasy(config, w)["7000"]["missed"] == "2"
 
 
 def test_upcoming(config):

@@ -2,40 +2,48 @@
 
 Rewritten at the end of every session. One page at most.
 
-**Updated:** 2026-12-25
+**Updated:** 2026-12-26
 
 ## State
 
-Stages 1 (foundation), 2 (data pipeline) and 3 (daily automation) are done and independently reviewed. Everything is in draft pull request 16, not merged. The data files are in `../20-Projects/nba-pipeline/data/`, through 2026-12-23. The daily update starts only when the owner merges (step 5B). There is no workbook yet.
+Stages 1 to 4 are done. The data pipeline runs daily on `main`. Workbook 1.000.00 passed the owner's test in desktop Excel on 2026-12-26: it opens, Refresh All takes about 15 seconds, and a missing season is a gap in the chart.
 
-## Done
+Stage 5 is running. The independent review is finished and its findings are fixed on branch `agents/great-gates-qp3936`, in the pull request that also holds the workbook.
 
-- Stage 1: project folders, rules, README, plan, table definitions, fantasy scoring file, data credit.
-- Stage 2: the pipeline, its tests and the published tables for 10 seasons. Every row is calculated twice by separately written code.
-- Stage 3: `nba-daily.yml` (update, commit, alert issue) and `nba-ci.yml` (tests and a trial update on pull requests). How it works and what to do about an alert: `../20-Projects/nba-pipeline/README.md`.
+The new data files (7A) are in the same pull request. The workbook 1.001.00 (6 and 7B to 7E) is built and reviewed, and waits for these files on `main`.
 
-## Facts for Stage 4
+## Done in this session
 
-- The published files are read from `https://raw.githubusercontent.com/wes-blue/sports-analysis/main/NBA/20-Projects/nba-pipeline/data/<file>`. They exist there only after the merge; until then test against the branch name in place of `main`.
-- `seasons.csv` lists the seasons, the `player_months` file of each and the address of its game-by-game file at the source.
-- Set every column type by hand, with `year_month` as text and IDs as text. In October nearly every value looks like a whole number.
-- Fantasy columns (`fp_<name>_pg`) depend on the scoring file, so a query must not fail when one is added or renamed.
-- The build environment has no Excel.
+- Compared 10 seasons with Basketball-Reference: every game's date, teams and score, and every player's games and averages. `TABLES.md` sections 1 and 4 say what still differs.
+- Corrected 16 wrong game appearances and 4 wrong dates, with two new lists in `config/`: `player_line_fixes.csv` and `game_date_fixes.csv`.
+- Lachlan Olbrich's 22 missing games of 2025-26 are now listed in the known gaps.
+- New alerts: a game missing from the schedule, a player with two IDs, a schedule without games left, and a next-season schedule that cannot be read yet.
+- The licence section says that the NBA files are CC BY 4.0.
+- `PLAN.md` has the owner's new requests as Stages 6 to 8.
+- New data files: every player's single games, the whole schedule, and one row per fantasy player. See `TABLES.md` 2.8 to 2.10.
 
 ## Next
 
-Stage 4 in `PLAN.md`: 4A data connections, 4B analysis sheets.
+1. The owner merges the pull request. The update then starts by itself and publishes the corrected files and the new ones.
+2. Watch the daily runs (5D).
+3. Open the pull request with workbook 1.001.00. After the merge, the owner tests it once in Excel.
 
 ## Waiting on the owner
 
-- Approve the start of Stage 4.
-- Nothing to merge yet: Stage 4 is added to the same pull request, and the owner merges it at step 5B.
+- Merge the pull request.
 
-## For step 5B
+## Still unproven
 
-- The merge itself starts the first daily run. Check that it commits the data, then that the next scheduled run starts.
+- A scheduled run that commits new data by itself. The first chance is 2026-12-26.
+
+## Good to know
+
+- Workbook 1.000.00 still uses the old rule for 0-minute rows in its game log, so a few players of older seasons show one game fewer there than in the tables. 6D corrects it.
+- GitHub started the first scheduled run four and a half hours late.
+- The source files of 2017-18 and 2018-19 write `--` for a missing plus-minus. The game log query treats it as blank.
+- LibreOffice does not update chart titles that are linked to a cell, and draws a missing season as zero. Excel does neither.
 - Expect 25 to 40 MB of git growth per season from daily commits.
 
 ## Unfinished work
 
-None. Branch `agents/great-gates-qp3936`.
+None besides the pull request.

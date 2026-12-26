@@ -41,9 +41,10 @@ class SourceFile:
 
 
 def fetch(kind: str, season: int, raw_dir: Path) -> SourceFile:
-    """Download one file into raw_dir."""
+    """Download one file into raw_dir. After a failure there is no file, not even one of an earlier run."""
     url = source_url(kind, season)
     target = raw_dir / source_name(kind, season)
+    target.unlink(missing_ok=True)
     for attempt in range(1, ATTEMPTS + 1):
         try:
             request = urllib.request.Request(url, headers={"User-Agent": "nba-pipeline"})

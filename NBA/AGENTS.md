@@ -13,7 +13,7 @@ For every AI session in this project. "I" and "me" are the project owner.
 - **Stay inside this project.** Never change a file or folder outside it unless I tell you to.
 - **Keep it self-contained.** Everything needed to continue lives in this folder, so the project can be moved and a new session still knows what has been done, what is next and what remains. Do not rely on chat history or on memory kept outside the project.
 - **Orchestrate substantial work.** Coordinate committees of sub-agents one model tier below you, including review and adversarial committees, to get the best outcome. Do small tasks yourself. If sub-agents are not available, say so in one line and do the work yourself.
-- **This project is public.** Everything committed is public, including branches and commit messages. Never commit my name, email, employer or other personal details, betting odds or records, local paths, tokens, keys, passwords or anything from my private repositories.
+- **This project is public.** Everything committed is public, including branches and commit messages. This project holds sports statistics only: no gambling content. Never commit my name, email, employer or other personal details, local paths, tokens, keys, passwords or anything from my private repositories.
 - **Keep `README.md` current,** so a person or an AI can read it and understand what the project is.
 
 ## How to talk to me
@@ -61,14 +61,18 @@ Does not apply: this project is already public.
 Decisions and facts that apply only to this project, one dated line each, or a pointer to a file in `00-Governance`. A line here changes a rule above only when I have said so.
 
 - 2026-12-25: This project is public, an exception to the template's private-only rule. Given in chat, 2026-12-24 to 25 (UTC), as were the lines below.
-- 2026-12-25: No betting odds, betting records or personal details, ever.
+- 2026-12-25: Statistics only: no gambling content and no personal details, ever.
 - 2026-12-25: No NBA.com data and no `nba_api`.
 - 2026-12-25: Nothing runs on my computer.
-- 2026-12-25: Outside `NBA/`, touch only `.github/workflows/nba-*.yml`, one NBA row in the root `README.md` and an NBA section in `DATA-LICENSE.md`.
+- 2026-12-25: Outside `NBA/`, touch only `.github/workflows/nba-*.yml`, one NBA row in the root `README.md` and an NBA section in `DATA-LICENSE.md`. On 2026-12-26 I also allowed the NBA in the licence and disclaimer lines at the end of the root `README.md`.
 - 2026-12-25: I approved the plan.
 - 2026-12-25: Raw downloads are never committed, including as test files.
 - 2026-12-25: I merge pull requests. Claude does not.
 - 2026-12-25: For work in `NBA/`, this file adds to the repository's `.claude/CLAUDE.md`, whose privacy rules still apply.
 - 2026-12-25: The staffing table in the plan sets the model tier and effort for each kind of work.
+- 2026-12-26: Always ask clarifying questions with an interactive form, for everything from now on.
+- 2026-12-26: Keep all sheets of the workbook. From now on, only improve them or add new ones.
+- 2026-12-26: Sheets that inform and are not meant to be edited get a red tab.
+- 2026-12-26: I chose these designs: blue bands for tables; "who has the edge" for Matchup; Props and Fantasy as new sheets, built together; ESPN points first, with scoring and slots I can edit; compact game files published for Excel. Details are in the plan.
 - Plan: `00-Governance/PLAN.md`.
 - Table definitions: `00-Governance/TABLES.md`.
