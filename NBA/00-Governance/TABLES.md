@@ -220,7 +220,7 @@ Totals of every player of `fantasy_players.csv`, for the Matchup Props sheet: th
 |---|---|
 | `season` | The current season, as in `fantasy_players.csv` |
 | `player_id`, `player` | |
-| `split` | `ALL`: every game. `HOME`, `AWAY`: a game at a neutral site counts in neither. A team abbreviation, as in `teams.csv`: games against that team, wherever played. |
+| `split` | `ALL`: every game. `HOME`, `AWAY`: a game at a neutral site counts in neither. A team abbreviation: games against that team, wherever played. Teams are matched by their ID and carry the abbreviation of `teams.csv`. |
 | `now_games`, `now_min`, `now_pts`, `now_reb`, `now_ast`, `now_fg3m`, `now_stl`, `now_blk`, `now_tov` | Games played this season, and the player's totals in them |
 | The same with `past3_`, `past5_` and `past9_` | The 3, 5 and 9 seasons before this one, together. This season is not in them. |
 

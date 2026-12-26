@@ -2,7 +2,8 @@
 
 Written from 00-Governance/TABLES.md alone and sharing no code with the main pipeline, so
 that a mistake in either one shows up as a disagreement. Each season is loaded into an
-in-memory SQLite database and the tables are rebuilt with SQL.
+in-memory SQLite database and the tables are rebuilt with SQL. player_history.csv, which spans
+all seasons, is instead added up from the player_games files, which are compared as well.
 """
 
 from __future__ import annotations
@@ -86,6 +87,10 @@ FANTASY_COLS = [
     *"season player_id player position team_id team".split(),
     *"games last_game_date missed last_season_games".split(), *("mix_" + c for c in MIX_STATS),
 ]
+HISTORY_PARTS = {"now": (0, 0), "past3": (1, 3), "past5": (1, 5), "past9": (1, 9)}  # seasons ago
+HISTORY_STATS = "games min pts reb ast fg3m stl blk tov".split()
+HISTORY_COLS = ["season", "player_id", "player", "split",
+                *(f"{part}_{c}" for part in HISTORY_PARTS for c in HISTORY_STATS)]
 KEYS = {
     "player_seasons": ["season", "season_type", "player_id", "team_id"],
     "player_months": ["season", "season_type", "year_month", "player_id", "team_id"],
@@ -98,8 +103,10 @@ KEYS = {
     "player_games": ["game_id", "player_id"],
     "schedule": ["game_id"],
     "fantasy_players": ["player_id"],
+    "player_history": ["player_id", "split"],
 }
-SORTED = ("player_games", "schedule", "fantasy_players")  # tables with a promised row order
+# Tables with a promised row order.
+SORTED = ("player_games", "schedule", "fantasy_players", "player_history")
 ONE_SEASON = ("player_form", "team_form", "upcoming_games", *SORTED)
 
 
@@ -122,6 +129,7 @@ def table_columns(table: str, scoring: list[str]) -> list[str]:
         "player_games": [*GAME_COLS, *(f"fp_{name}" for name in scoring)],
         "schedule": SCHEDULE_COLS,
         "fantasy_players": FANTASY_COLS,
+        "player_history": HISTORY_COLS,
     }[table]
 
 
@@ -740,6 +748,37 @@ class Season:
         return out
 
 
+def history(data_dir: Path, seasons: list[int]) -> list[dict]:
+    """player_history.csv, from the published player_games, fantasy_players and teams files."""
+    current = max(seasons)
+    names = {int(r["player_id"]): r["player"] for r in read_csv(data_dir / "fantasy_players.csv")}
+    db = sqlite3.connect(":memory:")
+    db.row_factory = sqlite3.Row
+    db.execute("CREATE TABLE teams (id INTEGER PRIMARY KEY, team)")
+    db.executemany("INSERT INTO teams VALUES (?,?)",
+                   read_columns(data_dir / "teams.csv", ["team_id", "team"]))
+    db.execute(f"CREATE TABLE lines (ago, site, pid, opp, {', '.join(HISTORY_STATS)})")
+    columns = ["home_away", "player_id", "opponent_id", *HISTORY_STATS[1:]]
+    for season in seasons:
+        path = data_dir / "player_games" / f"player_games_{season}.csv"
+        lines = ((site, *map(int, numbers)) for site, *numbers in read_columns(path, columns))
+        db.executemany(f"INSERT INTO lines VALUES (?,?,?,?,1{',?' * len(HISTORY_STATS[1:])})",
+                       ((current - season, *line) for line in lines if line[1] in names))
+    sums = ", ".join(f"SUM({c} * (ago BETWEEN {first} AND {last})) AS {part}_{c}"
+                     for part, (first, last) in HISTORY_PARTS.items() for c in HISTORY_STATS)
+    rows = db.execute(f"""
+        SELECT pid, split, {sums} FROM (
+            SELECT 0 AS place, 'ALL' AS split, * FROM lines
+            UNION ALL SELECT 1, site, * FROM lines WHERE site = 'HOME'
+            UNION ALL SELECT 2, site, * FROM lines WHERE site = 'AWAY'
+            UNION ALL SELECT 3, team, lines.* FROM lines LEFT JOIN teams ON id = opp)
+        GROUP BY pid, place, split HAVING now_games + past9_games > 0
+        ORDER BY pid, place, split""").fetchall()
+    db.close()
+    return [{"season": current, "player_id": r["pid"], "player": names[r["pid"]],
+             **{c: r[c] for c in HISTORY_COLS[3:]}} for r in rows]
+
+
 # ---------------------------------------------------------------- comparison
 
 
@@ -802,6 +841,8 @@ def compare(table: str, path: Path, expected: list[dict], season: int | None, sc
     published: dict[tuple, dict] = {}
     repeated = set()
     for row in read_csv(path):
+        if None in row:
+            problems.append(f"{where}: a row has more cells than the header: {row[None]}")
         if season is not None and table != "player_months" and row["season"] != str(season):
             continue
         key = tuple(row[k] or "" for k in keys)
@@ -832,9 +873,34 @@ def compare(table: str, path: Path, expected: list[dict], season: int | None, sc
     return problems
 
 
+def shortened(problems: list[str]) -> list[str]:
+    if len(problems) > MAX_MESSAGES:
+        hidden = len(problems) - MAX_MESSAGES
+        problems = [*problems[:MAX_MESSAGES], f"... and {hidden} more problems"]
+    return problems
+
+
+def verify_history(data_dir: Path, seasons: list[int]) -> list[str]:
+    """Recalculate player_history.csv; return the disagreements found.
+
+    To be called once, with all seasons of the update. It relies on the player_games files, so
+    it proves nothing unless verify() has compared those of the same seasons.
+    """
+    data_dir = Path(data_dir)
+    try:
+        expected = history(data_dir, seasons)
+    except READ_ERRORS as error:
+        return [f"player_history.csv could not be recalculated: {type(error).__name__}: {error}"]
+    return shortened(compare("player_history", data_dir / "player_history.csv", expected, None, [],
+                             {}, len(expected), random.Random(0)))
+
+
 def verify(raw_dir: Path, data_dir: Path, config_dir: Path, seasons: list[int],
            today: dt.date, sample: int = 200, seed: int = 0) -> list[str]:
-    """Recalculate the published tables for `seasons`; return the disagreements found."""
+    """Recalculate the published tables for `seasons`; return the disagreements found.
+
+    player_history.csv is not among them: see verify_history().
+    """
     raw_dir, data_dir, config_dir = Path(raw_dir), Path(data_dir), Path(config_dir)
     rng = random.Random(seed)
     problems: list[str] = []
@@ -889,8 +955,4 @@ def verify(raw_dir: Path, data_dir: Path, config_dir: Path, seasons: list[int],
             problems += compare(table, path, expected, None if table in ONE_SEASON else season,
                                 scoring, names, sample, rng)
         book.close()
-
-    if len(problems) > MAX_MESSAGES:
-        hidden = len(problems) - MAX_MESSAGES
-        problems = [*problems[:MAX_MESSAGES], f"... and {hidden} more problems"]
-    return problems
+    return shortened(problems)

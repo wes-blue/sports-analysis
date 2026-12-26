@@ -321,6 +321,7 @@ class _Update:
         with ProcessPoolExecutor() as pool:
             jobs = [pool.submit(second_method.verify, self.raw, self.staged, self.o.config_dir, [s], self.o.today,
                                 sample=ALL_ROWS) for s in seasons]
+            jobs.append(pool.submit(second_method.verify_history, self.staged, seasons))      # spans all seasons
             for job in jobs:
                 for message in job.result():
                     self.checks.fail("Second method", message)
