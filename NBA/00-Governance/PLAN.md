@@ -1,18 +1,18 @@
 # NBA plan
 
-Stages 1 to 5 were approved by the owner on 2026-12-25 and 26. **Stages 6 to 8 are proposed and wait for approval.** Refer to any item by number and letter, for example 6B.
+Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026-12-26. Stages 6 and 7 are built without a stop in between and tested by the owner once. Refer to any item by number and letter, for example 6B.
 
 **Goal:** NBA statistics refreshed daily by GitHub Actions and loaded into Excel with Refresh All, for player, team, player props, fantasy league and 10-season trend analysis.
 
-**Not included:** betting odds or records, predictions, injury reports, live scores, personal details, NBA.com data, anything that runs on the owner's computer.
+**Not included:** gambling content, predictions, injury reports, live scores, personal details, NBA.com data, anything that runs on the owner's computer.
 
 | Stage | Result | Status |
 |---|---|---|
 | 1 to 4 | Data files, daily update, workbook 1.000.00 | Done |
 | 5 | Review and launch | Running |
-| 6 | Workbook 1.001.00: easier to read, better Matchup and Trends | Proposed |
-| 7 | Workbook 1.002.00: new Props and Fantasy sheets | Proposed |
-| 8 | Draft sheet, for September 2027 | Proposed |
+| 6 | Easier to read, better Matchup and Trends | Next |
+| 7 | New Props and Fantasy sheets: workbook 1.001.00 holds 6 and 7 | Approved |
+| 8 | Draft sheet, for September 2027 | Approved |
 
 ## Stage 1. Foundation: done
 
@@ -107,7 +107,7 @@ Stages 1 to 5 were approved by the owner on 2026-12-25 and 26. **Stages 6 to 8 a
 **5D. Watch the daily runs**
 - *Done when: seven daily runs in a row succeed without help, at least one of them with new data.*
 
-## Stage 6. Readable workbook (1.001.00)
+## Stage 6. Readable workbook
 
 Uses the data that is already published. All sheets stay.
 
@@ -125,10 +125,10 @@ Uses the data that is already published. All sheets stay.
 **6D. Corrections from the review**
 - The game log follows the corrected rule for who played. The Start sheet names the source files and says that the data was modified.
 
-**6E. Review and test**
-- Independent review, then the owner's Excel test. *Done when: the owner can read the sheets at a glance and Refresh All works.*
+**6E. Review**
+- Independent review. The workbook is not delivered yet. *Done when: every number matches its separate calculation and the review has no open finding.*
 
-## Stage 7. Props and Fantasy (1.002.00)
+## Stage 7. Props and Fantasy (workbook 1.001.00)
 
 **7A. New data files**
 - `player_games`: every player's statistics per game, one file per season. A finished season's file does not change again.
@@ -153,7 +153,8 @@ Uses the data that is already published. All sheets stay.
 - Game by game, with a rolling average, and filters: regular season or playoffs, home or away, opponent, started, won or lost.
 
 **7E. Join, review and test**
-- One workbook, independent review, then the owner's Excel test. Target for Refresh All: under a minute.
+- One workbook, independent review, then the owner's Excel test of Stages 6 and 7 together. Target for Refresh All: under a minute.
+- *Done when: the owner can read the sheets at a glance and Refresh All works.*
 
 ## Stage 8. Draft and new season (September and October 2027)
 

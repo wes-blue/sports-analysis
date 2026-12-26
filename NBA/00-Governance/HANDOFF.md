@@ -23,11 +23,10 @@ Stage 5 is running. The independent review is finished and its findings are fixe
 
 1. The owner merges the pull request. The update then starts by itself and publishes the corrected files.
 2. Watch the daily runs (5D).
-3. Stage 6, after the owner approves the plan.
+3. Stages 6 and 7, approved on 2026-12-26: build both, then one Excel test by the owner.
 
 ## Waiting on the owner
 
-- Approve Stages 6 to 8.
 - Merge the pull request.
 
 ## Still unproven

@@ -60,6 +60,6 @@ Open an issue on this repository.
 ## Licence and attribution
 
 - **Code and documentation:** MIT licence, see [`LICENSE`](LICENSE).
-- **Data:** derived from [nflverse](https://github.com/nflverse/nflverse-data) data, licensed CC BY 4.0. See [`DATA-LICENSE.md`](DATA-LICENSE.md).
+- **Data:** derived from [nflverse](https://github.com/nflverse/nflverse-data) data, licensed CC BY 4.0. NBA data: derived from [SportsDataverse](https://github.com/sportsdataverse/sportsdataverse-data) data, also CC BY 4.0. See [`DATA-LICENSE.md`](DATA-LICENSE.md).
 
-This project is not affiliated with or endorsed by nflverse, the NFL or ESPN.
+This project is not affiliated with or endorsed by nflverse, SportsDataverse, the NFL, the NBA or ESPN.
