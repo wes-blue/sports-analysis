@@ -6,11 +6,11 @@ NBA statistics for ten seasons. They update daily on GitHub from October to June
 
 ## Status
 
-The [data files](20-Projects/nba-pipeline/data/) update by themselves. Workbook 1.001.00 is new and still has to pass its test in desktop Excel. A draft sheet for fantasy leagues is planned for September 2027: see the [plan](00-Governance/PLAN.md). [`status.csv`](20-Projects/nba-pipeline/data/status.csv) shows how recent the data is.
+The [data files](20-Projects/nba-pipeline/data/) update by themselves. Workbook 1.002.00 adds the Matchup Props sheet, which still has to pass its test in desktop Excel. The other sheets are the ones of 1.001.00, which passed. A draft sheet for fantasy leagues is planned for September 2027: see the [plan](00-Governance/PLAN.md). [`status.csv`](20-Projects/nba-pipeline/data/status.csv) shows how recent the data is.
 
 ## The workbook
 
-**[Download NBA-Analysis-1.001.00.xlsx](https://github.com/wes-blue/sports-analysis/raw/main/NBA/30-Deliverables/NBA-Analysis-1.001.00.xlsx)** (about 0.4 MB, no data inside). It needs desktop Excel 2019 or newer, or Microsoft 365, on Windows.
+**[Download NBA-Analysis-1.002.00.xlsx](https://github.com/wes-blue/sports-analysis/raw/main/NBA/30-Deliverables/NBA-Analysis-1.002.00.xlsx)** (about 0.4 MB, no data inside). It needs desktop Excel 2019 or newer, or Microsoft 365, on Windows.
 
 1. Open it. If Excel shows a yellow bar, click **Enable Editing**, then **Enable Content**.
 2. On the **Data** tab, click **Refresh All**. Do this whenever you want the newest data.
@@ -21,6 +21,7 @@ The [data files](20-Projects/nba-pipeline/data/) update by themselves. Workbook 
 |---|---|
 | Player | Recent form against the season average, the next opponent's defense, past seasons and the latest games |
 | Matchup | Two teams: who has the edge in each statistic, then every number, and what each allows to guards, forwards and centers |
+| Matchup Props | Every player of the two teams in a game, by position: 12 statistics this season and in past seasons, at home, away and against this opponent, next to the team's and the NBA's average. Three views. |
 | Props | Up to 12 players, each with a statistic and a number of yours: how often they reached it this season, lately and against the opponent |
 | Trends | Up to three players or teams over ten seasons, one player game by game, and one month by month. Filters for home or away, opponent, starts and results. |
 | Fantasy | Your fantasy team in a points league: nights with empty lineup slots, whom to drop, and whom to add |
@@ -37,6 +38,7 @@ If a message about privacy or `Formula.Firewall` keeps coming back: **Data**, **
 - Team statistics, pace and recent form
 - What each team allows to guards, forwards and centers
 - Every player's single games, ten seasons
+- Every current player's totals against each opponent, at home and away: this season and the past 3, 5 and 9
 - This season's full schedule, and the upcoming games
 - Every team's current players, with what to expect per game and games missed in a row
 - Fantasy points, scored with a [file of scoring values](20-Projects/nba-pipeline/config/fantasy_scoring.csv)

@@ -1,6 +1,6 @@
 # NBA workbook
 
-Builds [`NBA-Analysis-1.001.00.xlsx`](../../30-Deliverables/NBA-Analysis-1.001.00.xlsx). The workbook ships without data. **Data > Refresh All** loads the published files.
+Builds [`NBA-Analysis-1.002.00.xlsx`](../../30-Deliverables/NBA-Analysis-1.002.00.xlsx). The workbook ships without data. **Data > Refresh All** loads the published files.
 
 To use the workbook, see its Start sheet or [the project page](../../README.md#the-workbook).
 
@@ -9,7 +9,7 @@ To use the workbook, see its Start sheet or [the project page](../../README.md#t
 | File | Holds |
 |---|---|
 | `src/nbaworkbook/queries.py` | One Power Query per published file, and two that read the files of single games: `GameLog` for one season, `PlayerGames` for the players of today over several seasons. Every column gets its type by name. |
-| `src/nbaworkbook/sheets/` | The sheets: one module each for Start, Player, Matchup, Props, Trends and Fantasy (with its hidden calculation sheet), `data.py` for the data sheets, `lists.py` for the hidden Lists sheet with helper cells, `stats.py` for the statistics each sheet shows, and `style.py` for the colors and shared helpers |
+| `src/nbaworkbook/sheets/` | The sheets: one module each for Start, Player, Matchup, Matchup Props, Props, Trends and Fantasy (with its hidden calculation sheet), `data.py` for the data sheets, `lists.py` for the hidden Lists sheet with helper cells, `stats.py` for the statistics each sheet shows, and `style.py` for the colors and shared helpers |
 | `src/nbaworkbook/package.py` | Adds the queries to the file, in the form Excel writes them |
 
 **To add a sheet:**
