@@ -12,7 +12,9 @@ CC BY 4.0 (``DATA-LICENSE.md`` at the repository root). The file formats are spe
 #   on a GitHub runner failed there (PermissionError). No change to any published value.
 # 1.3.0 (2026-12-22): new matchup tables (team games, team seasons, top scorers per opponent, upcoming games).
 #   No change to any existing value.
-pipeline_version = "1.3.0"
+# 1.4.0 (2026-12-25): new workbook data files (player games, schedule with spreads and totals, about).
+#   No change to any existing value.
+pipeline_version = "1.4.0"
 
 # Version of the published file formats (CONTRACTS.md, "data contract version").
 data_contract_version = "1"

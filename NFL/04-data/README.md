@@ -27,6 +27,9 @@ Want every season in one file, with the scores already joined to the statistics?
 | `matchup/team_season.csv` | Each team's regular-season averages per game, scored and allowed by position, with its rank among all teams, plus one league-average row per season | §5.6 |
 | `matchup/top_players_vs_opp.csv` | Top 5 only: the five highest scorers of each team against each opponent at each position, with their games, total and average | §5.6 |
 | `matchup/upcoming.csv` | The next games: those without a final score in the current week and the week after it, with date, US Eastern kickoff time and teams | §5.6 |
+| `workbook/player_games.csv.gz` | Every player's and team defense's games in one compressed file, with the statistics the scoring rules use and the published points | §5.7 |
+| `workbook/games.csv` | The schedule, upcoming games included: teams, scores, rest days, spread, total and roof | §5.7 |
+| `workbook/about.csv` | One row: the newest week in those two files, when they last changed, and how many rows they have | §5.7 |
 | `seasons.csv` | Rows per season and season type, and whether the season is complete or in progress | §5.4 |
 | `status.csv` | The last publish: when (`generated_utc`), what it covers (`latest_season`, `latest_week`), versions and gate counts | §5.4 |
 | `run_log.csv` | One row per publish, newest last | §5.4 |
@@ -34,11 +37,13 @@ Want every season in one file, with the scores already joined to the statistics?
 | `manifest.csv` | Every published file with its rows, columns and SHA-256 | §5.4 |
 | `dictionary.csv` | What each statistic column means and where it comes from | §5.4 |
 | `config/*.csv` | Copies of the scoring configuration used for the run | §5.4 |
-| `checks/*.csv` | The results of the pipeline's checks: gates, reconciliation with nflverse's own points, row counts, golden sample, ESPN comparison, back-corrections, and the checks of the matchup files (`matchup_gates.csv`) | §5.5 |
+| `checks/*.csv` | The results of the pipeline's checks: gates, reconciliation with nflverse's own points, row counts, golden sample, ESPN comparison, back-corrections, and the checks of the matchup files (`matchup_gates.csv`) and of the workbook files (`workbook_gates.csv`) | §5.5 |
 
 Blank means "not applicable or not yet known"; a real zero is written as `0`. Rows in the season files (`player_week`, `scored`, `long_td`) are sorted by season, week, season type and player; the matchup files have their own order, given in the contract.
 
 ### Before you use the matchup files
+
+Prefer to look at two teams side by side instead of reading the files? The `Compare` sheet of the Excel refresh workbook does that with these four files: see ["Compare two teams"](../05-excel/README.md#compare-two-teams).
 
 The fantasy points in these files use the `ESPN_League` scoring and count only quarterbacks (QB), running backs (RB), wide receivers (WR), tight ends (TE), kickers (K) and team defense and special teams (D/ST). Columns that start with `ff_` are points a team scored; columns that start with `ffa_` are points it allowed. Except for `upcoming`, the files cover the seasons published here.
 

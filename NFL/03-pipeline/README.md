@@ -1,6 +1,6 @@
 # 03-pipeline: the `nflpipe` Python pipeline
 
-`nflpipe` turns public NFL statistics into scored fantasy-football tables. It downloads the weekly player and team statistics, schedules and play-by-play that [nflverse](https://github.com/nflverse/nflverse-data) publishes, derives long-touchdown counts and one team defense / special teams (D/ST) row per team-game, scores every league defined in [`../02-config/`](../02-config/), checks the result with 13 gates, and publishes plain CSV files to [`../04-data/`](../04-data/). The `export` command then turns those files into one finished, values-only Excel workbook (nothing to refresh), described in [`../CONTRACTS.md`](../CONTRACTS.md) section 13. Every file format is defined in [`../CONTRACTS.md`](../CONTRACTS.md).
+`nflpipe` turns public NFL statistics into scored fantasy-football tables. It downloads the weekly player and team statistics, schedules and play-by-play that [nflverse](https://github.com/nflverse/nflverse-data) publishes, derives long-touchdown counts and one team defense / special teams (D/ST) row per team-game, scores every league defined in [`../02-config/`](../02-config/), checks the result with 13 gates, and publishes plain CSV files to [`../04-data/`](../04-data/). The `export` command then turns those files into one finished, values-only Excel workbook (nothing to refresh), and `refresh-workbook` writes a second, small workbook that loads the published files in Excel and compares two teams. Both are described in [`../CONTRACTS.md`](../CONTRACTS.md) section 13. Every file format is defined in [`../CONTRACTS.md`](../CONTRACTS.md).
 
 **Where it runs.** On GitHub. Scheduled GitHub Actions workflows run the pipeline during the season, after every change to `NFL/02-config/` on `main`, and once a month, and commit what it publishes. Nobody needs Python on their own computer to use the data or to change the scoring rules. How the workflows work, and what to do when one turns red, is in [`AUTOMATION.md`](AUTOMATION.md). This page is for developers: what the code does, how to run it and how to test it.
 
@@ -12,7 +12,7 @@
 NFL/
   02-config/            scoring rules and settings (input; CONTRACTS.md section 1)
   03-pipeline/          this folder
-    nflpipe/            the package (standard library only)
+    nflpipe/            the package (standard library only); nflpipe/pq/ holds the query texts of the refresh workbook
     tests/              pytest suite, offline (a fabricated miniature nflverse in tests/miniverse.py)
     tools/              write_fixture_contracts.py
     AUTOMATION.md       how the GitHub Actions workflows run it
@@ -25,13 +25,14 @@ NFL/
 
 | Module | Job |
 |---|---|
-| `__main__.py` | Command dispatcher (`run`, `check`, `resolve`, `watchdog`, `export`, `version`) |
+| `__main__.py` | Command dispatcher (`run`, `check`, `resolve`, `watchdog`, `export`, `refresh-workbook`, `version`) |
 | `config.py` | Reads and checks `02-config`; resolves the season window |
 | `http.py` | Downloads with retries, proxy and certificate support, and the cache |
 | `ingest.py` | Reads the nflverse CSV files (only the columns needed) |
 | `derive.py` | One pass over play-by-play (long touchdowns, defensive scores); team D/ST rows |
 | `scoring.py` | League scoring (`../CONTRACTS.md` section 4), the arithmetic of the verified 1.x engine |
 | `matchup.py` | Builds the four matchup tables of `../CONTRACTS.md` section 5.6 (team games, team seasons, top scorers per opponent, upcoming games) |
+| `workbook_data.py` | Builds and checks the three workbook data files of `../CONTRACTS.md` section 5.7 (player games, schedule with spreads and totals, about) |
 | `publish.py` | Writes CSV files deterministically; copies changed files into `04-data`, all or nothing |
 | `run.py` | The `run` command, step by step |
 | `gates.py` | The 13 gates of `../CONTRACTS.md` section 6 and the check files they write |
@@ -39,16 +40,19 @@ NFL/
 | `check.py` | The read-only `check` command |
 | `resolve.py`, `freshness.py` | The `resolve` command: is there new work for a scheduled run? |
 | `watchdog.py` | The `watchdog` command: has a publish landed recently enough? |
-| `export_xlsx.py` | The `export` command: writes the values-only Excel workbook from `04-data` |
+| `export_xlsx.py` | The `export` command: writes the values-only Excel workbook from `04-data`, and with `--tables-dir` the two CSV tables |
+| `refresh_workbook.py` | The `refresh-workbook` command: writes `NFL-Analysis-Refresh.xlsx`, a workbook without data whose six Power Query queries load the published files |
+| `compare_sheet.py` | The sheets `Compare` (two teams side by side) and `Lists` of that workbook: formulas, drop-downs, formats and the chart |
+| `pq/*.m` | The text of the six queries, one file each |
 
-The version is `pipeline_version` in `nflpipe/__init__.py` (now **1.3.0**). By the project's versioning rule, a change to scoring arithmetic or to a derived-metric rule raises the middle number, as does a new published table, and a breaking change raises the first. Every publish records it in `status.csv` and `run_log.csv`; a new version makes the next run rebuild every season.
+The version is `pipeline_version` in `nflpipe/__init__.py` (now **1.4.0**). By the project's versioning rule, a change to scoring arithmetic or to a derived-metric rule raises the middle number, as does a new published table, and a breaking change raises the first. Every publish records it in `status.csv` and `run_log.csv`; a new version makes the next run rebuild every season.
 
 ## How a run works
 
 1. Read `02-config`. If a setting or a column is wrong, the run stops with `HOLD` before downloading anything.
 2. Find the newest season nflverse has published ("Latest") and work out the window (`Latest-9` to `Latest`, 10 seasons). An `EndSeason` after the newest published season is clamped to it.
 3. Choose the seasons to rebuild. `current` means the latest season, plus older seasons whose upstream files have a newer `Last-Modified` than `04-data/sources.csv` records, plus seasons not yet published. A changed config (compared after normalizing, so re-saving a file from Excel is not a change) or a new pipeline version rebuilds every season.
-4. Build a complete candidate `04-data` in `../.work/stage/`: rebuilt seasons from nflverse, the other seasons copied unchanged. Then build the matchup tables from the staged files of all seasons and the schedule, and check them.
+4. Build a complete candidate `04-data` in `../.work/stage/`: rebuilt seasons from nflverse, the other seasons copied unchanged. Then build the workbook data files and the matchup tables from the staged files of all seasons and the schedule, and check them.
 5. Run the gates on the candidate.
 6. Replace only the files whose content changed, all or nothing, with the index files written last.
 
@@ -86,6 +90,7 @@ Python 3.11 or later; nothing to install for the pipeline itself . Run every com
 | `python -m nflpipe resolve` | Print whether a scheduled run has work (`action=run` or `skip`) |
 | `python -m nflpipe watchdog --max-age-hours N` | Fail when the last publish is older than N hours in season |
 | `python -m nflpipe export` | Build the values-only Excel workbook from `04-data` (see below) |
+| `python -m nflpipe refresh-workbook` | Write the small refresh workbook with the `Compare` sheet (see below) |
 | `python -m nflpipe version` | Print `pipeline_version` |
 
 On Windows use `py` in place of `python`.
@@ -138,6 +143,22 @@ What the export checks before it writes (any failure is exit 1 and nothing is re
 
 `PlayerGames` is written newest first (season, then week, descending) with your leagues' `FF_` columns right after `opponent_team`; `SeasonTotals` is newest first, REG before POST, highest first league total first. Both freeze the header row and the columns through `player_display_name`. `Dictionary` has one row for every `PlayerGames` column. The design version is the module constant `WORKBOOK_VERSION`.
 
+## The refresh workbook and its Compare sheet
+
+`refresh-workbook` writes `NFL-Analysis-Refresh.xlsx` with the standard library. It reads no data and needs no network: the file holds six empty tables, each bound to a query, and the formulas of the `Compare` sheet. Excel fills the tables when the user chooses Data, Refresh All. The full description is in `../CONTRACTS.md` section 13.6.
+
+```bash
+python -m nflpipe refresh-workbook
+python -m nflpipe refresh-workbook --out ../.work/workbook/NFL-Analysis-Refresh.xlsx
+```
+
+If you change it:
+
+- **Raise `TABLES_VERSION`** in `export_xlsx.py` and add the new digest to `REFRESH_PINS` in `tests/test_tables.py`. A test fails until you do. The new version is also what makes the workflows replace the published file.
+- **Leave the older entries and the two older queries alone.** `PlayerGames` and `SeasonTotals` are byte-identical to the first version, and a test keeps them so.
+- **Use classic formulas only,** and name only columns that the published header has. The four matchup tables take their header from the constants in `matchup.py`; a new or renamed column there changes this workbook too.
+- **Test it in desktop Excel before you publish it.** No test here runs Excel, and LibreOffice ignores the queries.
+
 ## Tests
 
 ```bash
@@ -145,7 +166,7 @@ python -m pip install -r requirements-dev.txt     # pytest, openpyxl and their e
 python -m pytest
 ```
 
-The suite runs offline in a few seconds. `tests/miniverse.py` fabricates a two-season nflverse release (players, team stats, schedule, play-by-play) and installs it in place of the downloader, so `run`, `check` and every gate are exercised end to end without the network. `tests/test_evidence.py` checks that the ESPN fixtures carry the ESPN game log unchanged. `tests/test_workflows.py` checks the workflow files in `/.github/workflows/`; it needs PyYAML.
+The suite runs offline in a few minutes. `tests/miniverse.py` fabricates a two-season nflverse release (players, team stats, schedule, play-by-play) and installs it in place of the downloader, so `run`, `check` and every gate are exercised end to end without the network. `tests/test_evidence.py` checks that the ESPN fixtures carry the ESPN game log unchanged. `tests/test_workflows.py` checks the workflow files in `/.github/workflows/`; it needs PyYAML. `tests/test_tables.py` checks the two CSV tables and the structure of the refresh workbook. `tests/test_compare_sheet.py` fills that workbook with made-up and published tables and compares every formula cell of `Compare` with an independent calculation from the CSV files (`tests/compare_oracle.py`). The formulas are calculated by a small evaluator (`tests/mini_excel.py`) and, when LibreOffice is installed, by LibreOffice as well.
 
 ## Gates
 
@@ -166,6 +187,8 @@ Every run checks the candidate data before anything is published. A failed **blo
 | G-RESTATE | Values nflverse changed in finished seasons are logged | advisory |
 | G-WINDOW | The season window asks only for published seasons | advisory |
 | G-OVERLAP | No league scores a total and its parts (or two versions of points allowed); every position code exists | advisory |
+
+**Workbook data check.** WB-DATA compares the three files in `04-data/workbook/` with the season files and the schedule; its result is in `04-data/checks/workbook_gates.csv`. Files that fail are not published: the last published copy stays, the rest of the data goes out, and the run's notes say so. `nflpipe check` runs it too.
 
 **Matchup checks.** Eight more checks look at the four matchup tables. All of them are advisory: a `WARN` (problems found, or the league `ESPN_League` is not active) or a `FAIL` (a check could not run, or the tables could not be built) never holds a publish and raises no alert. The results go to their own file, `04-data/checks/matchup_gates.csv`, and the run's notes name every result that is not `PASS`. If the tables cannot be built, the rest of the data is still published; `../CONTRACTS.md` section 5.6 says what happens to the four files. `nflpipe check` verifies the hashes of these files but does not run the eight checks.
 

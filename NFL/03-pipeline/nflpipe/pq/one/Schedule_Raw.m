@@ -1,0 +1,58 @@
+// Reads the schedule: one row per game since 2017, coming games included. Connection only.
+// A score, spread or total that is not known yet is blank in the file and stays blank here.
+let
+    Base = "@BASE@",
+    FileName = "games.csv",
+    File = Binary.Buffer(
+        Web.Contents(Base, [RelativePath = "@FOLDER@games.csv", Timeout = #duration(0, 0, 5, 0), ManualStatusHandling = {404}])
+    ),
+    Later = "Wait an hour, then click Data > Refresh All again. The old numbers stay until a refresh works.",
+    Source = Csv.Document(File, [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+    TextColumns = {"season_type", "game_type", "gametime", "away", "home", "roof"},
+    WholeColumns = {"season", "week", "neutral", "away_score", "home_score", "away_rest", "home_rest"},
+    NumberColumns = {"away_spread", "home_spread", "total_line"},
+    DateColumns = {"gameday"},
+    Wanted = TextColumns & WholeColumns & NumberColumns & DateColumns,
+    Missing = List.Difference(Wanted, Table.ColumnNames(Promoted)),
+    Complete =
+        if List.Count(Missing) = List.Count(Wanted) then
+            error Error.Record("NFL data", "The file " & FileName & " could not be read. " & Later)
+        else if not List.IsEmpty(Missing) then
+            error
+                Error.Record(
+                    "NFL data",
+                    "The file " & FileName & " has no column """ & Missing{0}
+                        & """. This workbook is too old for the data: download the newest workbook."
+                )
+        else
+            Table.SelectColumns(Promoted, Wanted),
+    Blanks = Table.ReplaceValue(Complete, "", null, Replacer.ReplaceValue, Wanted),
+    Typed = Table.Buffer(
+        Table.TransformColumnTypes(
+            Blanks,
+            List.Transform(TextColumns, each {_, type text})
+                & List.Transform(WholeColumns, each {_, Int64.Type})
+                & List.Transform(NumberColumns, each {_, type number})
+                & List.Transform(DateColumns, each {_, type date}),
+            "en-US"
+        )
+    ),
+    // These columns are never blank in a good file.
+    Needed = {"season", "week", "season_type", "game_type", "away", "home", "neutral"},
+    Readable = (row as record) as logical =>
+        try
+            List.NonNullCount(Record.FieldValues(row)) > 0
+            and List.NonNullCount(Record.FieldValues(Record.SelectFields(row, Needed))) = List.Count(Needed)
+        otherwise
+            false,
+    Checked = Table.SelectRows(
+        Typed,
+        each
+            if Readable(_) then
+                true
+            else
+                error Error.Record("NFL data", "The file " & FileName & " has an empty or unreadable cell. " & Later)
+    )
+in
+    Checked

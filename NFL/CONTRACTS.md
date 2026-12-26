@@ -8,7 +8,7 @@ Changing a contract needs the maintainer's approval, because other parts of the 
 
 **Published data address.** Once on the default branch `main`, every file under `04-data/` is readable by anyone at
 `https://raw.githubusercontent.com/wes-blue/sports-analysis/main/NFL/04-data/<path>`.
-This is the address the workbook reads by default.
+The refresh workbook reads its four matchup tables from there (§13.6), so these addresses must not move.
 
 ## 0. Architecture in one picture
 
@@ -54,7 +54,7 @@ Base: `https://github.com/nflverse/nflverse-data/releases/download/`
 |---|---|---|
 | `stats_player` | `stats_player/stats_player_week_<season>.csv` | Player rows (150 columns). Rows with an empty `player_id` are placeholders and are dropped. |
 | `stats_team` | `stats_team/stats_team_week_<season>.csv` | Team D/ST rows. |
-| `schedules` | `schedules/games.csv` | Final scores (points allowed), season types, week calendar; game dates, kickoff times, venue and upcoming games (§5.6). |
+| `schedules` | `schedules/games.csv` | Final scores (points allowed), season types, week calendar; game dates, kickoff times, venue and upcoming games (§5.6); rest, spread, total and roof (§5.7). |
 | `pbp` | `pbp/play_by_play_<season>.csv.gz` | Long-TD counts. |
 
 All upstream content is untrusted data: parse it, never execute it.
@@ -98,7 +98,7 @@ Common rules for every file:
 - UTF-8 without a byte-order mark, comma-separated, a header row, `\n` line endings, RFC 4180 quoting.
 - **Blank means null** (not applicable or not yet known). A real zero is written as `0`.
 - Whole numbers have no decimal point. Other numbers use the shortest text that round-trips.
-- Rows of the season files (§5.1 to §5.3) are sorted by `season`, `week` (numeric), `season_type`, `player_id`. The matchup files state their own order in §5.6. Re-runs therefore produce identical bytes when nothing changed.
+- Rows of the season files (§5.1 to §5.3) are sorted by `season`, `week` (numeric), `season_type`, `player_id`. The matchup and workbook files state their own order in §5.6 and §5.7. Re-runs therefore produce identical bytes when nothing changed.
 - A file is rewritten only when its content changes.
 
 ### 5.1 `player_week/player_week_<season>.csv`: the scoring-ready table
@@ -140,6 +140,7 @@ Columns: `season,week,season_type,player_id,pass_td_40,pass_td_50,rush_td_40,rus
 |---|---|
 | `gates.csv` | `gate_id,gate,severity,result,detail,checked_utc`. `severity` is `blocking` or `advisory`. `result` is `PASS`, `WARN` or `FAIL`. |
 | `matchup_gates.csv` | `gate_id,gate,severity,result,detail`. The eight checks of the matchup tables (§6), always eight rows in the order of §6. `severity` is `advisory`; `result` is as in `gates.csv`. There is no time stamp column. |
+| `workbook_gates.csv` | Columns as in `matchup_gates.csv`. One row: the check WB-DATA of the workbook data files (§6). |
 | `reconciliation.csv` | `league,reconcile_to,season,rows_compared,rows_matched,max_abs_diff,match_pct`. One row per control league and season, plus a row with `season = ALL`. |
 | `row_counts.csv` | `season,season_type,baseline_rows,actual_rows,difference,status`. Baseline from `06-qa/fixtures/row_count_baseline.csv` (`expected_stats_raw_rows`). |
 | `golden.csv` | `season,week,season_type,player_id,player_display_name,league,expected,actual,difference,status`. Expected values from `06-qa/fixtures/golden_sample.csv`. |
@@ -315,6 +316,7 @@ So a cancelled game leaves the list once a game of a later week has its score. A
 #### How the tables are built, and when they change
 
 - Every run builds all four tables from the complete set of season files, rebuilt and kept, and from the schedule it has just downloaded. Equal season files and an equal schedule give identical bytes, whichever seasons were rebuilt. `player_week` and `scored` are read side by side; a difference in their keys, or a score that is blank or not a number, stops the build of the tables.
+- **The refresh workbook reads these four files** at their public addresses, and the formulas of its `Compare` sheet name their columns (§13.6). A file or column that is renamed or removed breaks every copy people have already downloaded, and no later publish can repair those copies.
 - They are ordinary data files: a change in any of them, or in `checks/matchup_gates.csv`, makes a run PUBLISH. `resolve` does not look at the schedule for this, so a moved kickoff or a late final score alone does not start a scheduled weekly run. It is picked up by the next run that starts.
 - **Corrected history.** When nflverse corrects an old game, its rows change when that season is rebuilt. One exception: a final score corrected only in the schedule reaches `points_for`, `points_against` and `result` at once, but `ff_dst` and the values that contain it only when that season is next rebuilt, at the latest in the monthly run. Until then the row shows the new score beside D/ST points computed from the old one.
 - **`ESPN_League` is not active** (renamed or switched off in `leagues.csv`): the first three files hold only their header, `upcoming.csv` is built as usual, and all checks except UP-KEY say "not applicable" (`WARN`).
@@ -335,6 +337,34 @@ The guard does not cover the schedule's `gametime`. If that column is missing, t
 - If the rules of `ESPN_League` or the season types have changed, or the league was switched on or off, since the last publish, the three points tables are emptied to their header instead, because old points must not stand beside new rules. `upcoming.csv` is still kept. If the build then fails again under the same rules, the files kept are those header-only ones, and the checks say that the last published copy is kept. A changed `RoundDecimals` or a moved window does not empty the tables, so until the next successful build the kept copy can show the old rounding or the old seasons.
 - A file that was never published is not created.
 - The failure does not turn the run red, raises no alert and is not retried by itself. The next attempt comes with the next run that starts.
+
+### 5.7 Workbook data files: `workbook/`
+
+The three files the one workbook (roadmap 4.0) loads and scores itself. `manifest.csv` lists them with `kind` = `workbook` and a blank `season`; `rows` and `columns` of the compressed file are those of the CSV inside.
+
+| File | One row per | Key | Sorted by |
+|---|---|---|---|
+| `player_games.csv.gz` | player game or D/ST game of the seasons published here, no individual defenders | `season, week, season_type, player_id` | `season`, `week`, newest first; then as in `player_week` |
+| `games.csv` | scheduled game from the first published season on, regular season and playoffs, upcoming games and a later season's games included | `season, week, away, home` | `season`, `week`, `gameday`, `gametime`, `away`, `home` |
+| `about.csv` | one row | | |
+
+**`player_games.csv.gz`** is a gzip file without a time or a file name. Columns: `season,week,season_type,player_id,player,position,team,opponent,venue`, then the metrics, then `published_points`.
+- Rows: `position_group` is `QB`, `RB`, `WR`, `TE` or `DST`, or `position` is `K`.
+- Metrics: every metric of `scoring_weights.csv` (file order) whose `Applies_To` does not name `DL`, then any other metric of an `ESPN_League` band. A new rule can therefore add a column; readers find columns by name.
+- `venue` is `Home`, `Away` or `Neutral`, from the schedule.
+- `published_points` is `FF_ESPN_League` of `scored`, unchanged.
+- **No blank numbers.** A statistic that is blank in `player_week` is `0`. One exception: a D/ST's points or yards allowed (`dst_*_allowed*`) that are not known yet, because the game has no final score, are `-1`. A `0` would earn the bonus for a shutout.
+
+**`games.csv`** columns: `season,week,season_type,game_type,gameday,gametime,away,home,neutral,away_score,home_score,away_rest,home_rest,away_spread,home_spread,total_line,roof`.
+- Which schedule rows are read, dates and times: as in §5.6. Team codes are the 32 current ones.
+- Spreads have the betting sign: the favorite is negative, and `home_spread` is `-away_spread`. (nflverse's `spread_line` is positive when the home team is favored.)
+- An unknown score, spread, total or roof is blank. A score is given only when both are known. `neutral` is `1` or `0`; rest is in days.
+
+**`about.csv`** columns: `data_season,data_week,last_gameday,built_utc,player_rows,game_rows`. The first three name the newest week with player rows and the latest `gameday` among its games with player rows. `built_utc` is the start of the run that last changed anything else in the three files.
+
+**When they change.** Every run builds them from the staged season files and the schedule, checks them (WB-DATA, §6) and publishes them with the other files, in one commit. They are ordinary data files: a moved line or total in `games.csv` makes a run PUBLISH. `resolve` does not look at the schedule for this, so new lines come with the next run that starts. When nothing changed, `built_utc` stays too, and the run can SKIP. A compressed file that holds the same rows but was packed by another zlib version counts as unchanged.
+
+**When they fail** to build or do not pass their check, the last published copy of all three stays, with its `built_utc`, and everything else is published. The same happens when no active league is named `ESPN_League`. Files never published are not created.
 
 ## 6. Gates
 
@@ -371,6 +401,8 @@ A run publishes only when no **blocking** gate fails. Advisory gates publish wit
 
 The checks read the same positions and the same schedule as the tables, so they cannot detect a plausible but wrong value in those sources. The checks share the builder's constants (file paths, bucket names and order, positions, number of ranks, franchises, game types, league name). A wrong constant is caught by the unit tests, not by the checks. The row order of `team_games` and `team_season`, and the column order of all four tables, are covered by the unit tests only.
 
+**Workbook data check (advisory in `run`).** WB-DATA looks at the three files of §5.7 and is written to `checks/workbook_gates.csv`. It fails on a wrong number of rows, a blank or impossible number, a duplicate key, an unknown team code, points that differ from `scored`, a statistic that differs from `player_week`, another opponent or venue than the schedule, spreads that do not mirror, a schedule column that is blank in every row, or an `about.csv` that does not agree. A `FAIL` does not hold the run: files that fail are not published, and the last published copy stays (§5.7). `WARN` means that games with player statistics have no score in the schedule yet (the `detail` names them; the files are published), or that the league is not active. A result that is not `PASS` is in the run's `notes`. `check` runs WB-DATA too, without the schedule; there a `FAIL` gives exit code 4, unless the last run recorded that it kept older files.
+
 ## 7. Command line: `03-pipeline/`
 
 Run from `03-pipeline/` as `python -m nflpipe <command>`. Python 3.11 or later. **Run time uses the standard library only**; `pytest` is needed only for tests.
@@ -380,14 +412,15 @@ Common options: `--config-dir` (default `../02-config`), `--data-dir` (default `
 | Command | Does | Exit codes |
 |---|---|---|
 | `run --seasons current\|all\|YYYY\|YYYY-YYYY [--dry-run] [--force] [--trigger TEXT]` | Ingests, derives, scores, runs the gates and publishes. `current` refreshes the latest season, plus any other season in the window whose upstream `Last-Modified` changed since `sources.csv` was written. `--dry-run` does everything except change `--data-dir`. Gate results always go to `--report-dir`. | `0` PUBLISH, `3` SKIP (nothing changed), `4` HOLD (a blocking gate failed; `--data-dir` untouched), `1` error |
-| `check` | Read-only: verifies `manifest.csv` hashes and the structural gates against what is published. | `0` pass, `4` fail |
+| `check` | Read-only: verifies `manifest.csv` hashes, the structural gates and the workbook data files (WB-DATA) against what is published. | `0` pass, `4` fail |
 | `resolve` | Decides whether there is work to do: reads the schedule for the latest finished week, the upstream `Last-Modified`, and `status.csv`. It also says `run` when the config in `--config-dir` or the pipeline version differs from what `status.csv` records, so a pushed scoring change is published at the next scheduled attempt. Prints `key=value` lines and appends them to `$GITHUB_OUTPUT` when that variable is set. Keys: `action` (`run` or `skip`), `season`, `week`, `season_type`, `upstream_last_modified`, `published_through`, `reason`. | `0` run, `3` skip, `1` error |
 | `watchdog --max-age-hours N` | Fails when the last PUBLISH is older than N hours during the season. | `0` healthy, `5` stale, `1` error |
 | `version` | Prints `pipeline_version`. | `0` |
 
 Modules inside `nflpipe/`, by function:
-- **Pipeline core:** `__init__.py`, `__main__.py` (dispatcher), `config.py`, `http.py`, `ingest.py`, `derive.py`, `scoring.py`, `matchup.py`, `publish.py`, `run.py`.
+- **Pipeline core:** `__init__.py`, `__main__.py` (dispatcher), `config.py`, `http.py`, `ingest.py`, `derive.py`, `scoring.py`, `matchup.py`, `workbook_data.py` (with its check WB-DATA), `publish.py`, `run.py`.
 - **Gates and checks:** `gates.py`, `matchup_gates.py`, `check.py`; the tests are under `tests/`.
+- **Workbooks:** `export_xlsx.py` (§13.1 to §13.4); `refresh_workbook.py`, `compare_sheet.py` and the query texts `pq/*.m` (§13.6).
 - **Automation:** `resolve.py`, `watchdog.py`, `freshness.py`; their tests are `tests/test_resolve.py`, `tests/test_watchdog.py` and `tests/test_workflows.py`; the workflow files are under `/.github/workflows/`.
 
 Each command module exposes `main(argv: list[str]) -> int`. `__main__.py` imports the module for a command only when that command is called.
@@ -444,7 +477,7 @@ Columns: `Question_ID,Question,Answer,Type,Default_Used_Meanwhile,Options,What_I
 - **Deterministic:** the same `04-data` gives byte-identical output with the same Python build (verified across Python 3.11 and 3.13 here; a different zlib library could in principle compress differently, which changes the bytes but never a value). Time stamps inside the file come from `status.csv` `generated_utc`, never from the clock; zip entries use a fixed date and a fixed order.
 - Runs in well under 5 minutes on a GitHub runner for the full window.
 - **`--tables-dir DIR`** (from tables version `1`, §13.6): the same run also writes `DIR/NFL-PlayerGames.csv` and `DIR/NFL-SeasonTotals.csv`, the values of the `PlayerGames` and `SeasonTotals` sheets. Both files and the workbook come from one pass over one row generator, so they cannot differ. Without the option no CSV is written and the workbook's bytes are the same. Each file is written under a temporary name and renamed into place after the workbook is complete; on error (exit `1`) no partial file is left in `DIR` and an earlier file there is kept.
-- **`python -m nflpipe refresh-workbook [--out FILE]`** writes the small Power Query workbook of §13.6 (default `--out ../.work/workbook/NFL-Analysis-Refresh.xlsx`). It reads no data. Exit codes: `0` written; `1` error (message names the cause; no partial file at `--out`; the file is written under a temporary name and renamed). Deterministic: the same code and the same `.m` text give the same bytes. The workflows rebuild it on every publish (§13.5), so republishing it changes nothing unless the generator, the `.m` text or `TABLES_VERSION` changed (§13.6).
+- **`python -m nflpipe refresh-workbook [--out FILE]`** writes the small workbook of §13.6, with its six Power Query queries and the `Compare` sheet (default `--out ../.work/workbook/NFL-Analysis-Refresh.xlsx`). It reads no data. Exit codes: `0` written; `1` error (message names the cause; no partial file at `--out`; the file is written under a temporary name and renamed). Deterministic: the same code and the same `.m` text give the same bytes. The workflows rebuild it on every publish (§13.5), so republishing it changes nothing unless the generator, the `.m` text or `TABLES_VERSION` changed (§13.6).
 
 ### 13.2 Sheets, in this order
 
@@ -487,13 +520,13 @@ The workbook, the two table files and (while the switch below is on) the refresh
 | `NFL-Analysis.xlsx` | `python -m nflpipe export --data-dir DIR --out FILE --tables-dir DIR2` | `.../NFL-Analysis.xlsx` |
 | `NFL-PlayerGames.csv` | the same call (`--tables-dir`) | `.../NFL-PlayerGames.csv` |
 | `NFL-SeasonTotals.csv` | the same call (`--tables-dir`) | `.../NFL-SeasonTotals.csv` |
-| `NFL-Analysis-Refresh.xlsx` (only while the switch is `"true"`; about 14 KB) | `python -m nflpipe refresh-workbook --out FILE` | `.../NFL-Analysis-Refresh.xlsx` |
+| `NFL-Analysis-Refresh.xlsx` (only while the switch is `"true"`; about 48 KB) | `python -m nflpipe refresh-workbook --out FILE` | `.../NFL-Analysis-Refresh.xlsx` |
 
 **Publish switch.** The workflow-level `env` value `PUBLISH_REFRESH_WORKBOOK` (a string, `"true"` or `"false"`, the same in `nfl-pipeline-weekly.yml` and `nfl-pipeline-monthly.yml`; any other value stops the step) decides whether the refresh workbook is published. It shipped as `"false"` until the refresh workbook was confirmed in desktop Excel on 2026-11-23, and is `"true"` since.
 - `"false"`: the refresh workbook is neither built nor uploaded. "Missing", the swap, the address checks and the notes cover the three other assets, and the notes list three. A copy of `NFL-Analysis-Refresh.xlsx` already on the release is neither deleted nor replaced. The refresh workbook's temporary asset, if a dead run left one, is still removed.
 - `"true"`: all four assets. A release that holds three counts the refresh workbook as missing, so the next run builds and publishes all four with no change to `TABLES_VERSION`.
 
-**Freshness key.** The release notes end with `<!-- nfl-workbook-key: <run_id>|<pipeline_version>|<WORKBOOK_VERSION>|<TABLES_VERSION> -->`. `run_id` and `pipeline_version` are read from `NFL/04-data/status.csv`; `WORKBOOK_VERSION` and `TABLES_VERSION` are read as text from the lines `WORKBOOK_VERSION = "..."` and `TABLES_VERSION = "..."` in `nflpipe/export_xlsx.py` (never imported). Each field matches `[0-9A-Za-z._-]+`. A run compares the whole key with the line in the notes (followed by a space, so `1.2.1` is not a prefix match of `1.2.10`). A different key; any asset being published missing, in `starter` state or of size 0; or a temporary asset (`*.next.*`) left on the release by a dead run, means "build and publish all of them". `TABLES_VERSION` changes only when the column design of the two table files (or the refresh workbook's queries) changes; any change to `refresh_workbook.py` or `pq/*.m` must bump `TABLES_VERSION` (a test enforces it, section 13.6), and the bump is what carries the change to the release. The key had three fields up to 3.002; a release carrying a three-field key is always stale, so the first run after the tables were added republishes everything, whether or not the workbook asset exists.
+**Freshness key.** The release notes end with `<!-- nfl-workbook-key: <run_id>|<pipeline_version>|<WORKBOOK_VERSION>|<TABLES_VERSION> -->`. `run_id` and `pipeline_version` are read from `NFL/04-data/status.csv`; `WORKBOOK_VERSION` and `TABLES_VERSION` are read as text from the lines `WORKBOOK_VERSION = "..."` and `TABLES_VERSION = "..."` in `nflpipe/export_xlsx.py` (never imported). Each field matches `[0-9A-Za-z._-]+`. A run compares the whole key with the line in the notes (followed by a space, so `1.2.1` is not a prefix match of `1.2.10`). A different key; any asset being published missing, in `starter` state or of size 0; or a temporary asset (`*.next.*`) left on the release by a dead run, means "build and publish all of them". `TABLES_VERSION` changes only when the column design of the two table files or the content of the refresh workbook changes; any change to `refresh_workbook.py`, `compare_sheet.py` or `pq/*.m` that changes the file must bump `TABLES_VERSION` (a test enforces it, section 13.6), and the bump is what carries the change to the release. The key had three fields up to 3.002; a release carrying a three-field key is always stale, so the first run after the tables were added republishes everything, whether or not the workbook asset exists.
 
 **Build checks (before anything is uploaded).** The workbooks are zip files whose every member reads back (`testzip`) and that hold `xl/workbook.xml`; the finished workbook is at least 1,000,000 bytes, the refresh workbook (checked only while the switch is on) at least 5,000. Each CSV starts with the header `season,` (so no byte-order mark), and has at least 1,000,000 bytes and 1,000 lines (PlayerGames) or 100,000 bytes and 100 lines (SeasonTotals). Any failed check removes every built file, turns the run red and uploads nothing.
 
@@ -503,7 +536,7 @@ The workbook, the two table files and (while the switch below is on) the refresh
 
 ### 13.6 The published tables and the refresh workbook
 
-**Why.** Some people want to refresh in Excel instead of downloading a new workbook. Re-scoring in Excel is too slow (§13), so Excel refreshes only the finished tables the pipeline already scored: two plain CSV files, and a small workbook whose Power Query queries load them.
+**Why.** Some people want to refresh in Excel instead of downloading a new workbook. Re-scoring in Excel is too slow (§13), so Excel refreshes only the finished tables the pipeline already scored: two plain CSV files, and a small workbook whose Power Query queries load them together with the four matchup tables (§5.6) and which compares two teams.
 
 **The two tables** (written by `export --tables-dir`, §13.1):
 
@@ -516,15 +549,75 @@ The workbook, the two table files and (while the switch below is on) the refresh
 - A field holds exactly the text the sheet cell shows: numbers as in `04-data` or the rounded sums (`.` decimal mark, no thousands separator, no scientific notation added), a blank cell as an empty field, text unchanged. The same characters XML 1.0 forbids are removed as in the workbook (§13.3). Every error that stops the workbook (non-finite numbers, text over 32,767 UTF-16 code units, unmatched scored rows) stops the CSV export too.
 - **Encoding:** UTF-8 **without** a byte order mark. Records end with LF only: the writer never emits CRLF, and a CR is never a record terminator. RFC 4180 quoting: a field is quoted only when it holds a comma, a double quote, a CR or an LF (a field with a line break is always quoted, so a reader sees one field; a double quote inside is doubled). A CR can therefore appear only inside such a quoted field, and only if the source text holds one (none does today). No gzip.
 - Text is data: a field is never prefixed or escaped for spreadsheets. To read the files in Excel use Data > From Text/CSV (file origin UTF-8), the Get Data > From Web guide in `NFL/05-excel/README.md`, or the refresh workbook; not a double click.
-- **`TABLES_VERSION`** (`"1"`) is a constant in `nflpipe/export_xlsx.py`, on its own line after `WORKBOOK_VERSION`. It changes only when the column design of the two files changes, not when the data or the leagues change.
+- **`TABLES_VERSION`** (`"2"`) is a constant in `nflpipe/export_xlsx.py`, on its own line after `WORKBOOK_VERSION`. It changes when the column design of the two files or the content of the refresh workbook changes, not when the data or the leagues change.
+
+  | Tables version | What changed |
+  |---|---|
+  | `1` | The two CSV files, and a refresh workbook with two queries and the sheets `Start`, `PlayerGames` and `SeasonTotals` |
+  | `2` | The refresh workbook gains the `Compare` sheet, its helper sheet `Lists` and four queries for the matchup tables. The two CSV files, the two older queries and their tables are unchanged |
+
 - Publication (the same release as the workbook, §13.5): asset names `NFL-PlayerGames.csv` and `NFL-SeasonTotals.csv`, addresses `https://github.com/wes-blue/sports-analysis/releases/download/nfl-workbook/<name>`. Like the workbook they are release assets, not files in git.
 
-**The refresh workbook** (`python -m nflpipe refresh-workbook`): file `NFL-Analysis-Refresh.xlsx`.
-- Sheets `Start` (what to click: Data > Refresh All; connect as Anonymous; answer Public to a privacy question; the data source and licence line), `PlayerGames` (table `PlayerGames`) and `SeasonTotals` (table `SeasonTotals`): as Excel does for a query loaded to a table, the table is named after its query. Each table is query-backed (Power Query connection `Query - <name>`, query table `ExternalData_<n>`, with `<n>` = 1 for `PlayerGames` and 2 for `SeasonTotals`) and holds only a header row and an empty row: **the file carries no data and does no scoring**. The seed header names only columns that every build has; Excel lays the table out to the query's real columns on refresh.
-- Structure, as Excel writes it for query tables: the table name, the query name, the `FillTarget` and the metadata item path `Section1/<name>` are the same word; `xl/workbook.xml` carries one hidden, sheet-scoped defined name per table (`ExternalData_1` on `PlayerGames!$A$1:$K$2`, `ExternalData_2` on `SeasonTotals!$A$1:$G$2`, `localSheetId` = the zero-based sheet index) that equals the `name` of its `queryTable` part and the table's `ref`; connection ids, table ids and query table names are unique.
-- The queries are the text of `nflpipe/pq/PlayerGames.m` and `nflpipe/pq/SeasonTotals.m`. Each reads exactly one address, the release asset above, with `Web.Contents` (the only option is `[Timeout = #duration(0, 0, 10, 0)]`, because the 38 MB PlayerGames file can take longer than the 100-second default; no headers, credentials or query string) and `Csv.Document` (`Delimiter = ","`, `Encoding = 65001`, `QuoteStyle.Csv`); promotes the headers; turns blank into null; and types the columns **by name rules**: `season` and `week` (`games` in SeasonTotals) are whole numbers, the identity text columns are text, every other column is a number (`en-US` culture).
-- The Power Query package (DataMashup, MS-QDEFF) is written by the generator; its package skeleton (`Package.xml`, content types, permission list: firewall on, public workbook group) is embedded as constants, and the permission-bindings block is empty (Excel asks its privacy question once). Nothing is read from the archived 2.x files.
-- Deterministic bytes (fixed time stamp and zip order, ids derived from names); author and last modified by `NFL-Analysis pipeline`; no path, user name or machine name in any part.
-- It is about 14 KB (14,375 bytes at tables version `1`; the workflows reject a file under 5,000 bytes). It is the same file for every data version, and the build is deterministic: while the publish switch is on (§13.5) the workflows rebuild it on every publish, so republishing it replaces the asset with identical bytes. Its content changes only when the generator (`nflpipe/refresh_workbook.py`), the text of `nflpipe/pq/*.m` or `TABLES_VERSION` changes.
-- **Any change to the refresh workbook or to the `.m` text must bump `TABLES_VERSION`** (and the new version's digest is pinned in `tests/test_tables.py`, `REFRESH_PINS`). A test builds the file and compares the SHA-256 of every part's name and uncompressed bytes with the pin for the current `TABLES_VERSION`; it fails with a message telling the developer to bump the version. (Compression is left out of the digest because it can differ between zlib builds.)
-- **Confirmed in desktop Excel on 2026-11-23** (Microsoft 365, Windows), with this exact file (14,375 bytes at tables version `1`): it opened with no repair message, and Refresh All loaded both tables from the published files, 180,302 and 24,251 rows including the header, seasons 2017 to 2026, in under two minutes (about 30 seconds the second time). The tests check the package structure; LibreOffice (which ignores the queries) opens the sheets.
+**The refresh workbook** (`python -m nflpipe refresh-workbook`): file `NFL-Analysis-Refresh.xlsx`, about 48 KB at tables version `2`. **The file carries no data and does no scoring**: it holds six empty tables that Excel fills on Refresh All, and formulas that compare two teams from four of them.
+
+**Sheets, in this order.** The workbook opens on `Compare`.
+
+| Sheet | Contents |
+|---|---|
+| `Start` | What to click, in plain words: Data > Refresh All; connect as Anonymous every time Excel asks (once or more for each of `https://github.com/` and `https://raw.githubusercontent.com/`); answer Public to a privacy question; how to pick a game or two teams; how to refresh one table only, and that `Compare` needs all four small tables refreshed; that `ESPN_League` is one league's own scoring and not ESPN's standard scoring; the data source and licence line; the tables version |
+| `Compare` | Team A beside Team B (below) |
+| `Lists` | Helper cells for `Compare`: the drop-down lists, the picked teams and the lookups. Nothing to fill in |
+| `PlayerGames`, `SeasonTotals` | The two release files above |
+| `Upcoming`, `TeamGames`, `TeamSeason`, `TopPlayersVsOpp` | `matchup/upcoming.csv`, `team_games.csv`, `team_season.csv` and `top_players_vs_opp.csv` (§5.6) |
+
+**The six queries and their tables**
+- As Excel does for a query loaded to a table, sheet, table and query have one name. Each query is the text of `nflpipe/pq/<name>.m` and reads exactly one address: the release asset for `PlayerGames` and `SeasonTotals`, and `https://raw.githubusercontent.com/wes-blue/sports-analysis/main/NFL/04-data/matchup/<file>.csv` for the four others.
+- Every query uses `Web.Contents` (the only option is `[Timeout = #duration(0, 0, 10, 0)]`, because the 38 MB PlayerGames file can take longer than the 100-second default; no headers, credentials or query string) and `Csv.Document` (`Delimiter = ","`, `Encoding = 65001`, `QuoteStyle.Csv`), promotes the headers, turns blank into null, and types the columns **by name** (`en-US` culture): the listed whole-number and text columns, and every other column as a number.
+  - `PlayerGames` and `SeasonTotals`: `season` and `week` (`games` in SeasonTotals) are whole numbers, and the identity columns are text.
+  - The four matchup tables: a test states the intended type of each of their 86 columns. Dates, times, `game_id`, `label` and `key` are text; scores, weeks, counts and ranks are whole numbers; points and averages are decimals.
+- **Before the first refresh** each table holds a header row and an empty row. For `PlayerGames` and `SeasonTotals` the header names only columns that every build has, and Excel lays the table out to the query's real columns on refresh. For the four matchup tables it is the full published header, taken from the constants in `matchup.py`, because the formulas of `Compare` must find every column at once.
+- **Structure, as Excel writes it for query tables.** The table name, the query name, the `FillTarget` and the metadata item path `Section1/<name>` are the same word. `xl/workbook.xml` carries one hidden, sheet-scoped defined name per table, `ExternalData_<n>` (`1` `PlayerGames`, `2` `SeasonTotals`, `3` `Upcoming`, `4` `TeamGames`, `5` `TeamSeason`, `6` `TopPlayersVsOpp`; `localSheetId` = the zero-based sheet index), that equals the `name` of its `queryTable` part and the table's `ref`. Connections are named `Query - <name>`. Connection ids, table ids and query table names are unique.
+- The Power Query package (DataMashup, MS-QDEFF) is written by the generator. Its package skeleton (`Package.xml`, content types, permission list: firewall on, public workbook group) is embedded as constants, and the permission-bindings block is empty, so Excel asks its privacy question itself. Nothing is read from the archived 2.x files.
+
+**The `Compare` sheet** (written by `nflpipe/compare_sheet.py`). All points are `FF_ESPN_League`; offense is QB + RB + WR + TE + K, and D/ST stands beside it. The sheet itself says that the points use one league's own scoring and not ESPN's standard scoring. Points of the final score are called "real points".
+
+*Picking.* The yellow cells are drop-downs, all empty in the published file: an upcoming game (`Upcoming[label]`), Team A and Team B (the 32 codes of §5.6), and who is at home (`Team A`, `Team B` or `Neutral site`). When both teams are filled they are used instead of the game. In a picked game Team A is the listed home team. Two picked teams with an empty home box show the tag `HOME TEAM NOT SET`. The home box changes only the tags and the box around the home and away rows, never a number.
+
+| Block | What it shows | Source |
+|---|---|---|
+| A | Per team: W-L-T, and the average offense scored, offense allowed and D/ST scored over eight groups of games (all, home, away, neutral, last 3, last 5, the latest season, the seasons before it), then season by season with a line chart. Playoffs included. The season table has 12 rows; a longer window would show its latest 12 | `TeamGames` |
+| B | Head to head: all meetings on file, and those with Team A at home, away and at a neutral site, with W-L-T and the average real points, offense and D/ST; then each meeting, newest first, with its date and "Week 12" or, in the playoffs, "Wild card", "Divisional round", "Conference championship" or "Super Bowl". The list has 24 rows; a line below it says how many older meetings are not shown, and the averages count them all | `TeamGames` |
+| C | Offense v defense by position: what one team scores per game, what the other allows, the league average and the rank (1 = allows the most; 1 to 8 green, 25 to 32 red). Regular season only. In the Offense and D/ST rows the team values are calculated from `TeamGames`, so the same average never shows two values on the sheet; the position rows, every league average and every rank come from `TeamSeason` | `TeamSeason`, `TeamGames` |
+| D | The top 3 players per position and team in these meetings, by total points, with games and average | `TopPlayersVsOpp` |
+
+*States of the data.* Outside the chart's helper cells on `Lists`, no cell shows an error value. The status line (`B11`) shows the first of these that applies:
+1. None of the four matchup tables has rows, or only some of the three points tables have: refresh, and wait until it has finished.
+2. `Upcoming` has rows but the points tables have none: wait if a refresh is running; choose Refresh All again if Excel showed an error; if nothing changes, the tables are empty at the source (§5.6).
+3. Only one of the two team boxes is filled.
+4. The picked game is no longer in the list.
+5. Nothing is picked, or there are no upcoming games on file.
+6. The same team is picked twice.
+7. Otherwise: the season and week the data runs through, and the colour key. Orange marks a small sample: fewer than 5 games in block A, 3 meetings in the head-to-head rows and 2 games for a player.
+
+- **A meeting without a final score** shows "no score yet". It is not counted in W-L-T or in the averages of real points; a note says so, and that its D/ST points are not complete.
+- **Block C** uses the latest season in which both teams and the league have a row in `TeamSeason`, and its heading names that season.
+- **Season names come from the data,** never from fixed text: the first season in the headings, and the groups "Season 2026 (latest)" and "Seasons before 2026".
+- **A pair that never met** shows "No meetings on file (2017 to now).", with the first season of the data.
+- **D/ST across 2025.** A line under the season table says not to compare D/ST points from before 2025 with those since 2025 (§5.6), and the note under the groups of games says that D/ST averages there mix both.
+
+*Formulas.*
+- Classic functions with structured references only: no array formulas, no function that needs the `_xlfn` prefix, nothing volatile (`OFFSET`, `INDIRECT`, `TODAY`, `NOW`).
+- Every column a formula names is in that table's published header; a test checks each one.
+- Every formula cell stores the value it has before the first refresh, and `fullCalcOnLoad` makes Excel calculate when it opens the file.
+- `Compare` prints in landscape, one page wide; `Start` prints on one landscape page.
+
+**Versions and bytes**
+- Deterministic (fixed time stamp and zip order, ids derived from names); author and last modified by `NFL-Analysis pipeline`; no path, user name or machine name in any part.
+- It is the same file for every data version: while the publish switch is on (§13.5) the workflows rebuild it on every publish and replace the asset with identical bytes. The workflows reject a file under 5,000 bytes.
+- **Any change to the content of the refresh workbook must bump `TABLES_VERSION`**, and the new version's digest is added to `REFRESH_PINS` in `tests/test_tables.py`; the entries of older versions stay. A test builds the file and compares the SHA-256 of every part's name and uncompressed bytes with the pin for the current `TABLES_VERSION`; it fails with a message telling the developer to bump the version. (Compression is left out of the digest because it can differ between zlib builds.) The content comes from `refresh_workbook.py`, `compare_sheet.py`, `pq/*.m` and the headers, teams and positions in `matchup.py`.
+- The parts of the two older queries (query text, tables, query tables, connections 1 and 2) are byte-identical to tables version `1`; a test keeps them so.
+
+**What is checked, and where**
+- The tests check the package structure and compare every formula cell of `Compare` with an independent calculation from the CSV files, for made-up tables that hold every state above and for the published files. When LibreOffice is installed, it recalculates the same workbooks for the same comparison. LibreOffice ignores the queries.
+- **Tables version `1` was confirmed in desktop Excel on 2026-11-23** (Microsoft 365, Windows), with that exact file (14,375 bytes, two queries): it opened with no repair message, and Refresh All loaded both tables from the published files, 180,302 and 24,251 rows including the header, seasons 2017 to 2026, in under two minutes (about 30 seconds the second time).
+- **That result does not cover tables version `2`.** Only desktop Excel can show that the file opens without a repair message, that all six queries refresh, how often Excel asks to connect (it may be more than once for each address), that the drop-down, the chart and the formulas follow a refresh, and how long it takes. The result for each version is recorded with its release in `NFL/maintainer/releases/RELEASES.md`.

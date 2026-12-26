@@ -173,7 +173,7 @@ def test_a_publish_adds_the_five_files(project, world):
     assert len(read_table(project.data / "checks" / "gates.csv")) == 13
     status = {r["key"]: r["value"] for r in read_table(project.data / "status.csv")}
     assert (status["gates_pass"], status["gates_warn"], status["gates_fail"]) == ("13", "0", "0")
-    assert status["pipeline_version"] == "1.3.0" and status["data_contract_version"] == "1"
+    assert status["pipeline_version"] == "1.4.0" and status["data_contract_version"] == "1"
 
     assert project.check() == 0
     before = snapshot(project.data)
@@ -547,10 +547,10 @@ def test_a_moved_kickoff_publishes_once(project, world):
 def test_an_unpublished_schedule_column_does_not_publish(project, world):
     assert project.run() == 0
     before = snapshot(project.data)
-    world.schedule_columns.append("spread_line")
-    for value in ("3.5", "-7"):                          # the column appears, then its values move
+    world.schedule_columns.append("away_moneyline")
+    for value in ("150", "-170"):                        # the column appears, then its values move
         for game in world.games:
-            game["spread_line"] = value
+            game["away_moneyline"] = value
         world.apply()
         assert project.run(*CURRENT) == 3
         assert snapshot(project.data) == before

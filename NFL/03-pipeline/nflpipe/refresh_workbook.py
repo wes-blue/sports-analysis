@@ -1,10 +1,10 @@
 """``python -m nflpipe refresh-workbook``: write ``NFL-Analysis-Refresh.xlsx`` (CONTRACTS.md section 13.6).
 
-A small workbook that carries **no data and no scoring**: a Start sheet and two empty, query-backed tables
-(table ``PlayerGames`` on sheet ``PlayerGames``, table ``SeasonTotals`` on sheet ``SeasonTotals``: as Excel does, the table is
-named after its query). Each table is bound to a Power Query
-query (``pq/PlayerGames.m``, ``pq/SeasonTotals.m``) that downloads one of the two published CSV files and types its
-columns. In Excel the user clicks Data > Refresh All and the tables fill.
+A small workbook that carries **no data and no scoring**: a Start sheet, the comparison of two teams (sheets ``Compare``
+and ``Lists``, written by ``compare_sheet.py``) and six empty, query-backed tables, each on a sheet of its own. As Excel
+does, table, sheet and query have one name. Each table is bound to a Power Query query (``pq/<name>.m``) that downloads
+one published CSV file and types its columns: ``PlayerGames`` and ``SeasonTotals`` from the release, the four matchup
+tables from ``04-data/matchup/`` on ``main``. In Excel the user clicks Data > Refresh All and the tables fill.
 
 Standard library only. The Power Query part is a DataMashup package (MS-QDEFF) written here: the framing, the
 package zip, the permission list, the metadata items and ``Formulas/Section1.m``. The package skeleton (Package.xml,
@@ -29,6 +29,7 @@ import io
 from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
 
+from . import compare_sheet, matchup
 from .export_xlsx import (AUTHOR, FRONT, BACK, LICENSE_URL, NS_MAIN, NS_PKG_REL, NS_REL, TABLES_VERSION, XML_DECL,
                           ExportError, col_letter)
 
@@ -37,12 +38,14 @@ RELEASE_BASE = "https://github.com/wes-blue/sports-analysis/releases/download/nf
 WORKBOOK_URL = RELEASE_BASE + "NFL-Analysis.xlsx"
 PLAYER_URL = RELEASE_BASE + "NFL-PlayerGames.csv"
 TOTALS_URL = RELEASE_BASE + "NFL-SeasonTotals.csv"
+MATCHUP_FOLDER_URL = "https://github.com/wes-blue/sports-analysis/tree/main/NFL/04-data/matchup"
 STAMP = "2026-01-01T00:00:00Z"
 ZIP_DATE = (1980, 1, 1, 0, 0, 0)
 INT, TEXT, NUM = 3, 6, 5                    # Excel's FillColumnTypes codes: whole number, text, decimal
 
 # Seed columns: what the empty tables show before the first refresh. Excel re-lays the table to the query's real
-# columns on refresh, so these never go stale when leagues or metrics change.
+# columns on refresh, so these never go stale when leagues or metrics change. The four matchup tables are seeded with
+# their whole published header, because the formulas of Compare name their columns and must find them at once.
 PLAYER_SEED = [*FRONT, *BACK]
 TOTALS_SEED = ["season", "season_type", "player_display_name", "position", "team", "games", "player_id"]
 
@@ -52,7 +55,21 @@ QUERIES = [
      {"season_type", "player_display_name", "position", "team", "opponent_team", "player_id", "position_group"}),
     ("SeasonTotals", "SeasonTotals.m", TOTALS_SEED, {"season", "games"},
      {"season_type", "player_display_name", "position", "team", "player_id"}),
+    ("Upcoming", "Upcoming.m", matchup.UPCOMING_HEADER, {"season", "week", "neutral"},
+     {"season_type", "game_type", "game_id", "game_date", "game_time", "away", "home", "label"}),
+    ("TeamGames", "TeamGames.m", matchup.TEAM_GAMES_HEADER,
+     {"season", "week", "team_game_no", "season_game_no", "points_for", "points_against"},
+     {"game_id", "season_type", "game_type", "game_date", "team", "opponent", "venue", "result"}),
+    ("TeamSeason", "TeamSeason.m", matchup.TEAM_SEASON_HEADER,
+     {"season", "games", *(c for c in matchup.TEAM_SEASON_HEADER if c.endswith("_rank"))}, {"team"}),
+    ("TopPlayersVsOpp", "TopPlayersVsOpp.m", matchup.TOP_PLAYERS_VS_OPP_HEADER, {"rank", "games"},
+     {"team", "opponent", "position_group", "player_id", "player_display_name", "key"}),
 ]
+
+# The sheets in tab order, and the number of each one's part (xl/worksheets/sheet<n>.xml), which is also its sheetId.
+# Start, PlayerGames and SeasonTotals keep the parts they had in tables version 1.
+SHEETS = {"Start": 1, "Compare": 4, "Lists": 5, "PlayerGames": 2, "SeasonTotals": 3, "Upcoming": 6, "TeamGames": 7, "TeamSeason": 8,
+          "TopPlayersVsOpp": 9}
 
 # The package skeleton, as Excel wrote it for the retired 2.x workbook (public format constants; no personal data).
 PACKAGE_XML = ('﻿<?xml version="1.0" encoding="utf-8"?><Package xmlns:xsd="http://www.w3.org/2001/XMLSchema" '
@@ -141,18 +158,25 @@ class Strings:
         return f'{XML_DECL}<sst xmlns="{NS_MAIN}" count="{self.count}" uniqueCount="{len(self.idx)}">{si}</sst>'
 
 
-def table_sheet(sst: Strings, headers, widths, freeze_cols) -> str:
+def table_sheet(sst: Strings, headers, widths, freeze_cols, rows=(), types=()) -> str:
+    """One table's sheet. ``rows`` (text as in the CSV file) are given only by tests; the published file has none."""
     cells = "".join(f'<c r="{col_letter(i + 1)}1" t="s"><v>{sst.add(h)}</v></c>' for i, h in enumerate(headers))
     cols = "".join(f'<col min="{i + 1}" max="{i + 1}" width="{w}" customWidth="1"/>' for i, w in enumerate(widths))
-    pane = (f'<sheetViews><sheetView workbookViewId="0"><pane xSplit="{freeze_cols}" ySplit="1" topLeftCell="{col_letter(freeze_cols + 1)}2" '
-            f'activePane="bottomRight" state="frozen"/></sheetView></sheetViews>')
+    split = (f'xSplit="{freeze_cols}" ySplit="1" topLeftCell="{col_letter(freeze_cols + 1)}2" activePane="bottomRight"' if freeze_cols
+             else 'ySplit="1" topLeftCell="A2" activePane="bottomLeft"')
+    pane = f'<sheetViews><sheetView workbookViewId="0"><pane {split} state="frozen"/></sheetView></sheetViews>'
+    letters = [col_letter(i + 1) for i in range(len(headers))]
+    body = "".join(
+        f'<row r="{r}">' + "".join(f'<c r="{a}{r}" t="s"><v>{sst.add(v)}</v></c>' if t == TEXT else f'<c r="{a}{r}"><v>{v}</v></c>'
+                                   for a, t, v in zip(letters, types, row) if v != "") + "</row>"
+        for r, row in enumerate(rows, start=2)) or '<row r="2"></row>'
     return (f'{XML_DECL}<worksheet xmlns="{NS_MAIN}" xmlns:r="{NS_REL}">{pane}<sheetFormatPr defaultRowHeight="15"/><cols>{cols}</cols>'
-            f'<sheetData><row r="1">{cells}</row><row r="2"></row></sheetData><tableParts count="1"><tablePart r:id="rId1"/></tableParts></worksheet>')
+            f'<sheetData><row r="1">{cells}</row>{body}</sheetData><tableParts count="1"><tablePart r:id="rId1"/></tableParts></worksheet>')
 
 
-def table_xml(tid: int, name: str, headers) -> str:
+def table_xml(tid: int, name: str, headers, last_row: int = 2) -> str:
     n = len(headers)
-    ref = f"A1:{col_letter(n)}2"
+    ref = f"A1:{col_letter(n)}{last_row}"
     tc = "".join(f'<tableColumn id="{i + 1}" uniqueName="{i + 1}" name={quoteattr(h)} queryTableFieldId="{i + 1}"/>' for i, h in enumerate(headers))
     return (f'{XML_DECL}<table xmlns="{NS_MAIN}" id="{tid}" name="{name}" displayName="{name}" ref="{ref}" tableType="queryTable" totalsRowShown="0">'
             f'<autoFilter ref="{ref}"/><tableColumns count="{n}">{tc}</tableColumns>'
@@ -171,36 +195,80 @@ def rels(items) -> str:
     return f'{XML_DECL}<Relationships xmlns="{NS_PKG_REL}">{r}</Relationships>'
 
 
+# (text, style)
+_HEAD, _TEXT = compare_sheet.BOLD, compare_sheet.GENERAL
 START_LINES = [
-    ("NFL fantasy football: refreshable workbook", True),
-    ("", False),
-    ("Click Data > Refresh All. Excel downloads two finished tables from this project's GitHub release and fills the sheets PlayerGames and SeasonTotals.", False),
-    ("Nothing is scored in Excel: the points columns (FF_...) are calculated by the project and are already in the files.", False),
-    ("The first time, Excel asks how to connect: choose Anonymous, level https://github.com/ (the data is public; no sign-in).", False),
-    ("If a privacy question appears, choose Public.", False),
-    ("", False),
-    (f"Data these queries read: {PLAYER_URL} and {TOTALS_URL}", False),
-    (f"Data: nflverse, CC BY 4.0 ({LICENSE_URL}), modified. See DATA-LICENSE.md in the repository.", False),
-    (f"Prefer a finished workbook with no refresh? Download NFL-Analysis.xlsx from the same release: {WORKBOOK_URL}", False),
-    (f"Tables version {TABLES_VERSION}.", False),
+    ("NFL fantasy football: refreshable workbook", compare_sheet.START_TITLE),
+    ("The sheet Compare puts two NFL teams side by side: an upcoming game, or any two teams you choose. It shows how both teams score", _TEXT),
+    ("and what they allow, their past meetings, offense against defense by position, and the top players of those meetings.", _TEXT),
+    ("", _TEXT),
+    ("1. Load the data", _HEAD),
+    ("Click Data > Refresh All. If Excel shows a yellow bar first, click Enable Editing and then Enable Content.", _TEXT),
+    ("Excel downloads six finished tables from this project on GitHub and fills the sheets PlayerGames, SeasonTotals, Upcoming, TeamGames,", _TEXT),
+    ("TeamSeason and TopPlayersVsOpp. The first time takes about two minutes.", _TEXT),
+    ("Excel may ask how to connect, once or more for each of https://github.com/ and https://raw.githubusercontent.com/.", _TEXT),
+    ("Choose Anonymous every time (the data is public; no sign-in). If a privacy question appears, choose Public.", _TEXT),
+    ("", _TEXT),
+    ("2. Compare two teams", _HEAD),
+    ("Open the sheet Compare and pick an upcoming game from the first yellow box. That sets both teams and who is at home.", _TEXT),
+    ("Or pick any two teams in the two yellow boxes below it. When both are filled, they are used instead of the game.", _TEXT),
+    ("To go back to the game, clear both team boxes (Delete key).", _TEXT),
+    ("The sheet Lists only holds helper cells for Compare. There is nothing to fill in there.", _TEXT),
+    ("", _TEXT),
+    ("3. Get newer data later", _HEAD),
+    ("Click Data > Refresh All again. To refresh one table only, right-click a cell inside that table and choose Refresh.", _TEXT),
+    ("Compare needs all four small tables: refresh Upcoming, TeamGames, TeamSeason and TopPlayersVsOpp together.", _TEXT),
+    ("", _TEXT),
+    ("About the points", _HEAD),
+    ("Nothing is scored in Excel: the points are calculated by the project and are already in the files.", _TEXT),
+    ("Columns named FF_... hold fantasy points under one league's rules. Compare uses the league ESPN_League. That is one league's own", _TEXT),
+    ("custom scoring, not ESPN's standard scoring, so the points differ from those on ESPN's public pages.", _TEXT),
+    ("", _TEXT),
+    ("Where the data comes from", _HEAD),
+    (f"PlayerGames: {PLAYER_URL}", _TEXT),
+    (f"SeasonTotals: {TOTALS_URL}", _TEXT),
+    (f"The four tables for Compare: {MATCHUP_FOLDER_URL}", _TEXT),
+    (f"Data: nflverse, CC BY 4.0 ({LICENSE_URL}), modified. See DATA-LICENSE.md in the repository.", _TEXT),
+    ("Prefer a finished workbook with no refresh? Download NFL-Analysis.xlsx:", _TEXT),
+    (WORKBOOK_URL, _TEXT),
+    (f"Tables version {TABLES_VERSION}.", _TEXT),
 ]
 
 
-def build_parts(seeds: dict[str, list[str]] | None = None) -> dict[str, bytes | str]:
+def build_parts(seeds: dict[str, list[str]] | None = None, rows: dict[str, list[list[str]]] | None = None,
+                picks: compare_sheet.Picks = compare_sheet.Picks()) -> dict[str, bytes | str]:
+    """Every part of the package by name. ``rows`` (table name: rows as in the CSV file) and ``picks`` are for tests: they give
+    the workbook as it is after a refresh and a choice, with the same formulas. The published file has neither."""
+    rows = rows or {}
     spec = []
     for name, mfile, headers, whole, text in QUERIES:
         headers = (seeds or {}).get(name, headers)
         spec.append((name, read_m(mfile), headers, [kind(c, whole, text) for c in headers]))
     sst = Strings()
-    bold = ' s="1"'
-    start_rows = "".join(f'<row r="{i + 1}"><c r="A{i + 1}" t="s"{bold if b else ""}><v>{sst.add(t)}</v></c></row>'
-                         for i, (t, b) in enumerate(START_LINES) if t)
-    start = (f'{XML_DECL}<worksheet xmlns="{NS_MAIN}"><sheetViews><sheetView showGridLines="0" tabSelected="1" workbookViewId="0"/></sheetViews>'
-             f'<sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="1" width="130" customWidth="1"/></cols><sheetData>{start_rows}</sheetData></worksheet>')
-    parts: dict[str, bytes | str] = {"xl/worksheets/sheet1.xml": start}
+    start_rows = "".join(f'<row r="{i}"><c r="A{i}" s="{style}" t="s"><v>{sst.add(t)}</v></c></row>'
+                         for i, (t, style) in enumerate(START_LINES, start=1) if t)
+    # Prints on one landscape page (fitToPage: one page wide and one high unless pageSetup says otherwise).
+    start = (f'{XML_DECL}<worksheet xmlns="{NS_MAIN}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>'
+             f'<sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="1" width="130" customWidth="1"/></cols><sheetData>{start_rows}</sheetData>'
+             f'{compare_sheet.MARGINS}<pageSetup orientation="landscape"/></worksheet>')
+    pair = compare_sheet.build(sst.add, picks)
+    cmp, lst = SHEETS["Compare"], SHEETS["Lists"]
+    parts: dict[str, bytes | str] = {
+        "xl/worksheets/sheet1.xml": start,
+        f"xl/worksheets/sheet{cmp}.xml": pair.compare,
+        f"xl/worksheets/_rels/sheet{cmp}.xml.rels": rels([("rId1", NS_REL + "/drawing", "../drawings/drawing1.xml")]),
+        f"xl/worksheets/sheet{lst}.xml": pair.lists,
+        "xl/drawings/drawing1.xml": pair.drawing,
+        "xl/drawings/_rels/drawing1.xml.rels": rels([("rId1", NS_REL + "/chart", "../charts/chart1.xml")]),
+        "xl/charts/chart1.xml": pair.chart,
+    }
     ws_ct = "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
     ct_over = [("/xl/workbook.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"),
                ("/xl/worksheets/sheet1.xml", ws_ct),
+               (f"/xl/worksheets/sheet{cmp}.xml", ws_ct),
+               (f"/xl/worksheets/sheet{lst}.xml", ws_ct),
+               ("/xl/drawings/drawing1.xml", "application/vnd.openxmlformats-officedocument.drawing+xml"),
+               ("/xl/charts/chart1.xml", "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"),
                ("/xl/styles.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"),
                ("/xl/sharedStrings.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"),
                ("/xl/connections.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.connections+xml"),
@@ -208,15 +276,20 @@ def build_parts(seeds: dict[str, list[str]] | None = None) -> dict[str, bytes | 
                ("/docProps/core.xml", "application/vnd.openxmlformats-package.core-properties+xml"),
                ("/docProps/app.xml", "application/vnd.openxmlformats-officedocument.extended-properties+xml")]
     conns = []
-    defined = []
-    for k, (name, _, headers, _types) in enumerate(spec, start=1):
-        sheet = k + 1
-        widths = [{"player_display_name": 26, "player_id": 13}.get(h, 12 if k == 1 else 14) for h in headers]
-        parts[f"xl/worksheets/sheet{sheet}.xml"] = table_sheet(sst, headers, widths, 4 if k == 1 else 3)
+    tabs = list(SHEETS)
+    names = {name: f'<definedName name="{name}">{target}</definedName>' for name, target in pair.names.items()}
+    for k, (name, _, headers, types) in enumerate(spec, start=1):
+        sheet, small = SHEETS[name], k > 2                                  # small: the four matchup tables
+        widths = [{"player_display_name": 26, "player_id": 13, "game_id": 18, "label": 26, "key": 18}.get(
+            h, max(12, len(h) + 4) if small else 12 if k == 1 else 14) for h in headers]
+        data = rows.get(name, [])
+        last_row = 1 + max(1, len(data))
+        parts[f"xl/worksheets/sheet{sheet}.xml"] = table_sheet(sst, headers, widths, 0 if small else 4 if k == 1 else 3, data, types)
         parts[f"xl/worksheets/_rels/sheet{sheet}.xml.rels"] = rels([("rId1", NS_REL + "/table", f"../tables/table{k}.xml")])
         # The hidden, sheet-scoped name Excel writes for each query table: it binds the queryTable to its range.
-        defined.append(f'<definedName name="ExternalData_{k}" localSheetId="{sheet - 1}" hidden="1">{name}!$A$1:${col_letter(len(headers))}$2</definedName>')
-        parts[f"xl/tables/table{k}.xml"] = table_xml(k, name, headers)
+        names[f"ExternalData_{k}"] = (f'<definedName name="ExternalData_{k}" localSheetId="{tabs.index(name)}" hidden="1">'
+                                      f"{name}!$A$1:${col_letter(len(headers))}${last_row}</definedName>")
+        parts[f"xl/tables/table{k}.xml"] = table_xml(k, name, headers, last_row)
         parts[f"xl/tables/_rels/table{k}.xml.rels"] = rels([("rId1", NS_REL + "/queryTable", f"../queryTables/queryTable{k}.xml")])
         parts[f"xl/queryTables/queryTable{k}.xml"] = query_table_xml(k, headers, f"ExternalData_{k}")
         conns.append(f'<connection id="{k}" keepAlive="1" name="Query - {name}" description="Connection to the \'{name}\' query in the workbook." '
@@ -227,16 +300,14 @@ def build_parts(seeds: dict[str, list[str]] | None = None) -> dict[str, bytes | 
                     (f"/xl/queryTables/queryTable{k}.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.queryTable+xml")]
     parts["xl/connections.xml"] = f'{XML_DECL}<connections xmlns="{NS_MAIN}">{"".join(conns)}</connections>'
     parts["xl/sharedStrings.xml"] = sst.xml()
-    parts["xl/styles.xml"] = (f'{XML_DECL}<styleSheet xmlns="{NS_MAIN}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font>'
-        '<font><b/><sz val="14"/><name val="Calibri"/><family val="2"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill>'
-        '<fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
-        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2">'
-        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>'
-        '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="0"/><tableStyles count="0" defaultTableStyle="TableStyleMedium2" defaultPivotStyle="PivotStyleLight16"/></styleSheet>')
-    names = ["Start", "PlayerGames", "SeasonTotals"]
-    parts["xl/workbook.xml"] = (f'{XML_DECL}<workbook xmlns="{NS_MAIN}" xmlns:r="{NS_REL}"><workbookPr/><bookViews><workbookView activeTab="0"/></bookViews><sheets>'
-        + "".join(f'<sheet name="{n}" sheetId="{i}" r:id="rId{i}"/>' for i, n in enumerate(names, start=1)) + '</sheets><definedNames>' + "".join(defined) + '</definedNames><calcPr calcId="191029"/></workbook>')
-    parts["xl/_rels/workbook.xml.rels"] = rels([(f"rId{i}", NS_REL + "/worksheet", f"worksheets/sheet{i}.xml") for i in (1, 2, 3)]
+    parts["xl/styles.xml"] = compare_sheet.styles_xml()
+    # rId1-3 are the sheets of tables version 1, rId4-7 the shared parts, rId8 and up the other sheets.
+    rid = {name: f"rId{n if n <= 3 else n + 4}" for name, n in SHEETS.items()}
+    parts["xl/workbook.xml"] = (f'{XML_DECL}<workbook xmlns="{NS_MAIN}" xmlns:r="{NS_REL}"><workbookPr/><bookViews><workbookView xWindow="0" yWindow="0" '
+        f'windowWidth="28800" windowHeight="15000" activeTab="{tabs.index("Compare")}"/></bookViews><sheets>'
+        + "".join(f'<sheet name="{name}" sheetId="{n}" r:id="{rid[name]}"/>' for name, n in SHEETS.items()) + "</sheets><definedNames>"
+        + "".join(names[n] for n in sorted(names, key=str.lower)) + '</definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>')
+    parts["xl/_rels/workbook.xml.rels"] = rels([(rid[name], NS_REL + "/worksheet", f"worksheets/sheet{n}.xml") for name, n in SHEETS.items()]
         + [("rId4", NS_REL + "/styles", "styles.xml"), ("rId5", NS_REL + "/sharedStrings", "sharedStrings.xml"),
            ("rId6", NS_REL + "/connections", "connections.xml"), ("rId7", NS_REL + "/customXml", "../customXml/item1.xml")])
     parts["customXml/item1.xml"] = mashup(spec)
@@ -255,7 +326,11 @@ def build_parts(seeds: dict[str, list[str]] | None = None) -> dict[str, bytes | 
 
 
 def build(out_path: Path, seeds: dict[str, list[str]] | None = None) -> int:
-    parts = build_parts(seeds)
+    return write_package(out_path, build_parts(seeds))
+
+
+def write_package(out_path: Path, parts: dict[str, bytes | str]) -> int:
+    """Write the zip under a temporary name and rename it into place. Returns its size."""
     order = ["[Content_Types].xml", "_rels/.rels"] + sorted(k for k in parts if k not in ("[Content_Types].xml", "_rels/.rels"))
     tmp = out_path.with_name(f"{out_path.name}.{os.getpid()}.tmp")
     try:
@@ -283,7 +358,8 @@ def build(out_path: Path, seeds: dict[str, list[str]] | None = None) -> int:
 def main(argv: list[str]) -> int:
     from .export_xlsx import PROJECT
     parser = argparse.ArgumentParser(prog="python -m nflpipe refresh-workbook",
-                                     description="Write NFL-Analysis-Refresh.xlsx: two Power Query tables that load the published CSV files. No data inside.")
+                                     description="Write NFL-Analysis-Refresh.xlsx: six Power Query tables that load the published CSV files, "
+                                                 "and the sheet Compare, which puts two teams side by side. No data inside.")
     parser.add_argument("--out", type=Path, default=PROJECT / ".work" / "workbook" / "NFL-Analysis-Refresh.xlsx")
     args = parser.parse_args(argv)
     try:
@@ -295,7 +371,7 @@ def main(argv: list[str]) -> int:
         print(f"nflpipe refresh-workbook: error: unexpected {type(exc).__name__}: {exc}. Nothing was written; this is a bug, "
               "please report it.", file=sys.stderr)
         return 1
-    print(f"wrote {args.out} ({size:,} bytes): Start, PlayerGames and SeasonTotals, two Power Query queries, no data")
+    print(f"wrote {args.out} ({size:,} bytes): {', '.join(SHEETS)}; {len(QUERIES)} Power Query queries, no data")
     return 0
 
 

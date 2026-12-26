@@ -1322,7 +1322,7 @@ def manifest_problems(folder: Path, crlf: list[str] | None = None) -> tuple[int,
             problems.append(f"{relative} is missing")
         elif not _matches(path, r[si], r[hi], crlf, relative):
             problems.append(f"{relative} was changed after publishing")
-    for path in sorted(folder.rglob("*.csv")):
+    for path in sorted([*folder.rglob("*.csv"), *folder.rglob("*.csv.gz")]):
         relative = path.relative_to(folder).as_posix()
         if relative != "manifest.csv" and relative not in listed:
             problems.append(f"{relative} is not in manifest.csv")

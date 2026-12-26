@@ -231,7 +231,7 @@
     {
       "step": 15,
       "component": "Analysis",
-      "description": "The owner sorts, filters and pivots the tables; a ready-made comparison of two teams in the refresh workbook is being built as roadmap 3.006 (D-062).",
+      "description": "The owner sorts, filters and pivots the tables; the Compare sheet of the refresh workbook NFL-Analysis-Refresh.xlsx puts two teams side by side (roadmap 3.006 Build B, D-062, D-066; in review on 2026-12-22, FR-64).",
       "where": "PivotTable"
     }
   ],
@@ -258,7 +258,7 @@
     "GitHub Actions artifacts as the data or workbook channel, and an external scheduler service.",
     "Individual defensive player (IDP) scoring work beyond the existing harmless weights (D-017).",
     "Merges to main by Claude, unless the owner says so in chat (CLAUDE.md §6).",
-    "Power Query, formulas, connections, macros or a Data Model in the workbook, and a refresh in Excel (retired, D-041, D-043); the 2.x sources are archived and not maintained.",
+    "Power Query, formulas, connections, macros or a Data Model in the finished workbook NFL-Analysis.xlsx (D-041, D-043). The separate refresh workbook has queries that load finished data (D-054, D-056) and, from roadmap 3.006 Build B, formulas that compare two teams (D-062); it never scores. The 2.x sources are archived and not maintained.",
     "Scoring changes inside the downloaded workbook: rules are changed in NFL/02-config on GitHub (D-041).",
     "Committing the generated workbook to git (D-042)."
   ],
@@ -473,9 +473,9 @@
     {
       "version": "3.006",
       "increment": "Head-to-head comparison in the refresh workbook (renumbered by D-047 and D-056; was 3.004, then 3.005)",
-      "scope": "A comparison of Team A and Team B for an upcoming game or any pair of teams, inside NFL-Analysis-Refresh.xlsx, measured in FF_ESPN_League fantasy points: team totals, every past meeting, offense against defense by position this season, and the top players of those meetings (owner's answers of 2026-11-29 and 2026-11-30, D-061, D-062). This replaces the earlier plan of analysis sheets in the finished workbook and the separate matchup workbook of D-061. It is delivered in two builds. Build A, the data (D-063; specification NFL/maintainer/research/3.006-build-a-spec.md): the pipeline publishes four tables in NFL/04-data/matchup/: team_games.csv (one row per team per played game), team_season.csv (averages and ranks per team and season), top_players_vs_opp.csv (top 5 scorers per team, opponent and position) and upcoming.csv (games of the open week and the next one without a final score). Eight advisory checks go to their own file, checks/matchup_gates.csv. pipeline_version becomes 1.3.0; data_contract_version stays 1; no workbook, release table or workflow changes. Build B, the workbook: four new Power Query queries (TeamGames, TeamSeason, TopPlayersVsOpp, Upcoming) and the Compare sheet with classic formulas in NFL-Analysis-Refresh.xlsx, then the owner's Excel test, then the switch to the new file. The two existing queries stay as they are, and NFL-Analysis.xlsx stays values only at design version 3.002. Not in 3.006: any blocking use of the new checks. They are advisory until the first publish after the Super Bowl of season 2026 (D-063).",
-      "deliverables": "Build A: nflpipe/matchup.py and nflpipe/matchup_gates.py with their tests; the five published files; the updated NFL/CONTRACTS.md, NFL/04-data/README.md, DATA-LICENSE.md, NFL/03-pipeline/README.md and NFL/03-pipeline/AUTOMATION.md; an independent QA report with dispositions. Build B: the extended generator of NFL-Analysis-Refresh.xlsx and its tests, a raised TABLES_VERSION, the updated workbook guide, the owner's test result, and one row in RELEASES.md that names both publishes.",
-      "acceptance_criteria": "BUILD A (specification section 11). (A1) Nothing on the 'must not change' list of specification section 1 has a diff, and no workflow file changed. (A2) All existing tests pass unmodified and the new tests pass on Python 3.11 and 3.13; actionlint and python3 NFL/maintainer/plan/validate_plan.py are clean. (A3) An offline run over all seasons on the pinned snapshot, seeded with its baseline, exits 0: every existing non-volatile file is byte-identical and the only new files are the five (NFR-17, C-39). (A4) The same command again exits 3 (SKIP). (A5) 'nflpipe check' passes on the result. (A6) A current-season run that rebuilds only 2026 gives the same five files, byte for byte, as the full run (NFR-18, C-40). (A7) The export of the baseline plus the five new files equals the reference export for all four release assets (NFR-17, C-39). (A8) With a forced exception in the builder the run exits 0 and the main data is published (FR-60, C-42). (A9) The log of the pull request's config-check, on live data, has been read and shows eight PASS; a green job alone does not prove it. (A10) No personal data or machine path in any new file. (A11) With location, gameday or game_type removed from the schedule, a run seeded with good output exits 0, leaves the four tables unchanged and writes eight FAIL rows (FR-61, C-42). (A12) Real data 2017-2026, computed with separate code: total ff_total = total ffa_total = the in-scope sum of FF_ESPN_League, exactly; team_games rows per season equal dst_rows in seasons.csv; the two rows of every game mirror each other; all eight checks PASS; the KC v BUF, ARI v DAL and SEA v SF values of specification 11.2 hold. (A13) An independent implementation gives the SHA-256 values of specification 11.3, or each difference is traced to the side that departs from the text (C-38). (A14) After the merge: the run ends PUBLISH, the five public addresses answer, checks/matchup_gates.csv shows eight PASS, and the next run without new data is SKIP; otherwise Build A is not complete and is fixed forward (C-43). BUILD B. (B1) The query text, seed columns, tables and connections of PlayerGames and SeasonTotals in the refresh workbook are unchanged; NFL-Analysis.xlsx and the two CSV assets change only with the data. (B2) The seed header of each new query table equals the published header of its file, and every column a formula names is in that header (test). (B3) The Compare sheet uses classic formulas only: no dynamic arrays and no newer functions (test). (B4) LibreOffice's recalculation equals an independent calculation for several pairs, including a pair with 22 meetings, a pair that never met, a neutral-site game and a meeting without a final score. (B5) Before the first refresh, and with an empty upcoming list, the sheet shows a clear message and no error value. (B6) Two builds give the same bytes; TABLES_VERSION is raised. (B7) The owner opens a test copy in desktop Excel with no repair message, refreshes all six queries, picks an upcoming game and a manual pair, sees the comparison recalculate, and reports the prompts and the time. (B8) Only after (B7) does the new file replace the one at the public link; until then the refresh workbook the owner tested in 3.005 stays there. BOTH: quality gates G1-G5 pass for each build; 3.006 is Released only when both are met, with one RELEASES.md row (D-063).",
+      "scope": "A comparison of Team A and Team B for an upcoming game or any pair of teams, inside NFL-Analysis-Refresh.xlsx, measured in FF_ESPN_League fantasy points: team totals, every past meeting, offense against defense by position this season, and the top players of those meetings (owner's answers of 2026-11-29 and 2026-11-30, D-061, D-062). This replaces the earlier plan of analysis sheets in the finished workbook and the separate matchup workbook of D-061. It is delivered in two builds. Build A, the data (published 2026-12-22, D-065; D-063; specification NFL/maintainer/research/3.006-build-a-spec.md): the pipeline publishes four tables in NFL/04-data/matchup/: team_games.csv (one row per team per played game), team_season.csv (averages and ranks per team and season), top_players_vs_opp.csv (top 5 scorers per team, opponent and position) and upcoming.csv (games of the open week and the next one without a final score). Eight advisory checks go to their own file, checks/matchup_gates.csv. pipeline_version becomes 1.3.0; data_contract_version stays 1; no workbook, release table or workflow changes. Build B, the workbook (state on 2026-12-22: in review; D-066; specification NFL/maintainer/research/3.006-build-b-spec.md): four new Power Query queries (Upcoming, TeamGames, TeamSeason, TopPlayersVsOpp), the Compare sheet and its helper sheet Lists, with classic formulas, in NFL-Analysis-Refresh.xlsx, tables version 2. The code and its tests are written and the committee reviews them; then the owner tests the file in desktop Excel; the merge after a passed test replaces the public file. The two existing queries stay as they are, and NFL-Analysis.xlsx stays values only at design version 3.002. Not in 3.006: any blocking use of the new checks. They are advisory until the first publish after the Super Bowl of season 2026 (D-063).",
+      "deliverables": "Build A: nflpipe/matchup.py and nflpipe/matchup_gates.py with their tests; the five published files; the updated NFL/CONTRACTS.md, NFL/04-data/README.md, DATA-LICENSE.md, NFL/03-pipeline/README.md and NFL/03-pipeline/AUTOMATION.md; an independent QA report with dispositions. Build B: the extended generator of NFL-Analysis-Refresh.xlsx (nflpipe/refresh_workbook.py, nflpipe/compare_sheet.py, four new files in nflpipe/pq/) and its tests, TABLES_VERSION 2, the updated workbook guide, front page, NFL/CONTRACTS.md section 13.6 and NFL/03-pipeline/AUTOMATION.md, an independent QA report with dispositions, the owner's test result, and one row in RELEASES.md that names both publishes.",
+      "acceptance_criteria": "BUILD A (specification section 11). (A1) Nothing on the 'must not change' list of specification section 1 has a diff, and no workflow file changed. (A2) All existing tests pass unmodified and the new tests pass on Python 3.11 and 3.13; actionlint and python3 NFL/maintainer/plan/validate_plan.py are clean. (A3) An offline run over all seasons on the pinned snapshot, seeded with its baseline, exits 0: every existing non-volatile file is byte-identical and the only new files are the five (NFR-17, C-39). (A4) The same command again exits 3 (SKIP). (A5) 'nflpipe check' passes on the result. (A6) A current-season run that rebuilds only 2026 gives the same five files, byte for byte, as the full run (NFR-18, C-40). (A7) The export of the baseline plus the five new files equals the reference export for all four release assets (NFR-17, C-39). (A8) With a forced exception in the builder the run exits 0 and the main data is published (FR-60, C-42). (A9) The log of the pull request's config-check, on live data, has been read and shows eight PASS; a green job alone does not prove it. (A10) No personal data or machine path in any new file. (A11) With location, gameday or game_type removed from the schedule, a run seeded with good output exits 0, leaves the four tables unchanged and writes eight FAIL rows (FR-61, C-42). (A12) Real data 2017-2026, computed with separate code: total ff_total = total ffa_total = the in-scope sum of FF_ESPN_League, exactly; team_games rows per season equal dst_rows in seasons.csv; the two rows of every game mirror each other; all eight checks PASS; the KC v BUF, ARI v DAL and SEA v SF values of specification 11.2 hold. (A13) An independent implementation gives the SHA-256 values of specification 11.3, or each difference is traced to the side that departs from the text (C-38). (A14) After the merge: the run ends PUBLISH, the five public addresses answer, checks/matchup_gates.csv shows eight PASS, and the next run without new data is SKIP; otherwise Build A is not complete and is fixed forward (C-43). BUILD B (roadmap criteria; the test cases are in section 2 of the Build B specification). (B1) The query text, seed columns, tables and connections of PlayerGames and SeasonTotals in the refresh workbook are unchanged; NFL-Analysis.xlsx and the two CSV assets change only with the data. (B2) The seed header of each new query table equals the published header of its file, and every column a formula names is in that header (test). (B3) The Compare sheet uses classic formulas only: no dynamic arrays and no newer functions (test). (B4) LibreOffice's recalculation equals an independent calculation for several pairs, including a pair with 22 meetings, a pair that never met, a neutral-site game and a meeting without a final score. (B5) Before the first refresh, and with an empty upcoming list, the sheet shows a clear message and no error value. (B6) Two builds give the same bytes; TABLES_VERSION is raised. (B7) The owner opens a test copy in desktop Excel with no repair message, refreshes all six queries, picks an upcoming game and a manual pair, sees the comparison recalculate, and reports the prompts and the time. (B8) Only after (B7) does the new file replace the one at the public link; until then the refresh workbook the owner tested in 3.005 stays there. BOTH: quality gates G1-G5 pass for each build; 3.006 is Released only when both are met, with one RELEASES.md row (D-063).",
       "depends_on": "3.005 (released 2026-11-29); D-061; D-062; D-063; Build B needs Build A's files published on main. Does not wait on 3.003. BLOCKERS.csv Q-027 (default in force) does not block it.",
       "status": "In progress"
     },
@@ -557,8 +557,8 @@
       "priority": "Should",
       "source": "Transcript L250; D-041; CONTRACTS.md §13.2",
       "target_version": "3.006",
-      "acceptance_criteria": "SeasonTotals equals the sum of the weekly values in PlayerGames (control C-21). The Compare sheet is accepted under roadmap 3.006, criteria (B1) to (B8).",
-      "status": "Planned"
+      "acceptance_criteria": "SeasonTotals equals the sum of the weekly values in PlayerGames (control C-21). The Compare sheet is accepted under roadmap 3.006, criteria (B1) to (B8), as FR-63 to FR-66.",
+      "status": "In progress"
     },
     {
       "id": "FR-08",
@@ -1342,7 +1342,7 @@
     },
     {
       "id": "FR-54",
-      "requirement": "A small generated workbook, NFL-Analysis-Refresh.xlsx, holds two Power Query queries that load the two CSV links and no scoring. It is built deterministically, so rebuilding it changes nothing unless its generator, its query text or TABLES_VERSION changes, and any change to it bumps TABLES_VERSION. It is published as a release asset only while the workflows' PUBLISH_REFRESH_WORKBOOK switch is \"true\"; the switch stays \"false\" until the owner's Excel test passes (D-057).",
+      "requirement": "A small generated workbook, NFL-Analysis-Refresh.xlsx, holds two Power Query queries that load the two CSV links and no scoring. It is built deterministically, so rebuilding it changes nothing unless its generator, its query text or TABLES_VERSION changes, and any change to it bumps TABLES_VERSION. It is published as a release asset only while the workflows' PUBLISH_REFRESH_WORKBOOK switch is \"true\"; the switch stays \"false\" until the owner's Excel test passes (D-057). (This is tables version 1. From tables version 2, roadmap 3.006 Build B, the file holds six queries and the Compare sheet: FR-63, FR-64.)",
       "type": "Functional",
       "priority": "Should",
       "source": "D-054; D-056; D-057; BLOCKERS.csv Q-023",
@@ -1377,8 +1377,8 @@
       "priority": "Must",
       "source": "D-062; D-063; NFL/maintainer/research/3.006-build-a-spec.md",
       "target_version": "3.006",
-      "acceptance_criteria": "Headers, keys, sort order and values follow specification sections 3 and 4; roadmap 3.006 (A12) and (A13); control C-38.",
-      "status": "In progress"
+      "acceptance_criteria": "Headers, keys, sort order and values follow specification sections 3 and 4; roadmap 3.006 (A12) and (A13); control C-38. Done 2026-12-22 (D-065): Run 51048722282 published the three tables; control C-38.",
+      "status": "Done"
     },
     {
       "id": "FR-58",
@@ -1387,8 +1387,8 @@
       "priority": "Must",
       "source": "D-062; D-063; NFL/maintainer/research/3.006-build-a-spec.md",
       "target_version": "3.006",
-      "acceptance_criteria": "Every case of specification 4.9 has a passing test, including a cancelled game, a postponed game, a playoff placeholder, a wrong date and the off-season (header line only); check UP-KEY passes on real data.",
-      "status": "In progress"
+      "acceptance_criteria": "Every case of specification 4.9 has a passing test, including a cancelled game, a postponed game, a playoff placeholder, a wrong date and the off-season (header line only); check UP-KEY passes on real data. Done 2026-12-22 (D-065): Run 51048722282 published the list; UP-KEY says PASS (32 games).",
+      "status": "Done"
     },
     {
       "id": "FR-59",
@@ -1397,8 +1397,8 @@
       "priority": "Must",
       "source": "D-063; D-064; NFL/maintainer/research/3.006-build-a-spec.md",
       "target_version": "3.006",
-      "acceptance_criteria": "One damage test per clause of specification 7.2 names the right check and the damaged item, with exit 0; the pipeline still has 13 gates in checks/gates.csv; controls C-41 and C-43.",
-      "status": "In progress"
+      "acceptance_criteria": "One damage test per clause of specification 7.2 names the right check and the damaged item, with exit 0; the pipeline still has 13 gates in checks/gates.csv; controls C-41 and C-43. Done 2026-12-22 (D-065): Run 51048722282 ended with 13 of 13 gates and eight PASS in checks/matchup_gates.csv.",
+      "status": "Done"
     },
     {
       "id": "FR-60",
@@ -1407,8 +1407,8 @@
       "priority": "Must",
       "source": "D-063; NFL/maintainer/research/3.006-build-a-spec.md",
       "target_version": "3.006",
-      "acceptance_criteria": "Roadmap 3.006 (A8); tests force KeyError, TypeError and ZeroDivisionError after a good publish, on a first publish and after a changed scoring weight, and an error inside the checks; 'nflpipe check' passes each time; control C-42.",
-      "status": "In progress"
+      "acceptance_criteria": "Roadmap 3.006 (A8); tests force KeyError, TypeError and ZeroDivisionError after a good publish, on a first publish and after a changed scoring weight, and an error inside the checks; 'nflpipe check' passes each time; control C-42. Done 2026-12-22 (D-065): The forced failures are proven in the tests and the re-test (NFL/maintainer/qa/retest-3.006-build-a.md, criterion 8), not on GitHub; control C-42.",
+      "status": "Done"
     },
     {
       "id": "FR-61",
@@ -1417,8 +1417,8 @@
       "priority": "Must",
       "source": "D-063; D-064; NFL/maintainer/research/3.006-build-a-spec.md",
       "target_version": "3.006",
-      "acceptance_criteria": "For each of the four rules with a limit, a test shows that the limit itself passes and one more stops the build; for the fifth, a schedule with no usable row stops it and one usable row does not; roadmap 3.006 (A11); control C-42.",
-      "status": "In progress"
+      "acceptance_criteria": "For each of the four rules with a limit, a test shows that the limit itself passes and one more stops the build; for the fifth, a schedule with no usable row stops it and one usable row does not; roadmap 3.006 (A11); control C-42. Done 2026-12-22 (D-065): Proven in the tests and the re-test (NFL/maintainer/qa/retest-3.006-build-a.md, criterion 11), not on GitHub; control C-42.",
+      "status": "Done"
     },
     {
       "id": "FR-62",
@@ -1427,8 +1427,8 @@
       "priority": "Must",
       "source": "D-063; D-064; NFL/maintainer/research/3.006-build-a-spec.md",
       "target_version": "3.006",
-      "acceptance_criteria": "Every item of specification section 10 is present; the visitor page has no decision numbers or internal terms; the documented headers equal the published ones.",
-      "status": "In progress"
+      "acceptance_criteria": "Every item of specification section 10 is present; the visitor page has no decision numbers or internal terms; the documented headers equal the published ones. Done 2026-12-22 (D-065): The documents are on main with the tables they describe.",
+      "status": "Done"
     },
     {
       "id": "NFR-17",
@@ -1437,8 +1437,8 @@
       "priority": "Must",
       "source": "D-063; NFL/maintainer/research/3.006-build-a-spec.md",
       "target_version": "3.006",
-      "acceptance_criteria": "Roadmap 3.006 (A1), (A3) and (A7); control C-39.",
-      "status": "In progress"
+      "acceptance_criteria": "Roadmap 3.006 (A1), (A3) and (A7); control C-39. Done 2026-12-22 (D-065): The re-test found 43 existing files and all four release assets byte-identical for the same input; run 51048722282 published with pipeline 1.3.0.",
+      "status": "Done"
     },
     {
       "id": "NFR-18",
@@ -1447,7 +1447,77 @@
       "priority": "Must",
       "source": "D-063; NFL/maintainer/research/3.006-build-a-spec.md",
       "target_version": "3.006",
-      "acceptance_criteria": "Roadmap 3.006 (A4) and (A6); tests cover a changed value in the current and in a kept season, a moved window and the known exception; control C-40.",
+      "acceptance_criteria": "Roadmap 3.006 (A4) and (A6); tests cover a changed value in the current and in a kept season, a moved window and the known exception; control C-40. Done 2026-12-22 (D-065): The re-test found the five files of a weekly-style run equal to those of a full run; a repeat run on the published data ends SKIP.",
+      "status": "Done"
+    },
+    {
+      "id": "FR-63",
+      "requirement": "The refresh workbook has six Power Query queries. The four new ones, Upcoming, TeamGames, TeamSeason and TopPlayersVsOpp, each read one published file of NFL/04-data/matchup/ at its public raw address, follow the pattern of the two existing queries and load a table on a sheet of the same name. Before the first refresh each new table shows the full published header, taken from the constants in matchup.py. Every one of the 86 columns has a stated type: text, whole number or decimal.",
+      "type": "Functional",
+      "priority": "Must",
+      "source": "D-062; D-066; NFL/maintainer/research/3.006-build-b-spec.md section 1 (B2, B3, B4)",
+      "target_version": "3.006",
+      "acceptance_criteria": "Roadmap 3.006 (B2). Tests compare each query with the pattern and its address, each seed with the published header, and the type of each of the 86 columns with a written list; the published files can be read with these types. The refresh itself is proven only by the owner's test (C-47).",
+      "status": "In progress"
+    },
+    {
+      "id": "FR-64",
+      "requirement": "The Compare sheet puts Team A beside Team B. The user picks an upcoming game, or two teams that override it when both are filled, and who is at home; all pickers start empty. It shows, in FF_ESPN_League points: (A) team totals for eight groups of games and season by season, with a chart; (B) the head-to-head summary and up to 24 past meetings, with a line that counts older ones; (C) offense against defense by position with the league average and the rank, 1 = allows the most; (D) the top 3 players per position in these meetings. The workbook opens on this sheet, and it prints in landscape, one page wide.",
+      "type": "Functional",
+      "priority": "Must",
+      "source": "D-061; D-062; D-066; NFL/maintainer/research/3.006-build-b-spec.md section 1 (B2, B6, B8, B9, B10, B16, B17)",
+      "target_version": "3.006",
+      "acceptance_criteria": "Roadmap 3.006 (B4): for every case in section 2, criterion 1, of the Build B specification the sheet equals an independent calculation from the CSV files, cell by cell (C-44).",
+      "status": "In progress"
+    },
+    {
+      "id": "FR-65",
+      "requirement": "Compare is clear in every legitimate state of the data. One status line says what to do or what is missing: no table loaded, points tables empty at the source, one team box filled, a game that left the list, nothing picked, the same team twice; otherwise it names the season and week of the data. A meeting without a final score shows 'no score yet' and counts neither in W-L-T nor in the averages of real points. Block C uses the latest season in which both teams and the league have a row and names it. Two picked teams without a home choice are labelled HOME TEAM NOT SET.",
+      "type": "Functional",
+      "priority": "Must",
+      "source": "D-064; D-066; NFL/maintainer/research/3.006-build-b-spec.md section 1 (B11, B12, B13, B14)",
+      "target_version": "3.006",
+      "acceptance_criteria": "Roadmap 3.006 (B5) and Build B specification section 2, criterion 2: no cell of Compare or Lists shows an error value in any tested state, except the chart's helper cells, where #N/A leaves a gap (C-44).",
+      "status": "In progress"
+    },
+    {
+      "id": "FR-66",
+      "requirement": "A visitor can use the comparison without help. The Start sheet and NFL/05-excel/README.md say how to load the data, how to answer Excel's questions, how to compare two teams in five steps or fewer, and that an older copy must be downloaded again. The Start sheet, the front page and both NFL guides say that the points use one league's own scoring and not ESPN's standard scoring. The sheet itself warns that D/ST points from before 2025 and since 2025 should not be compared.",
+      "type": "Functional",
+      "priority": "Must",
+      "source": "D-064; D-066; NFL/maintainer/research/3.006-build-b-spec.md section 1 (B15, B18)",
+      "target_version": "3.006",
+      "acceptance_criteria": "The pages have no decision numbers or internal terms (tests test_visitor_pages_follow_the_switch and test_start_sheet_tells_a_visitor_what_to_do); no page claims an Excel result that was not confirmed for the version it describes.",
+      "status": "In progress"
+    },
+    {
+      "id": "NFR-19",
+      "requirement": "Compare and Lists use classic Excel functions and structured references only: no array formulas, no function that needs the _xlfn prefix, nothing volatile. Every column a formula, a name or a drop-down uses is in the published header of its table, and every formula cell stores the value it has before the first refresh. Standard library only.",
+      "type": "Non-functional",
+      "priority": "Must",
+      "source": "D-062; D-066; NFL/maintainer/research/3.006-build-b-spec.md section 1 (B5, B7, B20)",
+      "target_version": "3.006",
+      "acceptance_criteria": "Roadmap 3.006 (B3) and Build B specification section 2, criteria 3 and 4; control C-45.",
+      "status": "In progress"
+    },
+    {
+      "id": "NFR-20",
+      "requirement": "Build B changes nothing that was already tested. The query text, seeds, tables, query tables and connections of PlayerGames and SeasonTotals keep their bytes; NFL-Analysis.xlsx and the two CSV assets stay byte-identical for the same data; scoring, data files, the logic of the workflows (their release text and comments are corrected, ruling B34), pipeline_version, data_contract_version and the workbook design version 3.002 do not change. Two builds of the refresh workbook give the same bytes.",
+      "type": "Non-functional",
+      "priority": "Must",
+      "source": "D-066; NFL/maintainer/research/3.006-build-b-spec.md section 1 (B1)",
+      "target_version": "3.006",
+      "acceptance_criteria": "Roadmap 3.006 (B1) and (B6); control C-46.",
+      "status": "In progress"
+    },
+    {
+      "id": "CON-17",
+      "requirement": "The public refresh workbook changes only after the owner's test in desktop Excel. Until then the Build B code stays on its branch, because a merge to main publishes the file within minutes. Every change to the content of the file raises TABLES_VERSION, and the digest of each version is pinned in the tests.",
+      "type": "Constraint",
+      "priority": "Must",
+      "source": "D-063; D-066; NFL/maintainer/research/3.006-build-b-spec.md section 1 (B19, B21)",
+      "target_version": "3.006",
+      "acceptance_criteria": "Roadmap 3.006 (B6), (B7) and (B8): the owner's result is recorded before the merge, and the file published by the merge has the content that was tested (C-47).",
       "status": "In progress"
     }
   ],
@@ -2782,6 +2852,116 @@
       "owner": "C1 Actions Engineer",
       "target_version": "3.007",
       "status": "Open"
+    },
+    {
+      "id": "RAID-122",
+      "type": "Risk",
+      "title": "Desktop Excel may not accept tables version 2 of the refresh workbook",
+      "detail": "The file is generated, not saved by Excel, and Build B adds formulas, drop-downs, conditional formats, a chart and four query tables. Excel could show a repair message, lay a refreshed table out so that the formulas lose a column, leave the game list empty, or ask to connect more often than expected. LibreOffice opens the file and calculates it, but ignores the queries. The confirmation of 2026-11-23 (D-059) covers version 1 only.",
+      "rating": "High",
+      "response": "The owner tests a copy before the merge (CON-17, C-47); the public file stays at version 1 until then. If Excel reports a repair, the first fallback is the variant with plain ranges instead of structured references (specification ruling B5).",
+      "owner": "Orchestrator",
+      "target_version": "3.006",
+      "status": "Open"
+    },
+    {
+      "id": "RAID-123",
+      "type": "Risk",
+      "title": "Downloaded copies of the refresh workbook depend on permanent file addresses and column names",
+      "detail": "The queries read four files of NFL/04-data/matchup/ and the formulas name their columns. A file or column that is renamed or removed breaks every copy that people have already downloaded, and no publish can repair those copies.",
+      "rating": "Medium",
+      "response": "The names are permanent (D-063) and NFL/CONTRACTS.md sections 5.6 and 13.6 say who depends on them. A test fails when a formula names a column that is not in the published header. An unavoidable change gets a new TABLES_VERSION and a note to visitors to download the file again.",
+      "owner": "Orchestrator",
+      "target_version": "3.006",
+      "status": "Open"
+    },
+    {
+      "id": "RAID-124",
+      "type": "Risk",
+      "title": "Readers take ESPN_League points for ESPN's standard scoring",
+      "detail": "The league's own rules give 1 point for every rushing or receiving first down and for every tackle and return yard of a defense, so its totals are far from those on ESPN's public pages. A visitor who compares the two would conclude that the sheet is wrong.",
+      "rating": "Medium",
+      "response": "Said on the Start sheet, on the front page, in NFL/README.md, NFL/05-excel/README.md and NFL/04-data/README.md (FR-66). By ruling B34 of the Build B specification the Compare sheet says it too. Close when Build B is published with that text.",
+      "owner": "Orchestrator",
+      "target_version": "3.006",
+      "status": "Open"
+    },
+    {
+      "id": "RAID-125",
+      "type": "Risk",
+      "title": "One refresh can mix two publishes",
+      "detail": "The four matchup tables come from the files on main, which change when the data is committed and are cached for about five minutes; PlayerGames and SeasonTotals come from the release, which is replaced a little later. A refresh in between loads tables of different age.",
+      "rating": "Low",
+      "response": "Accepted: Compare reads the four matchup tables only, and its status line names the season and week they run through. NFL/05-excel/README.md says to refresh again a little later.",
+      "owner": "Orchestrator",
+      "target_version": "3.006",
+      "status": "Accepted"
+    },
+    {
+      "id": "RAID-126",
+      "type": "Issue",
+      "title": "The workflows still describe the refresh workbook of version 1",
+      "detail": "The release text that nfl-pipeline-weekly.yml and nfl-pipeline-monthly.yml write says that the refresh workbook 'refreshes from the two CSV files in Excel', and comments in both files say about 14 KB. After Build B it also loads the four matchup tables and is about 48 KB. Ruling B1 of the Build B specification allows no workflow change.",
+      "rating": "Low",
+      "response": "Closed 2026-12-22 (ruling B34 of the Build B specification, the one exception to B1): the release text and the comments in both workflow files, the size in NFL/03-pipeline/AUTOMATION.md and the test that expected '14 KB' are corrected. Text and comments only. The public release text changes with the first publish after the merge.",
+      "owner": "C1 Actions Engineer",
+      "target_version": "3.006",
+      "status": "Closed"
+    },
+    {
+      "id": "RAID-127",
+      "type": "Decision",
+      "title": "D-066: the rulings for the Compare sheet (3.006 Build B)",
+      "detail": "Rulings B1 to B21: the two existing queries stay byte for byte; four new queries read the raw addresses of NFL/04-data/matchup/; classic formulas with structured references; 24 meeting rows; clear messages for empty tables, a game that left the list and a meeting without a score; tables version 2; the public file changes only after the owner's Excel test.",
+      "rating": "Medium",
+      "response": "Accepted. The requirements FR-63 to FR-66, NFR-19, NFR-20 and CON-17 and the controls C-44 to C-47 trace to these rulings.",
+      "owner": "Orchestrator",
+      "target_version": "3.006",
+      "status": "Accepted"
+    },
+    {
+      "id": "RAID-128",
+      "type": "Question",
+      "title": "Q-028: does the new refresh workbook open, refresh and compare in the owner's Excel?",
+      "detail": "Only desktop Excel can show that NFL-Analysis-Refresh.xlsx at tables version 2 opens without a repair message, loads all six tables and recalculates the Compare sheet after a refresh. The test copy is byte-identical to the file the merge will publish.",
+      "rating": "High",
+      "response": "Outcome: the test passed in chat on 2026-12-24, but the owner chose not to publish this workbook (D-068). Roadmap 4.0 replaces it.",
+      "owner": "User",
+      "target_version": "3.006",
+      "status": "Closed"
+    },
+    {
+      "id": "RAID-129",
+      "type": "Question",
+      "title": "Q-029: is a workbook that scores in Power Query fast enough in the owner's Excel?",
+      "detail": "The 2.x workbook that scored in Power Query took more than five minutes. The 4.0 speed test loads about 70,000 rows and scores one league. Only desktop Excel can show the time.",
+      "rating": "High",
+      "response": "Outcome: under 30 seconds in the owner's Excel on 2026-12-25, and a changed rule changed the expected 38,956 scores. A first-run error with unknown text is followed up in the build and review stages.",
+      "owner": "User",
+      "target_version": "3.006",
+      "status": "Closed"
+    },
+    {
+      "id": "RAID-130",
+      "type": "Question",
+      "title": "Q-030: does the stage 4 test workbook open, refresh and rescore in the owner's Excel?",
+      "detail": "NFL-Workbook-TEST1.xlsx loads six tables from one web address. The opening, the access prompts, the time and the bar after a changed rule can only be seen in desktop Excel. The first refresh of the speed test failed once for an unknown reason.",
+      "rating": "High",
+      "response": "Outcome: on 2026-12-26 it opens, first refresh under 30 seconds, numbers and bar right. Refresh All fails for some tables when another tab than My Scoring is in front; a second test workbook follows.",
+      "owner": "User",
+      "target_version": "3.006",
+      "status": "Closed"
+    },
+    {
+      "id": "RAID-131",
+      "type": "Question",
+      "title": "Q-031: does the full 4.0 workbook work in the owner's Excel, and does Refresh All work from every tab?",
+      "detail": "NFL-Workbook-TEST3.xlsx has the five screens, My Scoring, Checks and the data. In test 1 Refresh All failed for some tables when another tab was in front. Suspects: loading in the foreground (changed in TEST2 and TEST3), or GitHub's limit on downloads.",
+      "rating": "High",
+      "response": "Asked in BLOCKERS.csv Q-031. If the downloads are limited, the number of downloads per refresh is reduced next.",
+      "owner": "User",
+      "target_version": "3.006",
+      "status": "Open"
     }
   ],
   "controls": [
@@ -3077,47 +3257,79 @@
       "id": "C-38",
       "control": "Matchup tables equal independent reference values",
       "method": "QA builds the four tables with the delivered code from the two pinned input folders and compares rows, bytes and SHA-256 with specification section 11.3, which came from a separate implementation the builders may not read. Separate code recomputes the totals and spot values of section 11.2.",
-      "expected_result": "All eight files match. A difference is traced to the side that departs from the specification text, which decides. The values belong to those snapshots and are not used in tests or checks (FR-57, FR-58).",
+      "expected_result": "All eight files match. A difference is traced to the side that departs from the specification text, which decides. The values belong to those snapshots and are not used in tests or checks (FR-57, FR-58). Passing 2026-12-22 (3.006 Build A): all four tables match in rows, bytes and SHA-256 on both inputs, in all three passes of the re-test (NFL/maintainer/qa/retest-3.006-build-a.md).",
       "target_version": "3.006",
-      "status": "Designed"
+      "status": "Passing"
     },
     {
       "id": "C-39",
       "control": "Existing files and release assets keep their bytes",
       "method": "Run the pipeline offline over all seasons on the pinned snapshot, seeded with the baseline of the unchanged code, and compare every file by SHA-256. Export the baseline with and without the five new files and compare the four assets.",
-      "expected_result": "0 non-volatile files differ, the only new files are the five, and all four assets are identical (NFR-17).",
+      "expected_result": "0 non-volatile files differ, the only new files are the five, and all four assets are identical (NFR-17). Passing 2026-12-22 (3.006 Build A): 43 files identical, 0 non-volatile files differ, exactly five new files, and all four assets equal the baseline export (NFL/maintainer/qa/retest-3.006-build-a.md, criteria 3 and 7).",
       "target_version": "3.006",
-      "status": "Designed"
+      "status": "Passing"
     },
     {
       "id": "C-40",
       "control": "Weekly run equals full run",
       "method": "Compare the five files of a current-season run that rebuilds only 2026 with those of a full run on the same snapshot; repeat the full run on its own output.",
-      "expected_result": "The five files are byte-identical and the repeated run is SKIP (NFR-18).",
+      "expected_result": "The five files are byte-identical and the repeated run is SKIP (NFR-18). Passing 2026-12-22 (3.006 Build A): all five files equal the full run byte for byte, and the repeated run is SKIP (NFL/maintainer/qa/retest-3.006-build-a.md, criteria 4 and 6).",
       "target_version": "3.006",
-      "status": "Designed"
+      "status": "Passing"
     },
     {
       "id": "C-41",
       "control": "Each matchup check finds its own fault",
       "method": "Tests damage a staged table or a schedule value for each clause of the eight checks and read checks/matchup_gates.csv. For TG-SUM they also put points in the wrong position or with the wrong team while the season totals stay right.",
-      "expected_result": "The named check reports the damaged item as WARN while advisory, the run exits 0, and undamaged data gives eight PASS (FR-59).",
+      "expected_result": "The named check reports the damaged item as WARN while advisory, the run exits 0, and undamaged data gives eight PASS (FR-59). Passing 2026-12-22 (3.006 Build A): the damage tests pass on Python 3.11 and 3.13; the re-test's own faults were all reported (30 of 30 and 26 of 26), and undamaged data gives eight PASS (NFL/maintainer/qa/retest-3.006-build-a.md).",
       "target_version": "3.006",
-      "status": "Designed"
+      "status": "Passing"
     },
     {
       "id": "C-42",
       "control": "A matchup failure is contained",
       "method": "Force an exception in the builder and in the checks, and remove the schedule columns location, gameday and game_type in turn, after a good publish.",
-      "expected_result": "Exit 0, the main data is published, the four tables keep their bytes (or the points tables are emptied after a rule change), and all eight rows say FAIL with the reason (FR-60, FR-61).",
+      "expected_result": "Exit 0, the main data is published, the four tables keep their bytes (or the points tables are emptied after a rule change), and all eight rows say FAIL with the reason (FR-60, FR-61). Passing 2026-12-22 (3.006 Build A): forced errors and each of the three missing columns end with exit 0, as expected (NFL/maintainer/qa/retest-3.006-build-a.md, criteria 8 and 11).",
       "target_version": "3.006",
-      "status": "Designed"
+      "status": "Passing"
     },
     {
       "id": "C-43",
       "control": "The matchup check file is read by a person",
       "method": "The orchestrator reads checks/matchup_gates.csv in the log of the pull request's config-check, after the first run on main, and at the start of each session during the trial. After the first run the five public addresses are also opened.",
-      "expected_result": "Eight PASS, or each WARN and FAIL explained and recorded; the five addresses answer (FR-59, RAID-112).",
+      "expected_result": "Eight PASS, or each WARN and FAIL explained and recorded; the five addresses answer (FR-59, RAID-112). Passing 2026-12-22 (3.006 Build A): after run 51048722282, the first on main, the file shows eight PASS and the five public addresses answer with the bytes on main (D-065). The reading at the start of each session goes on during the trial.",
+      "target_version": "3.006",
+      "status": "Passing"
+    },
+    {
+      "id": "C-44",
+      "control": "Compare equals an independent calculation",
+      "method": "tests/test_compare_sheet.py fills the real workbook with made-up tables that hold every state of the specification, and with the published files, and compares every formula cell of Compare with values worked out from the CSV files by separate code (compare_oracle.py). A small evaluator (mini_excel.py) and, where it is installed, LibreOffice calculate the formulas.",
+      "expected_result": "0 differences in every case, and no error value outside the chart's helper cells (FR-64, FR-65). Where LibreOffice is not installed its comparison is skipped, so QA runs it once on the file that is released.",
+      "target_version": "3.006",
+      "status": "Implemented"
+    },
+    {
+      "id": "C-45",
+      "control": "Every formula word is known and classic",
+      "method": "Tests read all formulas, defined names, drop-downs, conditional formats and chart references of the built file: each table and column must exist in the published header, each function must be on a list of classic functions, and the package must have every part, content type, relationship and unique id that Excel needs.",
+      "expected_result": "No unknown word, no _xlfn, no array or volatile function, and every part reachable (NFR-19, FR-63).",
+      "target_version": "3.006",
+      "status": "Implemented"
+    },
+    {
+      "id": "C-46",
+      "control": "What was tested before keeps its bytes",
+      "method": "A test compares the parts of the two older queries with those of tables version 1. QA builds NFL-Analysis.xlsx and the two CSV files from the same data with the code before and after Build B, and the refresh workbook twice.",
+      "expected_result": "All compared parts and files are byte-identical, and the digest of the refresh workbook equals the pin for tables version 2 (NFR-20).",
+      "target_version": "3.006",
+      "status": "Designed"
+    },
+    {
+      "id": "C-47",
+      "control": "The owner's Excel test comes before the merge",
+      "method": "The owner opens a copy of the built file in desktop Excel, refreshes all six queries, picks an upcoming game and a pair of teams, and reports messages, prompts and times. After the merge the orchestrator downloads the public file and compares it with the tested one.",
+      "expected_result": "No repair message; six tables filled; Compare follows both picks and the refresh; the public file has the parts of the tested file (roadmap 3.006 (B7) and (B8), CON-17, RAID-122).",
       "target_version": "3.006",
       "status": "Designed"
     }
@@ -3390,6 +3602,18 @@
     {
       "term": "Archive (archive-2.x)",
       "definition": "NFL/05-excel/archive-2.x: the retired Power Query workbook, its queries and generators. Not maintained (D-043)."
+    },
+    {
+      "term": "Refresh workbook",
+      "definition": "NFL-Analysis-Refresh.xlsx: a small Excel file without data. Its Power Query queries load finished, already scored files from GitHub when the user chooses Refresh All (CONTRACTS.md section 13.6). Not the finished workbook NFL-Analysis.xlsx, which has nothing to refresh."
+    },
+    {
+      "term": "Compare sheet",
+      "definition": "The sheet of the refresh workbook that puts two NFL teams side by side, for an upcoming game or any pair of teams, in FF_ESPN_League points (roadmap 3.006 Build B)."
+    },
+    {
+      "term": "Tables version (TABLES_VERSION)",
+      "definition": "The version of the two CSV tables and the refresh workbook, separate from the workbook design version. 1: two queries. 2: six queries and the Compare sheet. Shown on the last line of the Start sheet; a new number makes the workflows replace the published files."
     }
   ]
 }
