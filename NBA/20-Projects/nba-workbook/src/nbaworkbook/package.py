@@ -127,7 +127,7 @@ def add_queries(path: Path, queries: list[Query]) -> None:
             [("rId1", REL + "/queryTable", f"../queryTables/queryTable{k}.xml")])
         fields = "".join(f'<queryTableField id="{i}" name="{escape(c)}" tableColumnId="{i}"/>' for i, c in enumerate(q.columns, start=1))
         text[f"xl/queryTables/queryTable{k}.xml"] = (
-            f'{XML}<queryTable xmlns="{MAIN}" name="ExternalData_{k}" connectionId="{k}" autoFormatId="16" applyNumberFormats="0" '
+            f'{XML}<queryTable xmlns="{MAIN}" name="ExternalData_{k}" adjustColumnWidth="0" connectionId="{k}" autoFormatId="16" applyNumberFormats="0" '
             'applyBorderFormats="0" applyFontFormats="0" applyPatternFormats="0" applyAlignmentFormats="0" applyWidthHeightFormats="0">'
             f'<queryTableRefresh nextId="{len(q.columns) + 1}"><queryTableFields count="{len(q.columns)}">{fields}</queryTableFields>'
             '</queryTableRefresh></queryTable>')
@@ -143,9 +143,8 @@ def add_queries(path: Path, queries: list[Query]) -> None:
     for n in text:
         if n.startswith("xl/worksheets/sheet"):         # a formula that shows nothing holds text, not a number
             text[n] = re.sub(r'<c (r="[A-Z]+\d+"(?: s="\d+")?)>(<f>[^<]*</f>)<v></v></c>', r'<c \1 t="str">\2<v></v></c>', text[n])
-    # A season without a value is a gap in the chart, not a zero
-    text["xl/charts/chart1.xml"] = _once(text["xl/charts/chart1.xml"], '<c:plotVisOnly val="1"/>',
-                                         '<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/>')
+        if n.startswith("xl/charts/chart"):             # a missing value is a gap in the line, not a zero
+            text[n] = _once(text[n], '<c:plotVisOnly val="1"/>', '<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/>')
 
     text["xl/connections.xml"] = f'{XML}<connections xmlns="{MAIN}">{"".join(connections)}</connections>'
     types.append(("/xl/connections.xml", CT + "spreadsheetml.connections+xml"))

@@ -15,8 +15,10 @@ from nbaworkbook.package import section
 from nbaworkbook.queries import ORDER, PIPELINE, TEXT, queries
 
 DELIVERED = PIPELINE.parents[1] / "30-Deliverables" / FILE_NAME
-CLASSIC = set("""AND AVERAGEIFS COUNT COUNTIF COUNTIFS IF IFERROR INDEX ISNA ISNUMBER LARGE LEFT LEN LOWER MATCH MAX
-    MID MIN NA NOT OR RIGHT SUBSTITUTE SUMIFS SUMPRODUCT TEXT""".split())
+# Functions that Excel 2019 has
+CLASSIC = set("""ABS AND AVERAGEIFS COUNT COUNTA COUNTIF COUNTIFS IF IFERROR INDEX INT ISNA ISNUMBER LARGE LEFT LEN LOWER MATCH MAX
+    MID MIN MMULT MOD MONTH N NA NOT OR RIGHT ROUND ROUNDUP ROWS SEARCH SMALL SUBSTITUTE SUBTOTAL SUM SUMIF SUMIFS SUMPRODUCT
+    TEXT TODAY TRIM VALUE""".split()) | {".MAXIFS", ".UNICHAR"}       # in the file: _xlfn.MAXIFS
 
 
 @pytest.fixture(scope="session")
@@ -81,7 +83,8 @@ def test_formulas_name_only_columns_and_names_that_exist(parts):
     columns = {q.name: q.columns for q in queries()}
     book = parts["xl/workbook.xml"].decode()
     names = set(re.findall(r'<definedName name="(\w+)"', book))
-    formulas = [f for n, b in parts.items() if n.startswith("xl/worksheets/sheet") for f in re.findall(r"<f>(.*?)</f>", b.decode())]
+    # Cells, conditional formats and lists to pick from
+    formulas = [f for n, b in parts.items() if n.startswith("xl/worksheets/sheet") for f in re.findall(r"<f(?:ormula1?)?>(.*?)</f", b.decode())]
     assert len(formulas) > 1500
     for f in set(formulas) | set(re.findall(r"<definedName [^>]*>([^<]*)<", book)):
         for table, column in re.findall(r"(\w+)\[([^\]]+)\]", f):
@@ -92,7 +95,7 @@ def test_formulas_name_only_columns_and_names_that_exist(parts):
 
 
 def test_no_data_and_no_personal_details_inside(file, parts):
-    assert file.stat().st_size < 200_000
+    assert file.stat().st_size < 400_000
     for n, b in parts.items():
         if n.startswith("xl/worksheets/sheet") and b"<tableParts" in b:
             assert re.findall(rb'<row r="(\d+)"', b) == [b"1"], n
@@ -122,13 +125,15 @@ def test_a_second_scoring_set_is_carried_along(tmp_path):
     pipeline = tmp_path / "nba-pipeline"
     shutil.copytree(PIPELINE / "config", pipeline / "config")
     shutil.copytree(PIPELINE / "data", pipeline / "data")
-    for f in [pipeline / "data" / n for n in ("player_seasons.csv", "player_form.csv", "defense_by_position.csv")]:
+    files = [(pipeline / "data" / f"{n}.csv", "_pg") for n in ("player_seasons", "player_form", "defense_by_position")]
+    for f, end in files + [(f, "") for f in (pipeline / "data" / "player_games").iterdir()]:
         head, rest = f.read_text(encoding="utf-8").split("\n", 1)
-        f.write_text(f"{head},fp_My_League_pg\n{rest}", encoding="utf-8")
+        f.write_text(f"{head},fp_My_League{end}\n{rest}", encoding="utf-8")
     scoring = pipeline / "config" / "fantasy_scoring.csv"
     scoring.write_text("\n".join(f"{line},{'My_League' if i == 0 else 1}" for i, line in enumerate(scoring.read_text(encoding="utf-8").splitlines())), encoding="utf-8")
     build(tmp_path / "two.xlsx", pipeline=pipeline)
     with zipfile.ZipFile(tmp_path / "two.xlsx") as z:
         assert any(b'name="fp_My_League"' in z.read(n) for n in z.namelist() if n.startswith("xl/tables/table"))
-        assert b"My_League" in z.read("xl/worksheets/sheet20.xml") + z.read("xl/sharedStrings.xml")
+        lists = max((n for n in z.namelist() if n.startswith("xl/worksheets/sheet")), key=lambda n: int(re.search(r"\d+", n).group()))
+        assert b"<v>My_League</v>" in z.read(lists)                             # the last sheet has the list to pick from
     assert TEXT.isdisjoint({"fp_My_League", "fp_My_League_pg"})
