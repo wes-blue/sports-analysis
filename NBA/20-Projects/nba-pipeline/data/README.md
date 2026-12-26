@@ -6,11 +6,14 @@ Written by the pipeline. Never edit them by hand: the next update replaces them.
 |---|---|
 | `player_seasons.csv` | Player averages, 10 seasons |
 | `player_months/player_months_<season>.csv` | Player averages by month, one file per season |
+| `player_games/player_games_<season>.csv` | Every player's single games, one file per season |
 | `player_form.csv` | This season: last 5, 10 and 20 games, home and away, days of rest |
 | `team_seasons.csv`, `team_months.csv` | Team statistics, 10 seasons |
 | `team_form.csv` | The same splits as `player_form.csv`, for teams |
 | `defense_by_position.csv` | What each team allows to guards, forwards and centers |
 | `upcoming_games.csv` | The next 7 days, with both teams' records, form and rest |
+| `schedule.csv` | All games of this season, played or not |
+| `fantasy_players.csv` | Every player on a roster: team, games missed in a row, and what to expect per game |
 | `seasons.csv`, `teams.csv` | Lists for lookups |
 | `status.csv` | When the data last changed and which day it runs through. A run that finds nothing new leaves it as it is. |
 | `sources.csv` | The source files used |

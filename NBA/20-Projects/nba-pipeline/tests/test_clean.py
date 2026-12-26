@@ -42,6 +42,35 @@ def test_which_games_count(config):
     assert s.problems == []
 
 
+def test_roster(config):
+    row = World.roster_row
+    config.id_fixes.update({"9001": "100", "9002": "9002"})
+    roster = clean.clean_roster([
+        row("5", "9001", "PG", "A. Star "), row("6", "100", "C"),            # the same player twice
+        row("5.0", "9002.0", "PF", "Player 9002"), row("5", "7", "BIG"), row("5", "", "G"), row("5", "0", "G"), row("31", "8", "G"),
+        row("", "11", "G"), row("5", "12.5", "G"), row("5", "nan", "G"), row("inf", "13", "G")], config)
+    assert roster == {"100": clean.RosterPlayer("A. Star", "G", "5"), "9002": clean.RosterPlayer("Player 9002", "F", "5"),
+                      "7": clean.RosterPlayer("Player 7", "", "5")}
+
+
+@pytest.mark.parametrize("sizes, moved, problem", [
+    ({}, 0, ""), ({3: 10, 4: 25}, 0, ""), ({}, 6, ""),
+    ({3: 9}, 0, "lists 9 players for C, not 10 to 25"), ({4: 26}, 0, "lists 26 players for D, not 10 to 25"),
+    ({3: 9, 4: 26, 5: 0}, 0, "lists 9 players for C, not 10 to 25 (and 2 more teams are wrong)"),
+    ({}, 7, "has fewer than half of its players on the team of their latest game"),
+])
+def test_which_roster_counts(sizes, moved, problem):
+    """Twelve of the players have played this season, and `moved` of them for another team."""
+    roster = {str(100 * t + i): clean.RosterPlayer("X", "G", str(t)) for t in range(1, 31) for i in range(sizes.get(t, 15))}
+    latest = {str(101 + i): "2" if i < moved else "1" for i in range(12)} | {"9999": "7"}
+    assert clean.roster_problem(roster, latest, {"3": "C", "4": "D"}) == problem
+
+
+def test_a_roster_counts_when_nobody_has_played():
+    roster = {str(100 * t + i): clean.RosterPlayer("X", "G", str(t)) for t in range(1, 31) for i in range(15)}
+    assert clean.roster_problem(roster, {}, {}) == ""
+
+
 def test_unknown_season_type_stops(config):
     w = World(2027, days=1)
     w.game()["season_type"] = "9"

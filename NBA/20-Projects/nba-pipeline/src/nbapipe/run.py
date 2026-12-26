@@ -49,6 +49,10 @@ class Built:
     no_position: int
     games_then: dict[str, int]         # games per team up to the date of the last update
     games_left: int                    # games of the schedule from today on
+    names: dict[str, str]              # player ID -> the spelling in the latest game
+    team_names: dict[str, tuple[str, str]]
+    players: dict[str, tab.PlayerSeason] = field(default_factory=dict)       # this season and last season only
+    team_days: dict[str, list[str]] = field(default_factory=dict)
 
 
 def run(options: Options) -> Result:
@@ -60,9 +64,9 @@ def run(options: Options) -> Result:
         return _Update(options, raw, staged).run()
 
 
-def build_season(season: int, raw_dir: Path, config: settings.Config, current: bool, today: date,
+def build_season(season: int, raw_dir: Path, config: settings.Config, current: int, today: date,
                  last_update: str) -> Built:
-    rows = {kind: source.read(kind, season, raw_dir) for kind in settings.SOURCES}
+    rows = {kind: source.read(kind, season, raw_dir) for kind in settings.SEASON_SOURCES}
     s = clean.clean_season(season, rows["nba_schedule"], rows["player_box"], rows["team_box"], config)
     if not s.games:
         raise source.SourceError(f"{season} has no final games")
@@ -72,21 +76,26 @@ def build_season(season: int, raw_dir: Path, config: settings.Config, current: b
         "team_seasons": tab.team_rows(s, monthly=False),
         "team_months": tab.team_rows(s, monthly=True),
         "defense_by_position": tab.defense_rows(s, config.scoring),
-        "seasons": [[str(season), settings.season_label(season), str(int(current)),
+        "player_games": tab.player_game_rows(s, config.scoring),
+        "seasons": [[str(season), settings.season_label(season), str(int(season == current)),
                      s.games[0].day.isoformat(), s.games[-1].day.isoformat(), str(len(s.games)),
                      publish.file_for("player_months", str(season)), settings.source_url("player_box", season)]],
     }
-    if current:
+    if season == current:
         out["player_form"] = tab.player_form_rows(s, config.scoring)
         out["team_form"] = tab.team_form_rows(s)
         out["upcoming_games"] = tab.upcoming_rows(s.games, s.scheduled, s.teams, s.team_names, today)
+        out["schedule"] = tab.schedule_rows(season, s.games + s.scheduled, s.team_names)
         out["teams"] = [[t, *n] for t, n in s.team_names.items()]
     overdue = [clean.Problem(season, g.game_id, g.day.isoformat(),
                              " at ".join(s.team_names[t][0] for t in reversed(g.ids)), "no result",
                              "the game should be over") for g in s.scheduled if g.day <= today - timedelta(days=2)]
-    return Built(season, out, s.problems + overdue, len(s.players), sum(not p.position for p in s.players),
-                 Counter(t for g in s.games if g.day.isoformat() <= last_update for t in g.ids),
-                 sum(g.day >= today for g in s.scheduled))
+    built = Built(season, out, s.problems + overdue, len(s.players), sum(not p.position for p in s.players),
+                  Counter(t for g in s.games if g.day.isoformat() <= last_update for t in g.ids),
+                  sum(g.day >= today for g in s.scheduled), {p.player_id: p.name for p in s.players}, s.team_names)
+    if season >= current - 1:
+        built.players, built.team_days = tab.player_seasons(s), tab.regular_days(s)
+    return built
 
 
 class _Update:
@@ -94,7 +103,8 @@ class _Update:
         self.o, self.raw, self.staged = options, raw, staged
         self.config = settings.load_config(options.config_dir)
         self.columns = settings.table_columns(list(self.config.scoring))
-        self.published = publish.read_published(options.data_dir, self.columns)
+        self.published = publish.read_published(options.data_dir, self.columns,
+                                                ("status", "team_seasons", "player_seasons"))
         status = (self.published.get("status") or [{}])[0]
         self.last_update, self.published_season = status.get("data_through", ""), status.get("current_season", "")
         self.checks = chk.Checks()
@@ -112,7 +122,7 @@ class _Update:
         seasons = list(range(current - settings.SEASONS_KEPT + 1, current + 1))
         with ThreadPoolExecutor(4) as pool:
             list(pool.map(lambda t: self._fetch(*t), [
-                (k, s) for s in seasons for k in settings.SOURCES if (s, k) not in self.files]))
+                (k, s) for s in seasons for k in settings.SEASON_SOURCES if (s, k) not in self.files]))
         tables = self._calculate(seasons, current)
 
         chk.check_tables(self.checks, self.columns, tables)
@@ -148,7 +158,7 @@ class _Update:
 
     def _find_current_season(self) -> int:
         """The newest season with a final game. Before its first game, a new season only
-        supplies the list of upcoming games."""
+        supplies the schedule, the upcoming games and the rosters."""
         newest = settings.newest_possible_season(self.o.today)
         self.next_schedule: list[clean.Game] = []
         self.next_names: dict[str, tuple[str, str]] = {}
@@ -171,12 +181,34 @@ class _Update:
         del self.files[newest, "nba_schedule"]
         return newest - 1
 
+    def _find_roster(self, now: Built) -> dict[str, clean.RosterPlayer] | None:
+        """Who is on which team now: from the coming season's file while the schedule holds that season,
+        otherwise from this season's. Never holds the update: None when neither counts."""
+        latest_team = {pid: p.team_id for pid, p in now.players.items()}
+        abbr = {t: n[0] for t, n in now.team_names.items()}
+        for season in (now.season + 1, now.season) if self.next_schedule else (now.season,):
+            try:
+                self._fetch("rosters", season)
+                roster = clean.clean_roster(source.read("rosters", season, self.raw), self.config)
+                problem = clean.roster_problem(roster, latest_team, abbr)
+                if problem:
+                    raise source.SourceError(f"{settings.source_name('rosters', season)} {problem}")
+                return roster
+            except source.SourceError as e:
+                self.files.pop((season, "rosters"), None)
+                if season == now.season:
+                    self.checks.alerts.append(f"No roster file can be used: {e}. Until it is back, fantasy_players.csv has "
+                                              "only players with a game this season, on the team of their latest game.")
+                elif not isinstance(e, source.NotPublished):
+                    self.checks.alerts.append(f"The rosters of {settings.season_label(season)} cannot be used yet: {e}")
+        return None
+
     # -- tables ----------------------------------------------------------------------------------
 
     def _calculate(self, seasons: list[int], current: int) -> dict[str, list[list[str]]]:
         with ProcessPoolExecutor() as pool:
             parts = list(pool.map(build_season, seasons, *zip(*[
-                (self.raw, self.config, s == current, self.o.today, self.last_update) for s in seasons])))
+                (self.raw, self.config, current, self.o.today, self.last_update) for s in seasons])))
         self.games_then = {str(part.season): part.games_then for part in parts} if self.last_update else {}
         tables: dict[str, list[list[str]]] = {t: [] for t in self.columns}
         for part in parts:
@@ -192,10 +224,16 @@ class _Update:
         self._no_games_left(parts[-1])
         tables["known_gaps"] = self._known_gaps(parts, last_day)
         self._second_ids(tables["player_seasons"], str(current))
-        self._one_name_per_player(tables)
+        names = {pid: name for part in parts for pid, name in part.names.items()}        # the latest season wins
+        self._one_name_per_player(tables, names)
+        now, before = parts[-1], parts[-2]
+        tables["fantasy_players"] = tab.fantasy_player_rows(
+            current, now.players, before.players, None if self.next_schedule else now.team_days,
+            self._find_roster(now), names, {t: n[0] for t, n in now.team_names.items()})
         if self.next_schedule:
             tables["upcoming_games"] = tab.upcoming_rows([], self.next_schedule, [], self.next_names, self.o.today)
-        tables["sources"] = [self.files[s, k].row() for s in seasons for k in settings.SOURCES]
+            tables["schedule"] = tab.schedule_rows(current + 1, self.next_schedule, self.next_names)
+        tables["sources"] = [f.row() for f in self.files.values()]
         # A failed check means this row is never published, so it can state that all checks passed.
         tables["status"] = [[datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), last_day, str(current),
                              VERSION, str(len(chk.NAMES)), str(len(tables["known_gaps"]))]]
@@ -266,19 +304,11 @@ class _Update:
                 f"Fixed at the source, can leave known_source_errors.csv: {k['game_id']} {k['teams']} {k['problem']}")
         return [list(r) for r in dict.fromkeys(map(tuple, rows))]
 
-    def _one_name_per_player(self, tables: dict[str, list[list[str]]]) -> None:
-        latest: dict[str, tuple[tuple[int, int], str]] = {}
-        cols = self.columns["player_seasons"]
-        pid, name, kind = cols.index("player_id"), cols.index("player"), cols.index("season_type")
-        order = {"REG": 0, "CUP": 1, "PLAYIN": 2, "POST": 3}
-        for r in tables["player_seasons"]:
-            when = (int(r[0]), order[r[kind]])
-            if r[pid] not in latest or when > latest[r[pid]][0]:
-                latest[r[pid]] = (when, r[name])
-        for table in ("player_seasons", "player_months", "player_form"):
+    def _one_name_per_player(self, tables: dict[str, list[list[str]]], names: dict[str, str]) -> None:
+        for table in ("player_seasons", "player_months", "player_form", "player_games"):
             pid, name = self.columns[table].index("player_id"), self.columns[table].index("player")
             for r in tables[table]:
-                r[name] = latest[r[pid]][1]
+                r[name] = names[r[pid]]
 
     def _second_method(self, seasons: list[int]) -> None:
         """Compare every row with separately written code."""

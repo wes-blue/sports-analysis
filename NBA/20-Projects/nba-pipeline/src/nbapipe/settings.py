@@ -14,11 +14,14 @@ SOURCES = {  # kind -> (release, file name)
     "player_box": ("espn_nba_player_boxscores", "player_box_{season}.csv"),
     "team_box": ("espn_nba_team_boxscores", "team_box_{season}.csv"),
     "nba_schedule": ("espn_nba_schedules", "nba_schedule_{season}.csv"),
+    "rosters": ("espn_nba_rosters", "rosters_{season}.csv"),
 }
+SEASON_SOURCES = ("player_box", "team_box", "nba_schedule")      # needed for every season; of the rosters only one
 TEAM_IDS = range(1, 31)          # real NBA teams; every exhibition team is outside this range
 UNMARKED_SEASON = 2024           # the source left out the did-not-play mark for many players on the bench
 NO_EXTRAS_SEASON = 2018          # the source has no paint, fast-break or turnover points for 2017-18
 UPCOMING_DAYS = 7
+ROSTER_SIZE = (10, 25)           # a roster file with fewer or more players for any team is not used
 
 # How many games may have a source error that nobody has listed yet, on one date and in total. Up to
 # this many are published with an alert, more stop the update (PLAN.md 2D).
@@ -78,6 +81,7 @@ REQUIRED_COLUMNS = {
         "game_date game_date_time home_id home_abbreviation home_display_name home_score away_id "
         "away_abbreviation away_display_name away_score"
     ).split(),
+    "rosters": "team_id athlete_id display_name position_abbreviation".split(),
 }
 
 # ---- columns -----------------------------------------------------------------------------------
@@ -107,12 +111,26 @@ UPCOMING = (
     "home_wins home_losses away_wins away_losses".split()
     + ["home_" + c for c in _FORM] + ["away_" + c for c in _FORM] + ["home_rest_days", "away_rest_days"]
 )
+GAME_STATS = "min pts reb ast fg3m stl blk tov oreb dreb pf plus_minus fgm fga fg3a ftm fta".split()
+PLAYER_GAME = (
+    "season season_type game_id game_date game_no player_id player position team_id team home_away "
+    "opponent_id opponent team_score opponent_score starter"
+).split() + GAME_STATS
+SCHEDULE = (
+    "season season_type game_id game_date tipoff_et neutral_site home_team_id home_team away_team_id away_team "
+    "final home_score away_score"
+).split()
+MIX_STATS = [c for c in GAME_STATS if c != "plus_minus"] + ["dd", "td"]
+FANTASY_PLAYER = (
+    "season player_id player position team_id team games last_game_date missed last_season_games"
+).split() + ["mix_" + c for c in MIX_STATS]
 KNOWN_ERRORS = ["season", "game_id", "game_date", "teams", "problem", "effect"]
 
 
 def table_columns(scoring_sets: list[str]) -> dict[str, list[str]]:
     """Header of every published table; fantasy columns depend on the scoring file."""
-    fantasy = [f"fp_{name}_pg" for name in scoring_sets]
+    game_fantasy = [f"fp_{name}" for name in scoring_sets]
+    fantasy = [f"{c}_pg" for c in game_fantasy]
     return {
         "player_seasons": _SEASON + _PLAYER + ["is_total"] + PLAYER_STATS + fantasy,
         "player_months": _SEASON + _MONTH + _PLAYER + ["is_total"] + PLAYER_STATS + fantasy,
@@ -121,7 +139,10 @@ def table_columns(scoring_sets: list[str]) -> dict[str, list[str]]:
         "team_months": _SEASON + _MONTH + ["team_id", "team"] + TEAM_STATS,
         "team_form": _SEASON[:2] + ["team_id", "team", "last_game_date", "split"] + TEAM_STATS,
         "defense_by_position": _SEASON + ["team_id", "team", "position"] + DEFENSE_STATS + fantasy,
+        "player_games": PLAYER_GAME + game_fantasy,
         "upcoming_games": UPCOMING,
+        "schedule": SCHEDULE,
+        "fantasy_players": FANTASY_PLAYER,
         "seasons": ("season season_label is_current first_game_date last_game_date games "
                     "player_months_file player_box_url").split(),
         "teams": ["team_id", "team", "team_name"],

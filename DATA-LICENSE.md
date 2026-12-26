@@ -49,7 +49,7 @@ The files in `NBA/20-Projects/nba-pipeline/data/` are calculated from [SportsDat
 
 The CC BY 4.0 licence covers SportsDataverse's compilation. It does not override the terms of the original provider, ESPN. SportsDataverse's [statement on data use](https://github.com/sportsdataverse/sportsdataverse-data/blob/main/DATA-USE.md) says more.
 
-The changes are selection, cleaning, calculated averages and fantasy points. Raw files are linked to, not copied.
+The changes are selection, cleaning, corrections, calculated averages and fantasy points. The files in `player_games/` hold cleaned statistics of single games. The source's own files are linked to, not copied.
 
 These files are shared under CC BY 4.0. The MIT licence of the code does not cover them, neither here nor inside a workbook that has loaded them.
 

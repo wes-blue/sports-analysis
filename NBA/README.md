@@ -32,7 +32,9 @@ If a message about privacy or `Formula.Firewall` keeps coming back: **Data**, **
 - Player statistics by season and by month, and recent form
 - Team statistics, pace and recent form
 - What each team allows to guards, forwards and centers
-- Upcoming games
+- Every player's single games, ten seasons
+- This season's full schedule, and the upcoming games
+- Every team's current players, with what to expect per game and games missed in a row
 - Fantasy points, scored with a [file of scoring values](20-Projects/nba-pipeline/config/fantasy_scoring.csv)
 - Ten seasons: 2017-18 to 2026-27 today, moving forward one season each October
 

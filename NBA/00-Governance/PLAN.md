@@ -116,7 +116,7 @@ Uses the data that is already published. All sheets stay.
 - Blue bands on every other row, thin lines between rows, and a darker line and tint where a new player or team starts. They adjust when a sheet is sorted or filtered.
 
 **6B. Matchup: who has the edge**
-- One line per statistic, from most to least important: the away team's offense against the home team's defense, and the reverse, with both ranks and a bar towards the team that has the edge.
+- One line per statistic with both teams' figures and ranks, and a bar towards the better team that shows by how many places. A summary on top counts the edges and names the biggest.
 - The full figures move below, so nothing is lost.
 
 **6C. Trends, first half**
@@ -131,7 +131,7 @@ Uses the data that is already published. All sheets stay.
 ## Stage 7. Props and Fantasy (workbook 1.001.00)
 
 **7A. New data files**
-- `player_games`: every player's statistics per game, one file per season. A finished season's file does not change again.
+- `player_games`: every player's statistics per game, one file per season.
 - `schedule`: every game of the season. `fantasy_players`: every player's current team, position, form, averages and games missed in a row.
 - The same checks and second calculation as for the other tables. The workbook's game log then reads these files instead of the source's, so the rules and scoring live in one place.
 

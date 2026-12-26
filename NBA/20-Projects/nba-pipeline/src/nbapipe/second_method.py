@@ -11,6 +11,7 @@ import csv
 import datetime as dt
 import random
 import sqlite3
+from collections import Counter
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -23,6 +24,9 @@ UNREADABLE = (ValueError, OverflowError)
 POSITIONS = {"G": "G", "PG": "G", "SG": "G", "F": "F", "SF": "F", "PF": "F", "C": "C"}
 NO_RESULT = ("POSTPONED", "CANCEL", "SUSPEND", "FORFEIT")
 LAST_N = {"LAST5": 5, "LAST10": 10, "LAST20": 20}
+MIN_LAST_SEASON = 10  # games a player needs in last season for it to count in the mix
+LAST_SEASON_WEIGHT = 10  # games it then counts as
+ROSTER_SIZES = range(10, 26)  # players per team; with fewer or more, the file is wrong
 CONFIG_COLS = "stat meaning second_id player_id game_id game_date played".split()
 
 # Our name -> source column, for statistics present in both box score files.
@@ -66,6 +70,22 @@ UPCOMING_COLS = [
     *(f"{s}_last10_{c}" for s in ("home", "away") for c in ("wins", "games", "net_rtg")),
     "home_rest_days", "away_rest_days",
 ]
+GAME_STATS = ("min pts reb ast fg3m stl blk tov oreb dreb pf plus_minus "
+              "fgm fga fg3a ftm fta").split()
+GAME_COLS = [
+    *"season season_type game_id game_date game_no player_id player position".split(),
+    *"team_id team home_away opponent_id opponent team_score opponent_score starter".split(),
+    *GAME_STATS,
+]
+SCHEDULE_COLS = (
+    "season season_type game_id game_date tipoff_et neutral_site "
+    "home_team_id home_team away_team_id away_team final home_score away_score"
+).split()
+MIX_STATS = [*(c for c in GAME_STATS if c != "plus_minus"), "dd", "td"]
+FANTASY_COLS = [
+    *"season player_id player position team_id team".split(),
+    *"games last_game_date missed last_season_games".split(), *("mix_" + c for c in MIX_STATS),
+]
 KEYS = {
     "player_seasons": ["season", "season_type", "player_id", "team_id"],
     "player_months": ["season", "season_type", "year_month", "player_id", "team_id"],
@@ -75,7 +95,12 @@ KEYS = {
     "team_form": ["season", "team_id", "split"],
     "defense_by_position": ["season", "season_type", "team_id", "position"],
     "upcoming_games": ["game_id"],
+    "player_games": ["game_id", "player_id"],
+    "schedule": ["game_id"],
+    "fantasy_players": ["player_id"],
 }
+SORTED = ("player_games", "schedule", "fantasy_players")  # tables with a promised row order
+ONE_SEASON = ("player_form", "team_form", "upcoming_games", *SORTED)
 
 
 def table_columns(table: str, scoring: list[str]) -> list[str]:
@@ -94,6 +119,9 @@ def table_columns(table: str, scoring: list[str]) -> list[str]:
         "team_form": [*SEASON_COLS, *team, "last_game_date", "split", *TEAM_STATS],
         "defense_by_position": [*season_type, *team, "position", *DEFENSE_STATS, *fantasy],
         "upcoming_games": UPCOMING_COLS,
+        "player_games": [*GAME_COLS, *(f"fp_{name}" for name in scoring)],
+        "schedule": SCHEDULE_COLS,
+        "fantasy_players": FANTASY_COLS,
     }[table]
 
 
@@ -192,6 +220,51 @@ def read_line_fixes(config_dir: Path) -> dict[tuple[str, str], bool]:
     """(Game ID, player ID) -> whether the player played, whatever the source says."""
     return {(r["game_id"], r["player_id"]): {"0": False, "1": True}[r["played"]]
             for r in read_optional(config_dir / "player_line_fixes.csv")}
+
+
+def read_roster(raw_dir: Path, seasons: list[int], config_dir: Path,
+                latest: dict[int, int]) -> dict[int, tuple] | None:
+    """Player ID -> (team, name, position), from the first of the seasons' files that counts.
+
+    One counts when every team has a full roster and at least half of the players in `latest`,
+    the teams of the latest games, are still on that team. None when no file does.
+    """
+    fixes = read_id_fixes(config_dir)
+    columns = ["athlete_id", "team_id", "display_name", "position_abbreviation"]
+    for season in seasons:
+        roster = {}
+        try:
+            for pid, team, name, position in read_columns(raw_dir / f"rosters_{season}.csv",
+                                                          columns):
+                pid, team = whole_or_none(pid), whole_or_none(team)
+                if pid and team in range(1, 31):
+                    pid = int(fixes.get(str(pid), pid))
+                    roster.setdefault(pid, (team, name, POSITIONS.get(position.upper())))
+        except READ_ERRORS:
+            continue
+        sizes = Counter(team for team, _, _ in roster.values())
+        stayed = [team == latest[pid] for pid, (team, _, _) in roster.items() if pid in latest]
+        if (all(sizes[team] in ROSTER_SIZES for team in range(1, 31))
+                and 2 * sum(stayed) >= len(stayed)):
+            return roster
+    return None
+
+
+def read_names(path: Path, book: Season) -> dict[int, str]:
+    """The name each player must have, in every table.
+
+    It is recalculated for the players whose last season is this one. The others' comes from
+    player_seasons.csv, where the check of their own last season covers it.
+    """
+    try:
+        rows = [(int(r["player_id"]), int(r["season"]), r["player"]) for r in read_csv(path)]
+    except READ_ERRORS:
+        return {}  # compare() reports the file
+    own, latest = book.names(), {}
+    for pid, season, name in rows:
+        latest[pid] = max(latest.get(pid, (0, "")), (season, name))
+    return {pid: own.get(pid, name) if season == book.season else name
+            for pid, (season, name) in latest.items()}
 
 
 # ---------------------------------------------------------------- one season in SQLite
@@ -444,6 +517,21 @@ def positions(db: sqlite3.Connection, keys: list[str], where: str = "1") -> dict
     return {tuple(r)[:len(keys)]: r["pos"] for r in db.execute(query)}
 
 
+def mix(now, latest, before) -> dict:
+    """What to expect per game, from totals of this season, its last 10 games and last season."""
+    if before and before["n"] < MIN_LAST_SEASON:
+        before = None
+    out = {}
+    for c in MIX_STATS:
+        value = ratio(before[c], before["n"]) if before else None
+        if now:
+            extra = LAST_SEASON_WEIGHT if before else 0
+            average = (now[c] + extra * (value or 0)) / (now["n"] + extra)
+            value = 0.7 * average + 0.3 * latest[c] / latest["n"]
+        out["mix_" + c] = value
+    return out
+
+
 def split_filters() -> dict[str, str]:
     return {"SEASON": "1", **{s: f"recency <= {n}" for s, n in LAST_N.items()},
             "HOME": "site = 'HOME'", "AWAY": "site = 'AWAY'",
@@ -454,7 +542,7 @@ class Season:
     """One season's raw files, and the tables recalculated from them."""
 
     def __init__(self, season: int, raw_dir: Path, config_dir: Path,
-                 schedule_only: bool = False):
+                 schedule_only: bool = False, without_teams: bool = False):
         self.season = season
         self.scoring = read_scoring(config_dir)
         self.db = sqlite3.connect(":memory:")
@@ -465,6 +553,7 @@ class Season:
         if not schedule_only:
             load_players(self.db, raw_dir / f"player_box_{season}.csv", season,
                          read_id_fixes(config_dir), read_line_fixes(config_dir))
+        if not schedule_only and not without_teams:
             load_teams(self.db, raw_dir / f"team_box_{season}.csv", season)
 
     def close(self) -> None:
@@ -473,6 +562,9 @@ class Season:
     def names(self) -> dict[int, str]:
         """Each player's spelling in the latest game played."""
         return dict(self.db.execute("SELECT pid, name FROM pg WHERE recency = 1").fetchall())
+
+    def latest_teams(self) -> dict[int, int]:
+        return dict(self.db.execute("SELECT pid, team FROM pg WHERE recency = 1").fetchall())
 
     def _row(self, **columns) -> dict:
         row = {"season": self.season, "season_label": label(self.season), **columns}
@@ -583,6 +675,70 @@ class Season:
             out.append(row)
         return out
 
+    def player_games(self) -> list[dict]:
+        out = []
+        for r in self.db.execute("""
+                SELECT p.*, p.pm AS plus_minus, t.pts AS scored, t.opp_pts AS allowed,
+                       ROW_NUMBER() OVER (PARTITION BY p.pid ORDER BY p.seq) AS game_no
+                FROM pg p JOIN tg t ON t.gid = p.gid AND t.team = p.team
+                ORDER BY p.date, p.gid, p.team, p.pid"""):
+            row = {"season": self.season, "season_type": r["kind"], "game_id": r["gid"],
+                   "game_date": r["date"], "game_no": r["game_no"], "player_id": r["pid"],
+                   "position": r["pos"], "team_id": r["team"], "team": self.teams[r["team"]],
+                   "home_away": r["site"] or "NEUTRAL", "opponent_id": r["opp"],
+                   "opponent": self.teams[r["opp"]], "team_score": r["scored"],
+                   "opponent_score": r["allowed"], "starter": r["starter"]}
+            row |= {c: r[c] for c in GAME_STATS}
+            row |= {f"fp_{name}": float(sum(v * r[s] for s, v in values.items()))
+                    for name, values in self.scoring.items()}
+            out.append(row)
+        return out
+
+    def schedule(self) -> list[dict]:
+        return [{"season": self.season, "season_type": g["kind"], "game_id": g["gid"],
+                 "game_date": g["date"], "tipoff_et": g["tip"], "neutral_site": g["neutral"],
+                 "home_team_id": g["home"], "home_team": self.teams[g["home"]],
+                 "away_team_id": g["away"], "away_team": self.teams[g["away"]],
+                 "final": g["final"], "home_score": g["hs"], "away_score": g["aws"]}
+                for g in self.db.execute("SELECT * FROM games ORDER BY date, tip, gid")]
+
+    def regular_totals(self, last: int = 1000) -> dict[int, sqlite3.Row]:
+        """Each player's totals over the latest regular-season games."""
+        games = """(SELECT *, ROW_NUMBER() OVER (PARTITION BY pid ORDER BY seq DESC) AS place
+                    FROM pg WHERE kind = 'REG')"""
+        return {t["pid"]: t
+                for t in grouped(self.db, PLAYER_SQL, games, ["pid"], f"place <= {last}")}
+
+    def fantasy(self, before: Season | None, roster: dict[int, tuple] | None,
+                coming: bool = False) -> list[dict]:
+        """`before` is last season; without a roster each player has the latest game's team.
+
+        `coming`: schedule.csv already holds the next season, so nobody is missing games.
+        """
+        now, latest = self.regular_totals(), self.regular_totals(10)
+        old = before.regular_totals() if before else {}
+        teams = self.latest_teams()
+        dates = dict(self.db.execute(
+            "SELECT pid, MAX(date) FROM pg WHERE kind = 'REG' GROUP BY pid").fetchall())
+        played = self.db.execute("SELECT DISTINCT team, date FROM tg WHERE kind = 'REG' "
+                                 "AND gid IN (SELECT gid FROM pg)").fetchall()
+        listed = positions(self.db, ["pid"])
+        if roster is None:
+            roster = {pid: (team, None, None) for pid, team in teams.items()}
+        out = []
+        for pid in sorted(teams.keys() | roster.keys()):
+            team, name, position = roster.get(pid, (None, None, None))
+            date = dates.get(pid)
+            missed = sum(t == team and d > (date or "") for t, d in played)
+            out.append({"season": self.season, "player_id": pid, "player": name,
+                        "position": listed.get((pid,)) if pid in teams else position,
+                        "team_id": team, "team": self.teams.get(team),
+                        "games": now[pid]["n"] if pid in now else 0, "last_game_date": date,
+                        "missed": missed if team and not coming else None,
+                        "last_season_games": old[pid]["n"] if pid in old else 0,
+                        **mix(now.get(pid), latest.get(pid), old.get(pid))})
+        return out
+
 
 # ---------------------------------------------------------------- comparison
 
@@ -599,7 +755,7 @@ def difference(column: str, published: str, expected) -> str | None:
         return f"is {published!r}, expected {expected:.6g}"
     if isinstance(expected, int):
         return None if value == expected else f"is {published!r}, expected {expected}"
-    places = 4 if column.endswith(("_pct", "_rate")) else 2
+    places = 3 if column.startswith("mix_") else 4 if column.endswith(("_pct", "_rate")) else 2
     allowed = 0.5 * 10 ** -places + 1e-9
     if column.startswith("margin") or "net_rtg" in column:
         allowed *= 2  # may be the difference of two rounded figures
@@ -658,13 +814,19 @@ def compare(table: str, path: Path, expected: list[dict], season: int | None, sc
         if group:
             examples = "; ".join(repr(" ".join(k)) for k in sorted(group)[:5])
             problems.append(f"{where}: {len(group)} rows {text}, such as {examples}")
+    if table in SORTED:
+        found, stated = [k for k in published if k in wanted], [k for k in wanted if k in published]
+        if wrong := next((f"{' '.join(a)}, expected {' '.join(b)}"
+                          for a, b in zip(found, stated) if a != b), None):
+            problems.append(f"{where}: rows not in the stated order, first at {wrong}")
 
+    shown = [c for c in columns if c in header]
     for key in choose(sorted(wanted.keys() & published.keys()), table, sample, rng):
         want = dict(wanted[key])
         if want.get("player_id") in names:
             want["player"] = names[want["player_id"]]
-        for column in columns:
-            if column in header and column in want:
+        for column in shown:
+            if column in want:
                 if reason := difference(column, published[key][column] or "", want[column]):
                     problems.append(f"{where}: {' '.join(key)}: {column} {reason}")
     return problems
@@ -677,47 +839,54 @@ def verify(raw_dir: Path, data_dir: Path, config_dir: Path, seasons: list[int],
     rng = random.Random(seed)
     problems: list[str] = []
     try:
-        current = max(int(r["season"]) for r in read_csv(data_dir / "seasons.csv"))
+        covered = {int(r["season"]) for r in read_csv(data_dir / "seasons.csv")}
+        current = max(covered)
         scoring = list(read_scoring(config_dir))
     except READ_ERRORS as error:
         return [f"The second method could not start: {type(error).__name__}: {error}"]
 
-    names: dict[int, str] = {}
-    # The current season comes first: it supplies the player names for the others.
-    for season in sorted(set(seasons), key=lambda s: (s != current, -s)):
+    def load(season: int, **options) -> Season | None:
         try:
-            book = Season(season, raw_dir, config_dir)
+            return Season(season, raw_dir, config_dir, **options)
         except READ_ERRORS as error:
             problems.append(f"{season}: the raw files could not be read: "
                             f"{type(error).__name__}: {error}")
+            return None
+
+    for season in sorted(set(seasons), reverse=True):
+        if not (book := load(season)):
             continue
-        months = data_dir / "player_months" / f"player_months_{season}.csv"
-        tables = [
-            ("player_seasons", data_dir / "player_seasons.csv", book.players(False)),
-            ("player_months", months, book.players(True)),
-            ("team_seasons", data_dir / "team_seasons.csv", book.team_table(False)),
-            ("team_months", data_dir / "team_months.csv", book.team_table(True)),
-            ("defense_by_position", data_dir / "defense_by_position.csv", book.defense()),
-        ]
-        whole_file = {"player_form", "team_form", "upcoming_games"}
+        tables = {
+            "player_seasons": book.players(False), "player_months": book.players(True),
+            "player_games": book.player_games(),
+            "team_seasons": book.team_table(False), "team_months": book.team_table(True),
+            "defense_by_position": book.defense(),
+        }
         if season == current:
-            names = book.names()
-            upcoming = book.upcoming(today)
+            tables |= {"player_form": book.player_form(), "team_form": book.team_form(),
+                       "upcoming_games": book.upcoming(today), "schedule": book.schedule()}
+            rosters, before, coming = [season], None, False
+            # The coming season's file is there from the summer until its first game is final.
             if (raw_dir / f"nba_schedule_{season + 1}.csv").is_file():
-                try:
-                    following = Season(season + 1, raw_dir, config_dir, schedule_only=True)
-                    upcoming += following.upcoming(today)
+                if following := load(season + 1, schedule_only=True):
+                    tables["upcoming_games"] += following.upcoming(today)
+                    if games := following.schedule():
+                        tables["schedule"], coming = games, True
+                        rosters = [season + 1, season]
                     following.close()
-                except READ_ERRORS as error:
-                    problems.append(f"{season + 1}: the schedule could not be read: "
-                                    f"{type(error).__name__}: {error}")
-            tables += [
-                ("player_form", data_dir / "player_form.csv", book.player_form()),
-                ("team_form", data_dir / "team_form.csv", book.team_form()),
-                ("upcoming_games", data_dir / "upcoming_games.csv", upcoming),
-            ]
-        for table, path, expected in tables:
-            problems += compare(table, path, expected, None if table in whole_file else season,
+            if season - 1 in covered:
+                before = load(season - 1, without_teams=True)
+            if before or season - 1 not in covered:
+                roster = read_roster(raw_dir, rosters, config_dir, book.latest_teams())
+                tables["fantasy_players"] = book.fantasy(before, roster, coming)
+            if before:
+                before.close()
+        names = read_names(data_dir / "player_seasons.csv", book)
+        for table, expected in tables.items():
+            path = data_dir / f"{table}.csv"
+            if table in ("player_months", "player_games"):
+                path = data_dir / table / f"{table}_{season}.csv"
+            problems += compare(table, path, expected, None if table in ONE_SEASON else season,
                                 scoring, names, sample, rng)
         book.close()
 

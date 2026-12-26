@@ -11,7 +11,7 @@ import pytest
 from world import World
 
 from nbapipe import __main__ as cli
-from nbapipe import settings, source
+from nbapipe import checks, publish, settings, source
 from nbapipe.run import HELD, NOTHING_NEW, PUBLISHED, Options, run
 
 TODAY = date(2026, 10, 28)
@@ -47,13 +47,17 @@ def snapshot(folder: Path) -> dict[str, bytes]:
 def test_publish_then_nothing_new(options):
     result = run(options)
     assert (result.code, result.checks.lines()) == (PUBLISHED, [f"PASS  {n}" for n in result.checks.failures])
-    expected = {f"{t}.csv" for t in settings.table_columns(["x"]) if t != "player_months"}
-    assert set(snapshot(options.data_dir)) == expected | {
-        "player_months/player_months_2026.csv", "player_months/player_months_2027.csv"}
+    by_season = {"player_months", "player_games"}
+    expected = {f"{t}.csv" for t in settings.table_columns(["x"]) if t not in by_season}
+    assert set(snapshot(options.data_dir)) == expected | {f"{t}/{t}_{s}.csv" for t in by_season for s in (2026, 2027)}
     status = table(options, "status")[0]
     assert (status["data_through"], status["current_season"], status["checks_passed"]) == ("2026-10-26", "2027", "8")
     assert [r["is_current"] for r in table(options, "seasons")] == ["1", "0"]
     assert len(table(options, "upcoming_games")) == 30
+    assert [r["final"] for r in table(options, "schedule")] == ["1"] * 60 + ["0"] * 30
+    assert len(table(options, "fantasy_players")) == 330
+    assert [(r["season"], r["kind"]) for r in table(options, "sources")][:4] == [
+        ("2027", "nba_schedule"), ("2027", "player_box"), ("2027", "rosters"), ("2027", "team_box")]
     before = snapshot(options.data_dir)
     assert run(options).code == NOTHING_NEW
     assert snapshot(options.data_dir) == before
@@ -90,6 +94,8 @@ def test_a_listed_source_error_is_published_as_a_known_gap(options, raw, config_
     assert result.code == PUBLISHED, result.checks.lines()
     assert [(g["game_id"], g["problem"]) for g in table(options, "known_gaps")] == [(gone, "no player statistics")]
     assert any("Fixed at the source" in n for n in result.checks.notes)
+    missed = {r["player_id"]: r["missed"] for r in table(options, "fantasy_players") if r["team_id"] == w.game(-1)["home_id"]}
+    assert sorted(missed.values()) == ["0"] * 8 + ["3"] * 3                 # the bench: 3 of the team's 4 games
 
 
 def test_a_season_that_shrinks_holds_the_update(options, raw):
@@ -118,16 +124,23 @@ def test_before_opening_night(options, raw):
     upcoming = table(options, "upcoming_games")
     assert len(upcoming) == 45
     assert {(r["home_wins"], r["home_last10_games"]) for r in upcoming} == {("0", "")}
+    schedule = table(options, "schedule")
+    assert [r["game_id"] for r in schedule] == [r["game_id"] for r in upcoming]
+    assert {(r["season"], r["final"], r["home_score"], r["away_score"]) for r in schedule} == {("2027", "0", "", "")}
 
 
 def test_a_new_season_moves_the_window(options, raw):
     World(2025).write(raw)
+    for kind in settings.SOURCES:
+        (raw / settings.source_name(kind, 2027)).unlink()
     options.today = date(2026, 6, 30)
     assert run(options).code == PUBLISHED
+    World(2027, scheduled_days=2).write(raw)
     options.today = TODAY
     assert run(options).code == PUBLISHED
     assert [r["season"] for r in table(options, "seasons")] == ["2027", "2026"]
-    assert not (options.data_dir / "player_months" / "player_months_2025.csv").exists()
+    for name in ("player_months", "player_games"):
+        assert {p.name for p in (options.data_dir / name).iterdir()} == {f"{name}_2026.csv", f"{name}_2027.csv"}
 
 
 def test_one_name_per_player(options, raw):
@@ -137,8 +150,170 @@ def test_one_name_per_player(options, raw):
             p["athlete_display_name"] = "New Spelling"
     w.write(raw)
     run(options)
-    for name in ("player_seasons", "player_months/player_months_2026", "player_form"):
+    for name in ("player_seasons", "player_months/player_months_2026", "player_form",
+                 "player_games/player_games_2026", "fantasy_players"):
         assert {r["player"] for r in table(options, name) if r["player_id"] == "100"} == {"New Spelling"}
+
+
+# -- rosters -------------------------------------------------------------------------------------
+
+NO_ROSTER = ("No roster file can be used: {}. Until it is back, fantasy_players.csv has only players with a game "
+             "this season, on the team of their latest game.")
+
+
+def team_of(options, pid="100") -> str:
+    return next(r["team"] for r in table(options, "fantasy_players") if r["player_id"] == pid)
+
+
+def traded(season: int, team: str, **days) -> World:
+    """A season whose roster file has player 100 on another team."""
+    w = World(season, **days)
+    w.rosters[0]["team_id"] = team
+    return w
+
+
+def rotate(rows: list[dict]) -> None:
+    for r in rows:
+        r["team_id"] = str(int(r["team_id"]) % 30 + 1)
+
+
+def break_file(path: Path) -> None:
+    path.write_text(path.read_text().replace("athlete_id", "renamed", 1))
+
+
+def test_the_roster_decides_the_team(options, raw):
+    traded(2027, "7", scheduled_days=2).write(raw)
+    result = run(options)
+    assert (result.code, result.checks.alerts) == (PUBLISHED, []), result.checks.lines()
+    assert team_of(options) == "T7"
+
+
+def test_ids_with_decimals_and_rows_without_a_team_in_the_roster(options, raw):
+    w = traded(2027, "7", scheduled_days=2)
+    w.write(raw)
+    run(options)
+    good = snapshot(options.data_dir)["fantasy_players.csv"]
+    for r in w.rosters:
+        r.update(athlete_id=r["athlete_id"] + ".0", team_id=r["team_id"] + ".0")
+    w.rosters += [w.roster_row("", "5001", "G"), w.roster_row("NA", "5002", "G"), w.roster_row("1", "", "G"),
+                  w.roster_row("31", "5003", "G"), w.roster_row("x", "5004", "G"), w.roster_row("1", "12.5", "G"),
+                  w.roster_row("9", "100", "C")]                            # a second row of player 100
+    w.write(raw)
+    result = run(options)
+    assert (result.code, result.checks.alerts) == (NOTHING_NEW, []), result.checks.lines()
+    assert snapshot(options.data_dir)["fantasy_players.csv"] == good
+
+
+@pytest.mark.parametrize("damage, reason", [
+    (Path.unlink, "is not in the raw folder"),
+    (break_file, "lacks the columns athlete_id"),
+    (lambda path: path.write_text(path.read_text().splitlines()[0]), "is empty"),
+])
+def test_a_missing_or_broken_roster_file_does_not_hold_the_update(options, raw, damage, reason):
+    traded(2027, "7", scheduled_days=2).write(raw)
+    damage(raw / "rosters_2027.csv")
+    result = run(options)
+    assert result.code == PUBLISHED, result.checks.lines()
+    assert result.checks.alerts == [NO_ROSTER.format(f"rosters_2027.csv {reason}")]
+    assert team_of(options) == "T1"
+    assert "rosters" not in {r["kind"] for r in table(options, "sources")}
+
+
+@pytest.mark.parametrize("change, reason", [
+    (lambda w: [r.update(team_id="") for r in w.rosters], "lists 0 players for T1, not 10 to 25 (and 29 more teams are wrong)"),
+    (lambda w: w.rosters.__delitem__(slice(None, None, 2)), "lists 5 players for T1, not 10 to 25 (and 29 more teams are wrong)"),
+    (lambda w: w.rosters.extend(w.roster_row("5", str(6000 + i), "G") for i in range(49)), "lists 60 players for T5, not 10 to 25"),
+    (lambda w: rotate(w.rosters), "has fewer than half of its players on the team of their latest game"),
+])
+def test_a_roster_file_that_cannot_be_right_does_not_count(options, raw, change, reason):
+    w = traded(2027, "7", scheduled_days=2)
+    change(w)
+    w.write(raw)
+    result = run(options)
+    assert result.code == PUBLISHED, result.checks.lines()
+    assert result.checks.alerts == [NO_ROSTER.format(f"rosters_2027.csv {reason}")]
+    players = table(options, "fantasy_players")
+    assert len(players) == 240 and team_of(options) == "T1"                 # only those with a game
+    assert "rosters" not in {r["kind"] for r in table(options, "sources")}
+    assert (raw / "rosters_2027.csv").exists()
+
+
+def test_rosters_before_opening_night(options, raw):
+    """The coming season's file as soon as there is one. Until then this season's, without an alert."""
+    traded(2026, "6").write(raw)
+    coming = traded(2027, "7", days=0, scheduled_days=3)
+    coming.write(raw)
+    World(2025).write(raw)
+    options.today = date(2026, 10, 19)
+    result = run(options)
+    assert (result.code, result.checks.alerts, team_of(options)) == (PUBLISHED, [], "T7"), result.checks.lines()
+    players = table(options, "fantasy_players")
+    assert {(r["season"], r["games"], r["last_season_games"], r["missed"]) for r in players} == {
+        ("2026", "4", "4", ""), ("2026", "0", "0", "")}
+    assert [r["season"] for r in table(options, "sources") if r["kind"] == "rosters"] == ["2027"]
+
+    rotate(coming.rosters)
+    coming.write(raw)
+    result = run(options)
+    assert (result.code, team_of(options)) == (PUBLISHED, "T6"), result.checks.lines()
+    assert result.checks.alerts == ["The rosters of 2026-27 cannot be used yet: rosters_2027.csv has fewer than half "
+                                    "of its players on the team of their latest game"]
+    assert {r["missed"] for r in table(options, "fantasy_players")} == {""}
+    assert [r["season"] for r in table(options, "sources") if r["kind"] == "rosters"] == ["2026"]
+
+    (raw / "rosters_2027.csv").unlink()
+    result = run(options)
+    assert (result.checks.alerts, team_of(options)) == ([], "T6")
+
+    (raw / "rosters_2026.csv").unlink()
+    result = run(options)
+    assert (result.code, len(result.checks.alerts), team_of(options)) == (PUBLISHED, 1, "T1")
+
+
+def test_rosters_before_the_new_schedule_exists(options, raw):
+    World(2025).write(raw)
+    traded(2026, "6").write(raw)
+    (raw / "nba_schedule_2027.csv").unlink()
+    options.today = date(2026, 8, 1)
+    result = run(options)
+    assert (result.code, result.checks.alerts, team_of(options)) == (PUBLISHED, [], "T6"), result.checks.lines()
+
+
+# -- checks of the finished tables ---------------------------------------------------------------
+
+
+@pytest.fixture
+def finished(options, config):
+    """The published tables, as the checks see them. The list of player games holds both seasons."""
+    run(options)
+    columns = settings.table_columns(list(config.scoring))
+    tables = {t: [] for t in columns}
+    for t in columns:
+        for path in sorted(options.data_dir.glob(publish.file_for(t, "*"))):
+            with path.open(encoding="utf-8", newline="") as f:
+                tables[t] += list(csv.reader(f))[1:]
+    return columns, tables
+
+
+@pytest.mark.parametrize("table, change, check, message", [
+    ("player_games", lambda rows: rows.pop(), "Values in range", "player_games do not add up to player_seasons"),
+    ("player_games", lambda rows: rows.append(rows[0]), "No duplicates", "player_games: 2026 202600001 100 appears"),
+    ("player_games", lambda rows: rows[0].__setitem__(16, "31"), "Values in range", "do not add up"),
+    ("player_games", lambda rows: rows[0].__setitem__(10, "?") or rows[0].__setitem__(16, "900"),
+     "Values in range", "player_games: min is 900"),
+    ("schedule", lambda rows: rows.pop(0), "Values in range", "same number of final games"),
+    ("schedule", lambda rows: rows.append(rows[-1]), "No duplicates", "schedule"),
+    ("fantasy_players", lambda rows: rows.append(rows[0]), "No duplicates", "fantasy_players: 100 appears"),
+    ("fantasy_players", lambda rows: rows[0].__setitem__(11, "999"), "Values in range", "mix_pts is 999"),
+])
+def test_a_wrong_table_fails_a_check(finished, table, change, check, message):
+    columns, tables = finished
+    good, bad = checks.Checks(), checks.Checks()
+    checks.check_tables(good, columns, tables)
+    assert good.ok, good.lines()
+    change(tables[table])
+    checks.check_tables(bad, columns, tables)
+    assert any(message in m for m in bad.failures[check]), bad.lines()
 
 
 def test_a_changed_scoring_file_applies_to_every_season(options, config_dir):
@@ -313,11 +488,15 @@ def test_damaged_files_are_repaired_and_other_files_kept(options):
         path = options.data_dir / name
         path.write_text("".join(line for line in path.read_text().splitlines(True) if not line.startswith("2026")))
     (options.data_dir / "player_months" / "player_months_2026.csv").unlink()
+    games = options.data_dir / "player_games"
+    (games / "player_games_2026.csv").write_bytes((games / "player_games_2026.csv").read_bytes()[:5000])
+    (games / "player_games_2027.csv").unlink()
+    (games / "mine.csv").write_text("keep\n")
     (options.data_dir / "team_form.csv").write_text("nonsense\n")
     (options.data_dir / "mine.csv").write_text("keep\n")
     assert run(options).code == PUBLISHED
     now = snapshot(options.data_dir)
-    assert now.pop("mine.csv") == b"keep\n"
+    assert now.pop("mine.csv") == now.pop("player_games/mine.csv") == b"keep\n"
     del now["status.csv"], good["status.csv"]
     assert now == good
 
@@ -449,7 +628,7 @@ def test_download_and_publish(options, raw, server, tmp_path):
     result = run(options)
     assert result.code == PUBLISHED, result.checks.lines()
     rows = table(options, "sources")
-    assert len(rows) == 6 and all(r["last_modified"].endswith("GMT") for r in rows)
+    assert len(rows) == 7 and all(r["last_modified"].endswith("GMT") for r in rows)
     assert run(options).code == NOTHING_NEW
 
 
@@ -477,6 +656,31 @@ def test_an_empty_schedule_of_the_next_season_is_an_alert(options, raw, server, 
     assert result.code == PUBLISHED, result.checks.lines()
     assert result.checks.alerts == ["The schedule of 2026-27 cannot be used yet: nba_schedule_2027.csv is empty"]
     assert table(options, "status")[0]["current_season"] == "2026"
+
+
+def test_downloaded_rosters(options, raw, server, tmp_path):
+    """This season's file is downloaded only when the coming season's does not count, and a file of an
+    earlier run does not stand in for one that is gone."""
+    World(2025).write(raw)
+    coming = traded(2027, "7", days=0, scheduled_days=3)
+    coming.write(raw)
+    options.today, options.offline, options.raw_dir = date(2026, 10, 19), False, tmp_path / "downloads"
+
+    def rosters() -> list[str]:
+        return sorted(p.name for p in options.raw_dir.glob("rosters_*"))
+
+    result = run(options)
+    assert (result.code, result.checks.alerts, team_of(options)) == (PUBLISHED, [], "T7"), result.checks.lines()
+    assert rosters() == ["rosters_2027.csv"]
+    (raw / "rosters_2027.csv").unlink()
+    result = run(options)
+    assert (result.code, result.checks.alerts, team_of(options)) == (PUBLISHED, [], "T1"), result.checks.lines()
+    assert rosters() == ["rosters_2026.csv"]
+    rotate(coming.rosters)
+    coming.write(raw)
+    result = run(options)
+    assert (result.code, len(result.checks.alerts)) == (NOTHING_NEW, 1), result.checks.lines()
+    assert rosters() == ["rosters_2026.csv", "rosters_2027.csv"]
 
 
 def test_an_empty_schedule_of_this_season_holds_the_update(options, raw, server, tmp_path):

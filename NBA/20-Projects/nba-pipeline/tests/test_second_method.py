@@ -97,6 +97,26 @@ TEAMS = [
     team("3", 2, 80), team("3", 1, 100),
     team("6", 3, 100), team("6", 2, 60),  # incomplete: 60 of 98 points
 ]
+# Last season: 11 games of player 10, 9 of player 40 and 10 of player 80, and a playoff game.
+LAST_SCHEDULE = [game(f"9{n:02}", f"2024-01-{n + 10}", 1, 2, (100, 90), kind=2 if n < 11 else 3)
+                 for n in range(12)]
+LAST_PLAYERS = [
+    player("900", 10, "Al Older", 2, fg2=21),
+    *(player(f"9{n:02}", 10, "Al Older", 2, fg2=10) for n in range(1, 11)),
+    *(player(f"9{n:02}", 40, "Di", 1, fg2=9) for n in range(9)),
+    *(player(f"9{n:02}", 80, "Jo", 1, fg2=2, minutes="20.0") for n in range(1, 11)),
+    player("911", 10, "Al Older", 2, fg2=40), player("911", 80, "Jo", 1, fg2=40),
+]
+ROSTER = [dict(zip(("team_id", "athlete_id", "display_name", "position_abbreviation"), r))
+          for r in [(3, 101, "Ro", "SF"), (3, 80, "Jo Roster", "C"), (2, 10, "Al Roster", "C"),
+                    (1, 40, "Di", "C"), (1, 30, "Cy", "F"), (1, 70, "Gu", "C")]]
+SEATS = {r["athlete_id"]: (r["team_id"], r["display_name"], sm.POSITIONS[
+    r["position_abbreviation"]]) for r in ROSTER}
+# With ten more players on each of the 30 teams, so that the file counts.
+FULL_ROSTER = ROSTER + [
+    {"team_id": t, "athlete_id": 1000 * t + n, "display_name": f"P{t}-{n}",
+     "position_abbreviation": "G"} for t in range(1, 31) for n in range(10)]
+LATEST = {10: 2, 20: 2, 30: 1, 40: 1, 50: 2, 60: 3, 70: 1, 71: 3, 72: 1}
 SCORING = [("pts", 1), ("reb", 0.5), ("tov", -1), ("dd", 5), ("td", 7)]
 
 
@@ -106,6 +126,9 @@ def folders(tmp_path):
     write(raw / "nba_schedule_2025.csv", SCHEDULE)
     write(raw / "player_box_2025.csv", PLAYERS)
     write(raw / "team_box_2025.csv", TEAMS)
+    write(raw / "rosters_2025.csv", FULL_ROSTER)
+    write(raw / "nba_schedule_2024.csv", LAST_SCHEDULE)
+    write(raw / "player_box_2024.csv", LAST_PLAYERS)
     write(config / "fantasy_scoring.csv",
           [{"stat": s, "meaning": "", "Simple": v} for s, v in SCORING])
     write(config / "player_id_fixes.csv", [{"second_id": 99, "player_id": 20, "player": "Bo"}])
@@ -116,6 +139,13 @@ def folders(tmp_path):
 @pytest.fixture
 def book(folders):
     season = sm.Season(2025, folders[0], folders[2])
+    yield season
+    season.close()
+
+
+@pytest.fixture
+def last(folders):
+    season = sm.Season(2024, folders[0], folders[2], without_teams=True)
     yield season
     season.close()
 
@@ -470,30 +500,167 @@ def test_upcoming(book):
     assert (tomorrow["home_rest_days"], tomorrow["away_rest_days"]) == (0, 0)
 
 
+def test_player_games(book):
+    rows = book.player_games()
+    assert len(rows) == sum(r["games"] for r in book.players(False) if r["is_total"])
+    order = [(r["game_date"], r["game_id"], r["team_id"], r["player_id"]) for r in rows]
+    assert order == sorted(order) and order[:2] == [
+        ("2024-11-29", "1", 1, 10), ("2024-11-29", "1", 2, 20)]
+    cup = pick(rows, game_id="4", player_id=40)
+    assert (cup["season_type"], cup["game_no"], cup["home_away"]) == ("CUP", 2, "NEUTRAL")
+    assert (cup["team"], cup["opponent_id"], cup["opponent"]) == ("T1", 2, "T2")
+    assert (cup["team_score"], cup["opponent_score"], cup["position"]) == (96, 90, "G")
+    traded = pick(rows, game_id="6", player_id=10)
+    assert (traded["game_no"], traded["team"], traded["home_away"]) == (4, "T2", "AWAY")
+    assert (traded["starter"], traded["min"], traded["reb"], traded["plus_minus"]) == (0, 30, 11, 3)
+    assert traded["fp_Simple"] == 8 + 5.5
+    assert pick(rows, game_id="3", player_id=20)["home_away"] == "HOME"  # by the second ID
+
+
+def test_schedule(book):
+    rows = book.schedule()
+    assert [r["game_id"] for r in rows] == ["1", "2", "3", "4", "6", "7", "8", "9"]
+    cup, later = pick(rows, game_id="4"), pick(rows, game_id="7")
+    assert (cup["season_type"], cup["neutral_site"], cup["final"]) == ("CUP", 1, 1)
+    assert (cup["home_team"], cup["home_score"], cup["away_team"], cup["away_score"]) == (
+        "T1", 96, "T2", 90)
+    assert (later["tipoff_et"], later["final"], later["home_score"]) == ("15:00", 0, None)
+
+
+def test_schedule_order(changed):
+    """By date, tip-off and game; a game without a time comes first on its date."""
+    book = changed("nba_schedule", {}, [
+        game("0", "2025-01-22", 1, 2), game("00", "2025-01-22", 3, 4, hour="20"),
+        game("99", "2025-01-22", 5, 6, hour="20"),
+        game("98", "2025-01-22", 7, 8) | {"time_valid": "false"}])
+    rows = book.schedule()[-5:]
+    assert [(r["game_id"], r["tipoff_et"]) for r in rows] == [
+        ("98", None), ("00", "15:00"), ("99", "15:00"), ("0", "19:00"), ("9", "19:00")]
+
+
+def test_fantasy_players(book, last):
+    rows = book.fantasy(last, SEATS)
+    assert [r["player_id"] for r in rows] == [10, 20, 30, 40, 50, 60, 70, 71, 72, 80, 101]
+
+    def facts(pid):
+        r = pick(rows, player_id=pid)
+        return tuple(r[c] for c in ("position", "team", "games", "last_game_date", "missed",
+                                    "last_season_games", "mix_pts"))
+    # Player 10: 50 points in 4 games, and last season 42 + 10 x 20 in 11, which is 22 a game.
+    assert facts(10) == ("F", "T2", 4, "2025-01-19", 0, 11,
+                         pytest.approx(0.7 * (50 + 10 * 22) / 14 + 0.3 * 50 / 4))
+    assert facts(20) == ("C", None, 2, "2024-12-02", None, 0, pytest.approx(4))
+    # Only the Cup final; its team played three regular-season games.
+    assert facts(30) == ("G", "T1", 0, None, 3, 0, None)
+    # One regular-season game, for another team. Nine games last season are too few.
+    assert facts(40) == ("G", "T1", 1, "2024-11-30", 1, 9, 0)
+    assert facts(70)[0] is None  # played, without a known position
+    assert facts(80) == ("C", "T3", 0, None, 2, 10, 4)
+    assert facts(101) == ("F", "T3", 0, None, 2, 0, None)
+    ten = pick(rows, player_id=10)
+    assert ten["mix_td"] == pytest.approx(0.7 / 14 + 0.3 / 4) and ten["mix_min"] == (
+        pytest.approx(0.7 * (125 + 10 * 30) / 14 + 0.3 * 125 / 4))
+
+
+def test_mix_takes_the_last_ten_games(book, last):
+    (row, *_) = last.fantasy(None, None)
+    assert row["mix_pts"] == pytest.approx(0.7 * 22 + 0.3 * 20)
+    assert book.regular_totals(2)[10]["pts"] == 12 + 8
+
+
+def test_without_a_roster_the_latest_game_gives_the_team(book, last):
+    rows = book.fantasy(last, None)
+    assert {r["player_id"]: r["team"] for r in rows if r["player_id"] in (10, 40, 80)} == {
+        10: "T2", 40: "T1"}
+
+
+def test_missed_leaves_out_games_without_player_statistics(changed):
+    """The latest regular-season game of teams 2 and 3."""
+    book = changed("player_box", {"minutes": ""}, game_id=6)
+    missed = {r["player_id"]: r["missed"] for r in book.fantasy(None, SEATS)}
+    assert (missed[10], missed[80], missed[40]) == (0, 1, 1)
+    assert {r["missed"] for r in book.fantasy(None, SEATS, coming=True)} == {None}
+
+
+@pytest.fixture
+def roster(folders, book):
+    """Write the rows as the first season's roster file, and read the rosters."""
+    raw, _, config = folders
+    assert book.latest_teams() == LATEST
+
+    def read(rows, seasons=(2025,)):
+        write(raw / f"rosters_{seasons[0]}.csv", rows, list(ROSTER[0]))
+        return sm.read_roster(raw, list(seasons), config, LATEST)
+    return read
+
+
+def test_roster_rows(roster):
+    """IDs are numbers, by either ID, and the first of repeated rows counts."""
+    assert {p: s for p, s in roster(FULL_ROSTER).items() if p < 1000} == SEATS
+    seat = {"team_id": "3.0", "display_name": "Bo Roster", "position_abbreviation": "PF"}
+    rows = [seat | {"athlete_id": 20, "team_id": t} for t in (31, 0, "", "abc", "2.5")]
+    rows += [seat | {"athlete_id": p} for p in ("", "abc", "nan", "inf", "1e999", "0", "20.5")]
+    rows += [seat | {"athlete_id": "99.0"}, seat | {"athlete_id": 20, "team_id": 2}, *FULL_ROSTER]
+    assert roster(rows) == roster(FULL_ROSTER) | {20: (3, "Bo Roster", "F")}
+
+
+@pytest.mark.parametrize("size, counts", [(9, False), (10, True), (25, True), (26, False)])
+def test_roster_size(roster, size, counts):
+    others = [r for r in FULL_ROSTER if r["team_id"] != 30]
+    seat = {"team_id": 30, "display_name": "Al", "position_abbreviation": "G"}
+    rows = others + [seat | {"athlete_id": 90000 + n} for n in range(size)]
+    assert bool(roster([*rows, rows[-1], seat | {"athlete_id": ""}])) == counts
+    assert roster(others) is None
+
+
+@pytest.mark.parametrize("moved, counts", [
+    ((10,), True), ((10, 30), True), ((10, 30, 20), False), ((80, 101, 10, 30), True)])
+def test_half_of_the_roster_must_be_on_the_latest_team(roster, moved, counts):
+    """Players 10, 30, 40 and 70 have played this season; 20, when moved, makes it five."""
+    rows = [r | {"team_id": 9} if r["athlete_id"] in moved else r for r in FULL_ROSTER]
+    rows += [ROSTER[0] | {"athlete_id": 20, "team_id": 9}] * (20 in moved)
+    assert bool(roster(rows)) == counts
+
+
+def test_roster_of_the_next_file(roster):
+    assert roster(ROSTER, (2026, 2025))[10] == SEATS[10]
+    assert roster([], (2026, 2025))[10] == SEATS[10]
+    moved = [r | {"team_id": 3} if r["athlete_id"] == 10 else r for r in FULL_ROSTER]
+    assert roster(moved, (2026, 2025))[10][0] == 3
+
+
 def text(column, value):
     if value is None:
         return ""
     if isinstance(value, float):
-        return repr(round(value, 4 if column.endswith(("_pct", "_rate")) else 2))
+        places = 3 if column.startswith("mix_") else 4 if column.endswith(("_pct", "_rate")) else 2
+        return repr(round(value, places))
     return str(value)
 
 
+def publish(data, tables, names):
+    for name, rows in tables.items():
+        columns = sm.table_columns(name.split("/")[0], SETS)
+        rows = [{**r, "player": names.get(r["player_id"], r.get("player"))}
+                if "player_id" in r else r for r in rows]
+        write(data / f"{name}.csv", [{c: text(c, r[c]) for c in columns} for r in rows], columns)
+
+
 @pytest.fixture
-def published(folders, book):
+def published(folders, book, last):
     """The recalculated tables written out as the pipeline would publish them."""
-    _, data, _ = folders
-    tables = {
-        "player_seasons": book.players(False), "player_form": book.player_form(),
+    raw, data, config = folders
+    names = {**last.names(), **book.names()}
+    publish(data, {
+        "player_seasons": book.players(False) + last.players(False),
+        "player_form": book.player_form(),
         "player_months/player_months_2025": book.players(True),
         "team_seasons": book.team_table(False), "team_months": book.team_table(True),
         "team_form": book.team_form(), "defense_by_position": book.defense(),
         "upcoming_games": book.upcoming(TODAY),
-    }
-    names = book.names()
-    for name, rows in tables.items():
-        columns = sm.table_columns(name.split("/")[0], SETS)
-        rows = [{**r, "player": names[r["player_id"]]} if "player_id" in r else r for r in rows]
-        write(data / f"{name}.csv", [{c: text(c, r[c]) for c in columns} for r in rows], columns)
+        "player_games/player_games_2025": book.player_games(), "schedule": book.schedule(),
+        "fantasy_players": book.fantasy(last, sm.read_roster(raw, [2025], config, LATEST)),
+    }, names)
     return folders
 
 
@@ -519,6 +686,17 @@ def test_agreement_gives_no_messages(published):
     ("team_seasons", "pace", "nan"), ("team_months", "month", "13"),
     ("player_form", "last_game_date", "2020-01-01"), ("team_form", "opp_ts_pct", "0.9"),
     ("defense_by_position", "fg_pct", "0.12345"), ("upcoming_games", "tipoff_et", "25:00"),
+    *(("player_games/player_games_2025", c, v) for c, v in [
+        ("season", "2024"), ("season_type", "CUP"), ("game_date", "2024-11-30"), ("game_no", "2"),
+        ("player", "Al Old"), ("position", "F"), ("team", "T2"), ("home_away", "NEUTRAL"),
+        ("opponent", "T3"), ("opponent_score", "91"), ("starter", "0"), ("pts", "21"),
+        ("pts", ""), ("plus_minus", "-3"), ("fp_Simple", "41.01")]),
+    *(("schedule", c, v) for c, v in [
+        ("tipoff_et", ""), ("final", "0"), ("home_score", ""), ("away_team", "T3")]),
+    *(("fantasy_players", c, v) for c, v in [
+        ("player", "Al Roster"), ("team_id", "1"), ("team", ""), ("missed", "1"), ("games", "5"),
+        ("last_game_date", "2024-12-02"), ("last_season_games", "12"), ("mix_pts", "17.251"),
+        ("mix_pts", ""), ("mix_td", "0.12501"), ("mix_dd", "0.12")]),
 ])
 def test_one_wrong_cell_is_found(published, table, column, value):
     def change(rows):
@@ -536,6 +714,66 @@ def test_wrong_row_keys_are_found(published):
     edit(published[1] / "team_seasons.csv",
          lambda rows: [*rows, {**rows[0], "team_id": "77"}])
     assert any("1 rows not expected" in m for m in check(published))
+
+
+@pytest.mark.parametrize("table", [
+    "player_games/player_games_2025", "schedule", "fantasy_players"])
+def test_rows_missing_added_or_out_of_order_are_found(published, table):
+    path = published[1] / f"{table}.csv"
+    rows, key = sm.read_csv(path), sm.KEYS[table.split("/")[0]][-1]
+    edit(path, lambda rows: [rows[0], rows[2], rows[1], *rows[3:]])
+    messages = check(published)
+    assert len(messages) == 1 and "order, first at" in messages[0]
+    write(path, [*rows[:1], *rows[2:]])
+    messages = check(published)
+    assert len(messages) == 1 and "1 rows missing" in messages[0]
+    write(path, [*rows, rows[-1] | {key: "999"}])
+    messages = check(published)
+    assert len(messages) == 1 and "1 rows not expected" in messages[0]
+
+
+def test_a_missing_game_is_found(published):
+    edit(published[1] / "player_games" / "player_games_2025.csv",
+         lambda rows: [r for r in rows if r["game_id"] != "3"])
+    (message,) = check(published)
+    assert "rows missing" in message and "'3 10'" in message
+
+
+def test_names_in_an_older_season_checked_alone(published, last):
+    """Player 80 last played in that season; player 10 went on and has a new spelling."""
+    raw, data, config = published
+    write(raw / "team_box_2024.csv", [], list(TEAMS[0]))
+    old = sm.Season(2024, raw, config)
+    tables = {"player_months/player_months_2024": old.players(True),
+              "player_games/player_games_2024": old.player_games(),
+              "team_seasons": old.team_table(False), "team_months": old.team_table(True),
+              "defense_by_position": old.defense()}
+    names = {10: "Al New", 40: "Di", 80: "Jo"}
+
+    def messages():
+        publish(data, tables, names)
+        return sm.verify(*published, [2024], TODAY)
+    assert messages() == []
+    names[80] = "Jo Roster"
+    assert len(messages()) == 11 + 2  # in each game, and in the months file per season type
+    names |= {10: "Al Older", 80: "Jo"}
+    assert len(messages()) == 12 + 2
+
+
+def test_unreadable_last_season_is_reported(published):
+    (published[0] / "player_box_2024.csv").unlink()
+    (message,) = check(published)
+    assert message.startswith("2024: the raw files could not be read")
+
+
+def test_first_season_has_no_last_season(published, book):
+    raw, data, config = published
+    write(data / "seasons.csv", [{"season": 2025}])
+    roster = sm.read_roster(raw, [2025], config, LATEST)
+    publish(data, {"fantasy_players": book.fantasy(None, roster)}, {**book.names(), 80: "Jo"})
+    assert check(published) == []
+    edit(data / "fantasy_players.csv", lambda rows: rows[1:])
+    assert "1 rows missing" in check(published)[0]
 
 
 def test_missing_and_unknown_columns_are_found(published):
@@ -571,18 +809,72 @@ def test_sample_always_holds_combined_rows():
         assert sum(k[3] == "0" for k in chosen) >= 5
 
 
-def test_next_season_opener(published):
+def test_next_season_opener(published, book, last):
     """Before a new season starts its first games are listed without form."""
-    raw, data, _ = published
+    raw, data, config = published
     write(raw / "nba_schedule_2026.csv", [game("20", "2025-10-21", 1, 2),
                                           game("21", "2025-10-23", 1, 3)])
     write(data / "upcoming_games.csv", [], sm.UPCOMING_COLS)
+    season = sm.Season(2026, raw, config, schedule_only=True)
     messages = sm.verify(*published, [2025], dt.date(2025, 10, 20))
-    assert len(messages) == 1 and "2 rows missing" in messages[0]
-    season = sm.Season(2026, raw, published[2], schedule_only=True)
+    assert [m[:40] for m in messages[:3]] == [
+        "upcoming_games.csv: 2 rows missing, such", "schedule.csv: 2 rows missing, such as '2",
+        "schedule.csv: 8 rows not expected, such "]
+    roster = sm.read_roster(raw, [2025], config, LATEST)
+    publish(data, {"schedule": season.schedule(),
+                   "fantasy_players": book.fantasy(last, roster, coming=True)},
+            {**last.names(), **book.names()})
+    assert len(sm.verify(*published, [2025], dt.date(2025, 10, 20))) == 1
     first, second = season.upcoming(dt.date(2025, 10, 20))
     assert (first["home_wins"], first["home_losses"], first["home_last10_games"]) == (0, 0, None)
     assert (first["home_rest_days"], second["home_rest_days"]) == (None, 1)
+
+
+def test_next_season_rosters(published, book, last):
+    """They count while the schedule holds that season; the figures stay this season's."""
+    raw, data, config = published
+    moved = [r | {"team_id": 3} if r["athlete_id"] == 10 else r for r in FULL_ROSTER]
+    write(raw / "rosters_2026.csv", moved)
+    assert check(published) == []
+    path = raw / "nba_schedule_2026.csv"
+    write(path, [game("22", "2025-10-21", 1, 2, kind=1)])
+    assert check(published) == []  # no game of the new season yet
+    write(path, [game("20", "2025-10-21", 1, 2)])
+    names = {**last.names(), **book.names()}
+
+    def messages(seasons):
+        roster = sm.read_roster(raw, seasons, config, LATEST)
+        publish(data, {
+            "schedule": sm.Season(2026, raw, config, schedule_only=True).schedule(),
+            "fantasy_players": book.fantasy(last, roster, coming=True)}, names)
+        return check(published)
+    assert messages([2026]) == []
+    ten = pick(sm.read_csv(data / "fantasy_players.csv"), player_id="10")
+    assert (ten["season"], ten["team"], ten["missed"]) == ("2025", "T3", "")
+    assert len(messages([2025])) == 2  # team_id and team of player 10
+    write(raw / "rosters_2026.csv", ROSTER)  # does not count, so the one of 2025 does
+    assert check(published) == []
+    edit(data / "fantasy_players.csv", lambda rows: rows[0].update(missed="0"))
+    assert ["missed is '0'" in m for m in check(published)] == [True]
+
+
+@pytest.mark.parametrize("content", [
+    None, "folder", b"", b"\n\n", b"\xff\xfe\x00\x01", b"team_id,athlete_id\n1,10\n",
+    b"\x00" * 50, b'"', b"<html>Not Found</html>", b"\xef\xbb\xbf",
+    b"team_id,athlete_id,display_name,position_abbreviation\n1,10,Al,C\n1\n,,,\n1e999,nan,,\n"])
+def test_an_unusable_roster_file_never_stops_the_check(published, book, last, content):
+    """Then the table has the players of this season, on the team of their latest game."""
+    raw, data, _ = published
+    (raw / "rosters_2025.csv").unlink()
+    if content == "folder":
+        (raw / "rosters_2025.csv").mkdir()
+    elif content is not None:
+        (raw / "rosters_2025.csv").write_bytes(content)
+    assert check(published)
+    publish(data, {"fantasy_players": book.fantasy(last, None)}, book.names())
+    assert check(published) == []
+    rows = sm.read_csv(data / "fantasy_players.csv")
+    assert {int(r["player_id"]): int(r["team_id"]) for r in rows} == LATEST
 
 
 @pytest.mark.parametrize("kind, note, expected", [
@@ -601,3 +893,7 @@ def test_rounding_tolerance():
     assert sm.difference("fg_pct", "0.475", 0.47504) is None
     assert sm.difference("fg_pct", "0.475", 0.4751)
     assert sm.difference("pts_pg", "0", None)
+    assert sm.difference("mix_pts", "7.125", 7.1254) is None
+    assert sm.difference("mix_pts", "7.125", 7.1256)
+    assert sm.difference("mix_pts", "7.1254", 7.1254)
+    assert sm.difference("missed", "2", 3)

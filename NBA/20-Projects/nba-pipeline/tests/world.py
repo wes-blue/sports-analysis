@@ -11,16 +11,19 @@ from nbapipe import settings
 
 TEAMS = [str(i) for i in range(1, 31)]
 POSITIONS = ["PG", "SG", "SF", "PF", "C", "G", "F", "C"]
+BENCH = ["G", "F", "C"]          # on the roster of every team, but never in a game
 
 
 class World:
-    """One season. `games`, `players` and `teams` are source rows that a test can change before write()."""
+    """One season. `games`, `players`, `teams` and `rosters` are source rows that a test can change before write()."""
 
     def __init__(self, season: int, days: int = 4, start: date | None = None, scheduled_days: int = 0):
         self.season = season
         self.games: list[dict] = []
         self.players: list[dict] = []
         self.teams: list[dict] = []
+        self.rosters = [self.roster_row(team, str(int(team) * 100 + i), position)
+                        for team in TEAMS for i, position in enumerate(POSITIONS + BENCH)]
         start = start or date(season - 1, 10, 20)
         for d in range(days + scheduled_days):
             for g in range(15):
@@ -86,6 +89,11 @@ class World:
         return {"game_id": gid, "game_date": "", "team_id": team, **{c: str(sum(int(p[c]) for p in lines)) for c in columns},
                 "points_in_paint": "40", "fast_break_points": "10", "turnover_points": "12"}
 
+    @staticmethod
+    def roster_row(team, pid, position, name=None) -> dict:
+        return {"team_id": team, "athlete_id": pid, "display_name": name or f"Player {pid}",
+                "position_abbreviation": position}
+
     # -- helpers for tests -----------------------------------------------------------------------
 
     def game(self, index: int = 0) -> dict:
@@ -99,7 +107,8 @@ class World:
 
     def write(self, folder: Path) -> None:
         folder.mkdir(parents=True, exist_ok=True)
-        for kind, rows in (("nba_schedule", self.games), ("player_box", self.players), ("team_box", self.teams)):
+        for kind, rows in (("nba_schedule", self.games), ("player_box", self.players), ("team_box", self.teams),
+                           ("rosters", self.rosters)):
             with (folder / settings.source_name(kind, self.season)).open("w", newline="", encoding="utf-8") as f:
                 writer = csv.DictWriter(f, list(rows[0]) if rows else settings.REQUIRED_COLUMNS[kind])
                 writer.writeheader()

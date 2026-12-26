@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import date
 
-from .settings import NO_EXTRAS_SEASON, TEAM_IDS, UNMARKED_SEASON, Config
+from .settings import NO_EXTRAS_SEASON, ROSTER_SIZE, TEAM_IDS, UNMARKED_SEASON, Config
 from .source import SourceError
 
 # Order of the numbers in every statistics list.
@@ -82,6 +82,13 @@ class TeamLine:
         return self.points > self.opp_points
 
 
+@dataclass(frozen=True)
+class RosterPlayer:
+    name: str
+    position: str
+    team_id: str
+
+
 @dataclass
 class Season:
     season: int
@@ -103,6 +110,10 @@ def number(text: str) -> int:
     except (ValueError, OverflowError):
         pass
     raise ValueError(f"'{text}' is not a whole number")
+
+
+def _position(label: str) -> str:
+    return POSITIONS.get(label.strip().upper(), "")
 
 
 def is_true(text: str) -> bool:
@@ -279,9 +290,9 @@ def _player_lines(season, by_id, rows, config: Config, report) -> list[PlayerLin
         tens = sum(s[IX[n]] >= 10 for n in ("pts", "reb", "ast", "stl", "blk"))
         s[IX["dd"]], s[IX["td"]] = int(tens >= 2), int(tens >= 3)
         s[IX["starts"]] = int(is_true(r["starter"]))
-        position = POSITIONS.get(r["athlete_position_abbreviation"].strip().upper(), "")
-        lines[game.game_id, pid] = PlayerLine(game, pid, name, position, r["team_id"], s)
-    return sorted(lines.values(), key=lambda p: (p.game.day, p.game.game_id, p.team_id, p.player_id))
+        lines[game.game_id, pid] = PlayerLine(game, pid, name, _position(r["athlete_position_abbreviation"]),
+                                              r["team_id"], s)
+    return sorted(lines.values(), key=lambda p: (p.game.day, p.game.game_id, int(p.team_id), int(p.player_id)))
 
 
 def _team_boxes(season, by_id, rows, report) -> dict[tuple[str, str], dict[str, float | None]]:
@@ -355,6 +366,39 @@ def _rest_days(finals: list[Game], report) -> dict[tuple[str, str], int]:
                 rest[g.game_id, t] = max(0, days)
             last[t] = g
     return rest
+
+
+def clean_roster(rows: list[dict[str, str]], config: Config) -> dict[str, RosterPlayer]:
+    """Player ID -> name, position and team. Rows without a player ID or an NBA team are left out, and
+    of repeated players the first row counts."""
+    def as_id(text: str) -> int:
+        try:
+            return number(text)                 # 123.0 is 123
+        except ValueError:
+            return 0
+
+    roster: dict[str, RosterPlayer] = {}
+    for r in rows:
+        pid, team = as_id(r["athlete_id"]), as_id(r["team_id"])
+        player_id = config.id_fixes.get(str(pid), str(pid))
+        if pid > 0 and team in TEAM_IDS and player_id not in roster:
+            roster[player_id] = RosterPlayer(r["display_name"].strip(), _position(r["position_abbreviation"]), str(team))
+    return roster
+
+
+def roster_problem(roster: dict[str, RosterPlayer], latest_team: dict[str, str], abbr: dict[str, str]) -> str:
+    """Why a roster file does not count (TABLES.md 2.10), blank when it does. `latest_team` has the team of
+    the latest game of everyone who has played this season."""
+    sizes = Counter(p.team_id for p in roster.values())
+    low, high = ROSTER_SIZE
+    wrong = [t for t in map(str, TEAM_IDS) if not low <= sizes[t] <= high]
+    if wrong:
+        more = f" (and {len(wrong) - 1} more teams are wrong)" if len(wrong) > 1 else ""
+        return f"lists {sizes[wrong[0]]} players for {abbr.get(wrong[0], wrong[0])}, not {low} to {high}{more}"
+    same = [p.team_id == latest_team[pid] for pid, p in roster.items() if pid in latest_team]
+    if 2 * sum(same) < len(same):
+        return "has fewer than half of its players on the team of their latest game"
+    return ""
 
 
 def new_problems(problems: list[Problem], known: list[dict[str, str]]) -> list[Problem]:
