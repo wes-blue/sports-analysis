@@ -1,6 +1,6 @@
 # NBA workbook
 
-Builds [`NBA-Analysis-1.002.00.xlsx`](../../30-Deliverables/NBA-Analysis-1.002.00.xlsx). The workbook ships without data. **Data > Refresh All** loads the published files.
+Builds [`NBA-Analysis-1.002.01.xlsx`](../../30-Deliverables/NBA-Analysis-1.002.01.xlsx). The workbook ships without data. **Data > Refresh All** loads the published files.
 
 To use the workbook, see its Start sheet or [the project page](../../README.md#the-workbook).
 
@@ -53,6 +53,7 @@ The tests need Node.js and LibreOffice. GitHub runs them on every pull request t
 | `test_player.py`, `test_matchup.py`, `test_trends.py` | Every number and every mark on these sheets equals a separate calculation, with five different settings, also after the data sheets were sorted in another way. Trends has ten more, for its filters. LibreOffice stands in for Excel. |
 | `test_props.py` | The same for Props, with lists of real players: a full one, one with opponents of your own, one without a coming game, one full of mistakes, and an empty one |
 | `test_matchup_props.py` | The same for Matchup Props, with nine games and settings: also teams with nobody at a position, more than 40 players, a player who changed teams, and yellow cells full of mistakes |
+| `test_excel_columns.py` | No function gets a whole column where Excel would calculate one row only. LibreOffice hides that mistake |
 | `test_fantasy.py` | Every lineup, drop and suggestion equals the separate calculation in `league.py`, for 22 teams: no players, 16 players, only centers, own points, unknown names, days outside the season, and random teams |
 | `test_workbook.py` | The tab colors, the texts before the first refresh, room for every value on the data sheets, and marks there that follow filters and sorting |
 | `test_package.py` | The file is complete, and holds no data and no personal details |

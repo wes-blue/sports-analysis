@@ -142,7 +142,7 @@ def add_queries(path: Path, queries: list[Query]) -> None:
 
     for n in text:
         if n.startswith("xl/worksheets/sheet"):         # a formula that shows nothing holds text, not a number
-            text[n] = re.sub(r'<c (r="[A-Z]+\d+"(?: s="\d+")?)>(<f>[^<]*</f>)<v></v></c>', r'<c \1 t="str">\2<v></v></c>', text[n])
+            text[n] = re.sub(r'<c (r="[A-Z]+\d+"(?: s="\d+")?)>(<f(?: [^>]*)?>[^<]*</f>)<v></v></c>', r'<c \1 t="str">\2<v></v></c>', text[n])
         if n.startswith("xl/charts/chart"):             # a missing value is a gap in the line, not a zero
             text[n] = _once(text[n], '<c:plotVisOnly val="1"/>', '<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/>')
 
