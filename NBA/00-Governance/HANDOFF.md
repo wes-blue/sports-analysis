@@ -6,7 +6,8 @@ Rewritten at the end of every session. One page at most.
 
 ## State
 
-- The data pipeline runs daily on `main`, with 8 checks and a second calculation of every table.
+- The data pipeline runs on `main` by itself, with 8 checks and a second calculation of every table. Every run so far succeeded, and on 2026-12-27 a run started by the schedule brought in new games for the first time.
+- New update times, chosen by the owner on 2026-12-27: every day from October to June, Monday, Wednesday and Friday in July, Sunday in August and September. Three starts a day, but one that finds nothing new at the source stops within seconds (`quick.py`).
 - Workbook 1.001.00 passed the owner's Excel test on 2026-12-26: everything works, Refresh All takes under a minute. It is in `05-Archived` now.
 - Workbook 1.002.00 added the Matchup Props sheet (Stage 8). In the owner's Excel it opened and refreshed, but the new sheet listed wrong players. Do not use it.
 - Workbook 1.002.01 fixed that. The owner's pictures show the right players in views 2 and 3, with the same numbers as our own calculation. The owner keeps all three views.
@@ -23,7 +24,7 @@ Rewritten at the end of every session. One page at most.
 
 ## Next
 
-1. Watch the daily runs until seven in a row have succeeded (5D).
+1. Look at the first runs with the new times. Then close 5D: seven runs in a row had succeeded on 2026-12-27, four of them started by the schedule.
 2. Stage 9, the Draft sheet, in September 2027.
 
 ## What only Excel can show
@@ -32,13 +33,13 @@ Rewritten at the end of every session. One page at most.
 
 ## Still unproven
 
-- A run started by the schedule that commits new data. The run after the merge on 2026-12-26 did, but the merge started it.
+- A scheduled start that stops early on GitHub, and how early in the morning the new games arrive with the new times.
 
 ## Good to know
 
 - On Matchup Props the team average holds everyone at the position, the NBA average only players with 20+ minutes. So the NBA average is usually higher. The notes on the sheet say so.
 - The source has listed only guard, forward and center since 2024-25. Point guard, shooting guard and so on would be guesses.
-- GitHub started the first scheduled run four and a half hours late.
+- GitHub started the scheduled runs of 2026-12-26 and 2026-12-27 about four and a half hours late. The source published at about 7:30 am US Eastern on each of the last four days.
 - Player, Matchup Props, Props and Fantasy take a player's team from the roster file, not from the latest game.
 - When the workbook refreshes, it leaves out upcoming games of earlier days.
 - LibreOffice does not update chart titles that are linked to a cell, and draws a missing season as zero. Excel does neither.
@@ -46,4 +47,4 @@ Rewritten at the end of every session. One page at most.
 
 ## Unfinished work
 
-None besides the pull request.
+None besides the pull request with the new update times.

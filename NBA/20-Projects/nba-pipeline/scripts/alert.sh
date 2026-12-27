@@ -29,6 +29,9 @@ fi
 issue="$(gh issue list --label "$label" --state open --author app/github-actions --json number --jq '.[0].number // empty')"
 
 if [[ -z "$state" ]]; then
+  if grep -q '^Nothing new at the source' "$LOG"; then
+    exit 0                                 # this start stopped early and has checked nothing
+  fi
   if [[ -n "$issue" ]]; then
     gh issue close "$issue" --comment "Solved. This run found no problem: $RUN_URL"
   fi

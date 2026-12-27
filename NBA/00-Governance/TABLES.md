@@ -160,6 +160,8 @@ Covers the update date (US Eastern) and the six days after it. Empty when nothin
 
 The workbook leaves out the games of earlier days whenever it refreshes, so the next game is never one of yesterday.
 
+When the source has no new files for days, as around the All-Star game, the file may hold only the next 5 days.
+
 ### 2.7 Lists and data notes
 
 | File | Columns |
@@ -284,3 +286,5 @@ From the [SportsDataverse releases](https://github.com/sportsdataverse/sportsdat
 | `espn_nba_team_boxscores` | `team_box_<season>.csv` | Team statistics |
 | `espn_nba_schedules` | `nba_schedule_<season>.csv` | Final scores, season types, dates, overtime, upcoming games |
 | `espn_nba_rosters` | `rosters_<season>.csv` | Current teams for `fantasy_players.csv`. Only the newest season. |
+
+`sources.csv` lists the files behind the last update. Before its first game, a new season has only its schedule there, and its rosters once they count.

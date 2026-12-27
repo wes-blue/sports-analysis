@@ -180,7 +180,6 @@ class _Update:
         if any(g.final for g in games):
             return newest
         self.next_schedule, self.next_names = games, names
-        del self.files[newest, "nba_schedule"]
         return newest - 1
 
     def _find_roster(self, now: Built) -> dict[str, clean.RosterPlayer] | None:
@@ -246,14 +245,11 @@ class _Update:
         return {t: tab.sorted_rows(t, self.columns[t], rows) for t, rows in tables.items()}
 
     def _no_recent_games(self, last_day: str) -> None:
-        today = self.o.today
-        in_season = (11, 1) <= (today.month, today.day) or (today.month, today.day) <= (6, 10)
-        if in_season and (today - date.fromisoformat(last_day)).days > settings.MAX_DAYS_WITHOUT_GAMES:
+        if settings.silent_too_long(self.o.today, last_day):
             self.checks.alerts.append(f"There has been no new game since {last_day}. The source may have stopped updating.")
 
     def _no_games_left(self, current: Built) -> None:
-        today = (self.o.today.month, self.o.today.day)
-        if (today >= (11, 1) or today <= settings.LAST_DAY_WITH_GAMES_LEFT) and not current.games_left:
+        if settings.games_should_be_left(self.o.today) and not current.games_left:
             self.checks.alerts.append("The schedule has no games left to play, although the season is not over.")
 
     def _second_ids(self, player_seasons: list[list[str]], current: str) -> None:

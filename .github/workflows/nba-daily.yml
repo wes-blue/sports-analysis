@@ -1,15 +1,18 @@
 # NBA: the daily update. Guide: NBA/20-Projects/nba-pipeline/README.md
 #
 # Downloads, recalculates and checks everything, then commits the data files to main if they changed.
+# A scheduled start first looks whether the source has anything new, and stops within seconds if not.
 # A problem opens an issue labelled nba-pipeline-alert.
 
 name: nba-daily
 
 on:
-  schedule:                              # UTC: 9:17 am and 1:17 pm US Eastern, an hour later in summer time
-    - cron: "17 14 * 1-6,10-12 *"
-    - cron: "17 18 * 1-6,10-12 *"
-    - cron: "17 14 1,16 7-9 *"           # off-season: twice a month
+  # UTC: 4:17 am, 8:17 am and 1:17 pm US Eastern, an hour later in summer time. The source publishes about
+  # 12:30 UTC. GitHub often starts hours late, so the first start is early; normally only one finds new files.
+  schedule:
+    - cron: "17 9,13,18 * 1-6,10-12 *"   # October to June: every day
+    - cron: "17 9,13,18 * 7 1,3,5"       # July: Monday, Wednesday and Friday
+    - cron: "17 9,13,18 * 8,9 0"         # August and September: Sunday
   push:                                  # a change of the scoring, the lists or the program
     branches: [main]
     paths:
@@ -46,6 +49,7 @@ jobs:
     permissions:
       contents: write                    # commit the data files
       issues: write                      # the alert issue
+      actions: read                      # how the last run ended
     env:
       # Anything started from another branch only checks.
       DRY_RUN: ${{ inputs.dry_run == true || github.ref != 'refs/heads/main' }}
@@ -62,17 +66,27 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: See whether this start may stop early
+        id: early
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/if_new.sh | tee -a "$GITHUB_OUTPUT"
+
       - name: Update
         id: update
         timeout-minutes: 12              # shorter than the job's limit, so that a hung update still alerts
         env:
           PYTHONPATH: src
           ALLOW_FEWER: ${{ inputs.allow_fewer == true }}
+          IF_NEW: ${{ steps.early.outputs.if_new == 'true' }}
         run: |
           set +e
           args=(run)
           [[ "$DRY_RUN" == true ]] && args+=(--dry-run)
           [[ "$ALLOW_FEWER" == true ]] && args+=(--allow-fewer)
+          [[ "$IF_NEW" == true ]] && args+=(--if-new)
           quiet="$(python -c 'import secrets; print(secrets.token_hex(16))')"
           echo "::stop-commands::$quiet"   # text from the source must not act as a workflow command
           python -m nbapipe "${args[@]}" 2>&1 | tee "$LOG"

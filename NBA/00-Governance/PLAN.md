@@ -67,12 +67,13 @@ Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026
 ## Stage 3. Daily automation (GitHub Actions): done
 
 **3A. Daily run**
-- In season, run about 9:17 am US Eastern, with a second try about 1:17 pm. Both move an hour later in daylight saving time.
+- October to June: every day. July: Monday, Wednesday and Friday. August and September: Sunday. (Decided by the owner on 2026-12-27.)
+- Start at 4:17 am, 8:17 am and 1:17 pm US Eastern, an hour later in daylight saving time. A start that finds nothing new at the source stops within seconds.
 - Publish only when there is new data and all checks pass; otherwise keep the last good files.
 
 **3B. Alerts and upkeep**
 - Open a GitHub issue when a run fails, a game stays without a result for two days, or no new game arrives for more than eight days in season. `TABLES.md` section 4 has the full list.
-- Run twice a month in the off-season, with an empty commit if the repository is quiet, so GitHub does not switch the schedule off.
+- Make an empty commit if the repository is quiet for three weeks, so GitHub does not switch the schedule off.
 
 **3C. Tests on every change**
 - Run the tests on each pull request, without permission to publish.
@@ -182,7 +183,9 @@ All other sheets stay as they are. The owner chose by form: all three views, pos
 **9B. New season**
 - Watch the change to 2027-28 in October.
 
-**Later, if the owner asks:** category leagues.
+**Later, if the owner asks**
+- Category leagues.
+- Player efficiency, an idea of the owner's from 2026-12-27, not decided yet. Player and Trends already show true shooting %, and Matchup has the teams' ratings. Missing: one figure for a player's whole game, and any efficiency on Matchup Props, Props and Fantasy. Averages over past seasons would need shots added to `player_history`.
 
 ## Who does the work
 
