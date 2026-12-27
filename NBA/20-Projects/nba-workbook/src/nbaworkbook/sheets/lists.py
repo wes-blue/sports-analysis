@@ -49,7 +49,7 @@ def write(page: Page, columns: list[Column], values: list[Value]) -> None:
         shown = column.shown if isinstance(column.shown, list) else [column.shown] * len(column.cells)
         for i, text in enumerate(column.cells):
             text = text.replace("{above}", xl_rowcol_to_cell(FIRST + i - 1, col))
-            page.write(FIRST + i, col, (text, shown[i]) if text.startswith("=") else text)
+            page.write(FIRST + i, col, (text, shown[i]) if text.startswith(("=", "{=")) else text)
         page.book.areas[column.head] = (FIRST, col, FIRST + len(column.cells) - 1, col)
         if column.name:
             page.book.wb.define_name(column.name, f"=Lists!{xl_range_abs(*page.book.areas[column.head])}")

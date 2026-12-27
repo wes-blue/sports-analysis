@@ -49,9 +49,15 @@ def _at(name: str, n="{n}") -> str:
 
 def _order(teams: str, position: str) -> str:
     """Formula: a number per player that sorts them: other teams last, then `position`, expected minutes, player ID.
-    The ID stands in the last 8 digits. Without a minute expected: after all others."""
+    The ID stands in the last 8 digits. Without a minute expected: after all others.
+    Only for an array formula: elsewhere Excel gives ROUND and MOD the player of the same row, not all players."""
     minutes = '1E+8*(90000-ROUND(1000*FantasyPlayers[mix_min],0)+9999*(FantasyPlayers[mix_min]=""))'
-    return f"SUMPRODUCT(SMALL(1E+15*{teams}{position}+{minutes}+MOD(0+FantasyPlayers[player_id],1E+8),{{n}}))"
+    return f"SMALL(1E+15*{teams}{position}+{minutes}+MOD(0+FantasyPlayers[player_id],1E+8),{{n}})"
+
+
+def _formula(name: str, formula: str, n: int) -> str:
+    text = "=" + formula.format(n=n)
+    return f"{{{text}}}" if name in ("MpKeys", "MpAwayOrder", "MpHomeOrder") else text
 
 
 def _id(key: str) -> str:
@@ -142,8 +148,8 @@ COLUMNS = (
     # The columns of PlayerHistory that make up each prop, for view 2. 0: no other
     *(Column(name, [f"={n}" for n in parts], name, parts) for name, parts in
       ((name, [[*_parts(key), -1, -1][i] + 1 for _, key in STATS]) for i, name in enumerate(("MpPartOne", "MpPartTwo", "MpPartThree")))),
-    *(Column(name, ["=" + formula.format(n=n) for n in range(1, MOST + 1)], name, 0 if name in [f"MpNow{part}" for part in BASE] else "") for name, formula in PER_PLAYER.items()),
-    *(Column(name, ["=" + formula.format(n=n) for n in range(1, ROSTER + 1)], name) for side in ("Away", "Home") for name, formula in _side(side).items()),
+    *(Column(name, [_formula(name, formula, n) for n in range(1, MOST + 1)], name, 0 if name in [f"MpNow{part}" for part in BASE] else "") for name, formula in PER_PLAYER.items()),
+    *(Column(name, [_formula(name, formula, n) for n in range(1, ROSTER + 1)], name) for side in ("Away", "Home") for name, formula in _side(side).items()),
     Column("MpTeamGames", [f"=SUMIFS(MpNowGames,MpBlocks,{b})" for b in range(1, 9)], "MpTeamGames", 0),
     Column("MpTeam", ["=" + _team(b, key) for b in range(1, 9) for _, key in STATS], "MpTeam"),
     Column("MpNba", [f"""={nba_average(f'"{key}"', f'"{p}"')}""" for p in POSITIONS for _, key in STATS] + [""] * len(STATS), "MpNba"),

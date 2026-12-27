@@ -80,10 +80,13 @@ class Page:
 
     def write(self, row: int, col: int, content, look=None, last: int | None = None, below: int = 0) -> None:
         """A text, a number, or a formula with the result it shows before the first refresh: ("=...", shown).
+        "{=...}" is an array formula: only there does Excel give whole columns to functions like ROUND wherever they stand.
         `last` and `below` merge the cell with those up to that column and with that many rows below."""
         if last is not None or below:
             self.ws.merge_range(row, col, row + below, col if last is None else last, "", look)
-        if isinstance(content, tuple):
+        if isinstance(content, tuple) and content[0].startswith("{="):
+            self.ws.write_array_formula(row, col, row, col, content[0], look, content[1])
+        elif isinstance(content, tuple):
             self.ws.write_formula(row, col, content[0], look, content[1])
         elif content is None or content == "":
             self.ws.write_blank(row, col, None, look)
