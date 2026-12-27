@@ -14,7 +14,7 @@ from nbaworkbook.__main__ import build
 from nbaworkbook.queries import DATES, ORDER, queries
 from nbaworkbook.sheets.style import NO_DATA
 
-ANALYSIS = ("Start", "Player", "Matchup", "Props", "Trends", "Fantasy")
+ANALYSIS = ("Start", "Player", "Matchup", "Matchup Props", "Props", "Trends", "Fantasy")
 
 
 @pytest.fixture(scope="module")
@@ -27,7 +27,7 @@ def shipped(tmp_path_factory):
 def test_tab_colors(shipped):
     book = openpyxl.load_workbook(shipped)
     assert book.sheetnames == [*ANALYSIS, "FantasyCalc", *ORDER, "Lists"]
-    wanted = {"Start": "1D2B4F", "Player": "2F5D9B", "Matchup": "2F5D9B", "Props": "2F5D9B", "Trends": "2F5D9B", "Fantasy": "2F5D9B"}
+    wanted = {"Start": "1D2B4F", "Player": "2F5D9B", "Matchup": "2F5D9B", "Matchup Props": "2F5D9B", "Props": "2F5D9B", "Trends": "2F5D9B", "Fantasy": "2F5D9B"}
     assert {ws.title: ws.sheet_properties.tabColor.rgb[2:] for ws in book} == {n: wanted.get(n, "D00000") for n in book.sheetnames}
     assert book["Lists"].sheet_state == "hidden"
 
@@ -38,7 +38,7 @@ def test_start_names_the_source_the_licence_and_the_sheets(shipped):
     links = {c.hyperlink.target for row in ws.iter_rows() for c in row if c.hyperlink and c.hyperlink.target}
     assert {"https://github.com/sportsdataverse/sportsdataverse-data", "https://creativecommons.org/licenses/by/4.0/"} <= links
     assert "github.com/sportsdataverse/sportsdataverse-data" in texts and "This project modified the data" in texts and VERSION in texts
-    assert all(name in texts for name in ("Player", "Matchup", "Props", "Trends", "Fantasy", "Navy: this sheet", "Blue: analysis", "Red: information"))
+    assert all(name in texts for name in ("Player", "Matchup", "Matchup Props", "Props", "Trends", "Fantasy", "Navy: this sheet", "Blue: analysis", "Red: information"))
 
 
 def test_no_name_clashes_with_a_table_a_sheet_or_a_query(shipped):
@@ -71,7 +71,7 @@ def test_before_the_first_refresh_the_stored_text_is_what_the_formulas_give(ship
             for cell in row:
                 got = calculated[name][cell.coordinate].value
                 assert (cell.value or None) == (got or None), (name, cell.coordinate)
-    assert stored["Player"]["I4"].value == stored["Matchup"]["B5"].value == stored["Trends"]["B8"].value == NO_DATA
+    assert stored["Player"]["I4"].value == stored["Matchup"]["B5"].value == stored["Trends"]["B8"].value == stored["Matchup Props"]["N3"].value == NO_DATA
 
 
 def text(value, form: str) -> str:
@@ -105,7 +105,7 @@ def block_rows() -> dict[str, list[dict]]:
     form = [r for r in T["PlayerForm"] if r["player_id"] in list(dict.fromkeys(r["player_id"] for r in T["PlayerForm"]))[:4]]
     traded = {n: T[n][next(i for i, r in enumerate(T[n]) if i > 4 and r["team"] == "TOT") - 5:][:15] for n in ("PlayerSeasons", "PlayerMonths")}
     games = [{"game_id": g, "team_id": t, "player_id": f"{t}{n}", "player": f"{t}{n}"} for g in "ab" for t in "12" for n in range(3)]
-    return {"PlayerForm": form, **traded, "TeamForm": T["TeamForm"][:20], "GameLog": games,
+    return {"PlayerForm": form, **traded, "PlayerHistory": T["PlayerHistory"][:60], "TeamForm": T["TeamForm"][:20], "GameLog": games,
             "TeamSeasons": T["TeamSeasons"][:40], "TeamMonths": T["TeamMonths"][:40],
             "DefenseByPosition": T["DefenseByPosition"][:12], "UpcomingGames": T["UpcomingGames"][:20], "Schedule": T["Schedule"][:20]}
 
@@ -135,8 +135,8 @@ def wanted_marks(sheet: str, rows: list[dict], hidden: set[int]) -> dict[int, st
 def test_marks_of_the_data_sheets_follow_filters_and_sorting(change, tmp_path):
     rows = block_rows()
     if change == "sorted":
-        rows = {n: sorted(r, key=lambda x: str(x.get("pts_pg", x["team_id" if "team_id" in x else "game_id"]))) for n, r in rows.items()}
-    hidden = {n: {i for i, x in enumerate(r) if x.get("split", "SEASON") != "SEASON" or i % 4 == 2} if change == "filtered" else set() for n, r in rows.items()}
+        rows = {n: sorted(r, key=lambda x: str(x.get("pts_pg", x.get("now_pts", x.get("team_id", x.get("game_id")))))) for n, r in rows.items()}
+    hidden = {n: {i for i, x in enumerate(r) if x.get("split", "SEASON") not in ("SEASON", "ALL") or i % 4 == 2} if change == "filtered" else set() for n, r in rows.items()}
     fill.write(tmp_path / "plain.xlsx", rows)
     rules = marks.rules(tmp_path / "plain.xlsx", rows, last_row=max(map(len, rows.values())) + 3)
 
@@ -162,7 +162,7 @@ def test_marks_of_the_data_sheets_follow_filters_and_sorting(change, tmp_path):
             if kind != "repeat":
                 assert len(got) == len(columns[name]) and {c for _, c in seen[i]} == {"B8CCE4" if kind != "line" else None}, (name, i)
             else:                                       # only names that are the same in the row above step back
-                ends = next(k for k, c in enumerate(columns[name]) if c in ("last_game_date", "is_total", "games"))
+                ends = next(k for k, c in enumerate(columns[name]) if c in ("last_game_date", "is_total", "games", "split"))
                 same = [k for k, c in enumerate(columns[name][:ends]) if listed[i].get(c) == listed[i - 1].get(c)]
                 assert got == {openpyxl.utils.get_column_letter(k + 1) for k in same}, (name, i)
         if change == "as published":

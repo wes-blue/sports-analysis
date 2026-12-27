@@ -226,6 +226,8 @@ Totals of every player of `fantasy_players.csv`, for the Matchup Props sheet: th
 
 All season types count, for any team the player was on. The games are those of 2.8, so a game without player statistics does not count. A row exists when the player has at least one such game this season or in the past 9 seasons; a part without games holds zeros, and a player without any game has no row. Until a new season's first game is final, "this season" is the finished one, as in 2.10. Sorted by player ID, then `ALL`, `HOME`, `AWAY`, then the teams by abbreviation.
 
+In the workbook, `PlayerHistory` has one more column, `key`: the player ID and the split in one text, such as `1966|HOME`, so that one look-up finds a row.
+
 ### 2.12 `GameLog` and `PlayerGames`, only in the workbook
 
 Both are read from the files of 2.8. `GameLog` holds every player of the season picked on the Start sheet. `PlayerGames` holds the players of `fantasy_players.csv` over the last seasons, as many as the Start sheet says.

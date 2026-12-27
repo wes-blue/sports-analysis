@@ -47,6 +47,8 @@ def tables(pipeline: Path = PIPELINE) -> dict[str, list[dict]]:
     raw = {name: read(data / file) for name, file in TABLES.items()}
     raw["PlayerMonths"] = [r for s in raw["Seasons"] for r in read(data / s["player_months_file"])]
     raw["Players"] = [{"player": p, "player_id": i} for p, i in sorted({(r["player"], r["player_id"]) for r in raw["PlayerSeasons"]})]
+    for r in raw["PlayerHistory"]:
+        r["key"] = f"{r['player_id']}|{r['split']}"
     raw["FantasyPlayers"].sort(key=lambda r: r["player"])
     for i, r in enumerate(raw["UpcomingGames"], start=1):
         r["game_order"] = str(i)

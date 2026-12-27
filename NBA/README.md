@@ -10,7 +10,7 @@ The [data files](20-Projects/nba-pipeline/data/) update by themselves. Workbook 
 
 ## The workbook
 
-**[Download NBA-Analysis-1.002.00.xlsx](https://github.com/wes-blue/sports-analysis/raw/main/NBA/30-Deliverables/NBA-Analysis-1.002.00.xlsx)** (about 0.4 MB, no data inside). It needs desktop Excel 2019 or newer, or Microsoft 365, on Windows.
+**[Download NBA-Analysis-1.002.00.xlsx](https://github.com/wes-blue/sports-analysis/raw/main/NBA/30-Deliverables/NBA-Analysis-1.002.00.xlsx)** (about 0.5 MB, no data inside). It needs desktop Excel 2019 or newer, or Microsoft 365, on Windows.
 
 1. Open it. If Excel shows a yellow bar, click **Enable Editing**, then **Enable Content**.
 2. On the **Data** tab, click **Refresh All**. Do this whenever you want the newest data.

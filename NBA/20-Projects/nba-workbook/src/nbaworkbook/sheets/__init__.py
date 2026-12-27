@@ -16,10 +16,10 @@ import xlsxwriter
 
 from .. import VERSION
 from ..queries import Query
-from . import data, fantasy, lists, matchup, player, props, start, trends
+from . import data, fantasy, lists, matchup, matchup_props, player, props, start, trends
 from .style import Page, Sheet
 
-SHEETS = [start.SHEET, player.SHEET, matchup.SHEET, props.SHEET, trends.SHEET, fantasy.SHEET, fantasy.CALCULATIONS]
+SHEETS = [start.SHEET, player.SHEET, matchup.SHEET, matchup_props.SHEET, props.SHEET, trends.SHEET, fantasy.SHEET, fantasy.CALCULATIONS]
 
 
 class Book:

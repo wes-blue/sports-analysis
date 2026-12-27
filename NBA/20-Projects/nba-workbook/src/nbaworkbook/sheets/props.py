@@ -178,6 +178,12 @@ def _form(key: str, player: str, split: str) -> str:
     return f'IFERROR(AVERAGEIFS(INDEX(PlayerForm[#Data],0,MATCH({key},PlayerForm[#Headers],0)),PlayerForm[player_id],{player},PlayerForm[split],{split}),"")'
 
 
+def nba_average(key: str, position: str) -> str:
+    """Formula: the average of the players at a position with enough minutes. Both are formulas or texts in quotes."""
+    return (f'IFERROR(AVERAGEIFS(INDEX(PlayerSeasons[#Data],0,MATCH({key},PlayerSeasons[#Headers],0)),PlayerSeasons[season],CurrentSeason,'
+            f'PlayerSeasons[season_type],"REG",PlayerSeasons[is_total],1,PlayerSeasons[min_pg],">={MINUTES}",PlayerSeasons[position],{position}),"")')
+
+
 def _allowed(first: str, second: str, position: str, team: str) -> str:
     """Formula: what a team allows to a position. `first` and `second` are columns of DefenseByPosition, the same one if one is enough."""
     where = f'DefenseByPosition[season],CurrentSeason,DefenseByPosition[season_type],"REG",DefenseByPosition[position],{position},DefenseByPosition[team],{team}'
@@ -333,10 +339,8 @@ def _detail(page: Page, row: int) -> None:
     r, look = first + len(lines), band(len(lines), "table")
     page.write(r, 1, ('="NBA average"&IF(CardPlayers="","",", "&CardPlayers)', "NBA average"), page.fmt(**look), 2)
     page.write(r, 3, None, page.fmt(**look))
-    page.write(r, 4, (
-        '=IF(CardPosition="","",IFERROR(AVERAGEIFS(INDEX(PlayerSeasons[#Data],0,MATCH(CardKey,PlayerSeasons[#Headers],0)),PlayerSeasons[season],CurrentSeason,'
-        f'PlayerSeasons[season_type],"REG",PlayerSeasons[is_total],1,PlayerSeasons[min_pg],">={MINUTES}",PlayerSeasons[position],CardPosition),""))', ""),
-        page.fmt(**look, align="center", bold=True, num_format="0.0"))
+    page.write(r, 4, (f'=IF(CardPosition="","",{nba_average("CardKey", "CardPosition")})', ""),
+               page.fmt(**look, align="center", bold=True, num_format="0.0"))
     _difference(page, r, {**look, "align": "center"})
     page.write(r, 6, f"players with {MINUTES}+ MIN", page.fmt(**look, align="center", font_color=NOTE, italic=True), 7)
 
