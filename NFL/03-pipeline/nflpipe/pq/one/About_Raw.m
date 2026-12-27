@@ -2,8 +2,11 @@
 let
     Base = "@BASE@",
     FileName = "about.csv",
+    // A new address every ten minutes: Power Query keeps earlier downloads, and an old copy must not come back. GitHub ignores the text.
+    Asked = Text.Start(DateTimeZone.ToText(DateTimeZone.UtcNow(), "yyyyMMddHHmm", "en-US"), 11),
     File = Binary.Buffer(
-        Web.Contents(Base, [RelativePath = "@FOLDER@about.csv", Timeout = #duration(0, 0, 5, 0), ManualStatusHandling = {404}])
+        Web.Contents(Base, [RelativePath = "@FOLDER@about.csv", Query = [at = Asked],
+            Timeout = #duration(0, 0, 5, 0), ManualStatusHandling = {404}])
     ),
     Later = "Wait an hour, then click Data > Refresh All again. The old numbers stay until a refresh works.",
     Source = Csv.Document(File, [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),

@@ -462,6 +462,13 @@ def test_a_query_reads_a_source_or_uses_other_queries_never_both():
         assert not (n in book.LOADED and reads)
 
 
+def test_no_download_can_come_from_an_old_copy_that_excel_kept():
+    # TEST5 in the owner's Excel: Power Query answered games.csv from the copy of an earlier test, without the new columns.
+    stamp = 'Asked = Text.Start(DateTimeZone.ToText(DateTimeZone.UtcNow(), "yyyyMMddHHmm", "en-US"), 11),'
+    for n in ("Games_Raw", "Schedule_Raw", "About_Raw"):
+        assert code(n).count("Web.Contents(") == code(n).count("Query = [at = Asked]") == code(n).count(stamp) == 1, n
+
+
 def test_all_files_have_one_web_address():
     asked = re.findall(r"Web\.Contents\(([^,]+), \[RelativePath = \"@FOLDER@([^\"]+)\"", "".join(code(n) for n in book.STAGING))
     assert sorted(asked) == [("Base", "about.csv"), ("Base", "games.csv"), ("Base", "player_games.csv.gz")]

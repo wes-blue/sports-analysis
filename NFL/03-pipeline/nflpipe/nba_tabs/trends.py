@@ -103,7 +103,7 @@ def write(page: Page) -> None:
 def _inputs(page: Page) -> None:
     """What to show, for whom, and from which seasons and games."""
     kind = cell(INPUTS + 1, FIRST, True, True)
-    who, clear = f'=IF({kind}="Teams",t_label,nba_players)', "Pick a name from the list, or clear the cell."
+    who, clear = f'=CHOOSE(IF({kind}="Teams",1,2),t_label,nba_players)', "Pick a name from the list, or clear the cell."
     season = "Pick a season from the list, or clear the cell."
     blocks = [
         ("What", 1, FIRST, FIRST + 1, [

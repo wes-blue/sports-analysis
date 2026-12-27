@@ -13,7 +13,7 @@ let
                 Error.Record(
                     "NFL data",
                     "The file player_games.csv.gz has no column """ & Unknown{0}
-                        & """. This workbook is too old for the data: download the newest workbook."
+                        & """. Wait ten minutes, then click Data > Refresh All again. If it stays, download the newest workbook."
                 ),
     // Only the columns that the other queries show and the statistics of the rules in use.
     Shown = {
