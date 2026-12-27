@@ -10,7 +10,8 @@ Rewritten at the end of every session. One page at most.
 - Workbook 1.001.00 passed the owner's Excel test on 2026-12-26: everything works, Refresh All takes under a minute. It is in `05-Archived` now.
 - Workbook 1.002.00 added the Matchup Props sheet (Stage 8). In the owner's Excel it opened and refreshed, but the new sheet listed wrong players. Do not use it.
 - Workbook 1.002.01 fixed that. The owner's pictures show the right players in views 2 and 3, with the same numbers as our own calculation. The owner keeps all three views.
-- Workbook 1.002.02 takes away the repeated headings under views 1 and 2, which looked like the headings of the next view, and leaves more space between the views. The other sheets are unchanged.
+- Workbook 1.002.02 takes away the repeated headings under views 1 and 2, which looked like the headings of the next view, and leaves more space between the views.
+- Workbook 1.002.03 adds a hint under the two yellow player cells of view 3, because Excel shows the arrow of a list only after a click. The other sheets are unchanged.
 
 ## Done in this session
 
@@ -21,7 +22,7 @@ Rewritten at the end of every session. One page at most.
 
 ## Next
 
-1. The owner merges the pull request with workbook 1.002.02.
+1. The owner merges the pull request with workbook 1.002.03.
 2. Ask the owner whether the Rank column on Props shows different numbers.
 3. Watch the daily runs until seven in a row have succeeded (5D).
 4. Stage 9, the Draft sheet, in September 2027.

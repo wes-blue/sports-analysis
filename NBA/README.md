@@ -6,11 +6,11 @@ NBA statistics for ten seasons. They update daily on GitHub from October to June
 
 ## Status
 
-The [data files](20-Projects/nba-pipeline/data/) update by themselves. All sheets of the workbook passed their test in desktop Excel. Version 1.002.02 only makes the Matchup Props sheet tidier. A draft sheet for fantasy leagues is planned for September 2027: see the [plan](00-Governance/PLAN.md). [`status.csv`](20-Projects/nba-pipeline/data/status.csv) shows how recent the data is.
+The [data files](20-Projects/nba-pipeline/data/) update by themselves. All sheets of the workbook passed their test in desktop Excel. Versions 1.002.02 and 1.002.03 only make the Matchup Props sheet easier to read. A draft sheet for fantasy leagues is planned for September 2027: see the [plan](00-Governance/PLAN.md). [`status.csv`](20-Projects/nba-pipeline/data/status.csv) shows how recent the data is.
 
 ## The workbook
 
-**[Download NBA-Analysis-1.002.02.xlsx](https://github.com/wes-blue/sports-analysis/raw/main/NBA/30-Deliverables/NBA-Analysis-1.002.02.xlsx)** (about 0.5 MB, no data inside). It needs desktop Excel 2019 or newer, or Microsoft 365, on Windows.
+**[Download NBA-Analysis-1.002.03.xlsx](https://github.com/wes-blue/sports-analysis/raw/main/NBA/30-Deliverables/NBA-Analysis-1.002.03.xlsx)** (about 0.5 MB, no data inside). It needs desktop Excel 2019 or newer, or Microsoft 365, on Windows.
 
 1. Open it. If Excel shows a yellow bar, click **Enable Editing**, then **Enable Content**.
 2. On the **Data** tab, click **Refresh All**. Do this whenever you want the newest data.

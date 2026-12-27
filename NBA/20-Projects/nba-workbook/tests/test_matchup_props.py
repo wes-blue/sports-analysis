@@ -247,8 +247,8 @@ def test_view_3_faces_the_two_players(case):
         assert column(case, f"Mp{side}Names")[:len(listed)] == [q["player"] for q in by_minutes]
         assert ws.cell(case.top3 + 1, first).value == f"{p['player']} ({ABBR[case.teams[side]]})"
         assert ws.cell(name_row, 2).value == TEAMS[case.teams[side]]
-        hint = "" if wanted else "Not on this team. Another one is shown." if typed else "Empty: the one expected to play most."
-        assert (ws.cell(name_row + 2, 2).value or "") == hint
+        assert ws.cell(name_row + 2, 2).value == ("Not on this team. Another one is shown." if typed and not wanted else "↑ Click here, then the arrow ▼")
+        assert (ws.cell(name_row + 5, 2).value or "") == ("" if typed else "Empty: the one expected to play most.")
         minutes, games = case.minutes(p), case.average(p, 0, "PTS")[1]
         place = {"G": "Guard", "F": "Forward", "C": "Center"}.get(p["position"], "Position unknown")
         text = ws.cell(name_row + 3, 2).value
