@@ -4,8 +4,9 @@ import csv
 import datetime as dt
 
 import pytest
+from world import World
 
-from nbapipe import second_method as sm
+from nbapipe import publish as pub, run as update, second_method as sm
 
 TODAY = dt.date(2025, 1, 20)
 SETS = ["Simple"]
@@ -875,6 +876,155 @@ def test_an_unusable_roster_file_never_stops_the_check(published, book, last, co
     assert check(published) == []
     rows = sm.read_csv(data / "fantasy_players.csv")
     assert {int(r["player_id"]): int(r["team_id"]) for r in rows} == LATEST
+
+
+# ---------------------------------------------------------------- player_history.csv
+
+SEASONS = list(range(2016, 2026))
+HISTORY_LINES = [  # season, player, home or away, opponent, points; 30 minutes and 2 blocks each
+    (2025, 9, "HOME", 2, 20), (2025, 9, "NEUTRAL", 2, 5), (2025, 9, "AWAY", 1, 7),
+    (2024, 9, "AWAY", 2, 100), (2022, 9, "AWAY", 2, 200), (2021, 9, "AWAY", 2, 1000),
+    (2020, 9, "AWAY", 2, 2000), (2019, 9, "AWAY", 2, 10000), (2016, 9, "HOME", 3, 20000),
+    (2016, 10, "NEUTRAL", 3, 4),  # once, nine seasons ago
+    (2025, 11, "HOME", 2, 50),  # not in fantasy_players.csv
+]
+
+
+@pytest.fixture
+def past(tmp_path):
+    """Ten seasons of player games and the right player_history.csv."""
+    for season in SEASONS:
+        write(tmp_path / "player_games" / f"player_games_{season}.csv",
+              [{"player_id": pid, "home_away": site, "opponent_id": opponent, "min": 30, "pts": pts,
+                "reb": 0, "ast": 1, "fg3m": 0, "stl": 0, "blk": 2, "tov": 0}
+               for year, pid, site, opponent, pts in HISTORY_LINES if year == season],
+              ["player_id", "home_away", "opponent_id", *sm.HISTORY_STATS[1:]])
+    write(tmp_path / "teams.csv", [{"team_id": t, "team": n} for t, n in
+                                   [(1, "NY"), (2, "BOS"), (3, "ATL")]])
+    write(tmp_path / "fantasy_players.csv", [{"player_id": p, "player": n} for p, n in
+                                             [(9, "Al"), (10, "Bo"), (12, "Never Played")]])
+    write(tmp_path / "player_history.csv", sm.history(tmp_path, SEASONS), sm.HISTORY_COLS)
+    return tmp_path
+
+
+def test_history(past):
+    rows = sm.history(past, SEASONS)
+    assert [(r["player_id"], r["player"], r["split"]) for r in rows] == [
+        *((9, "Al", s) for s in ("ALL", "HOME", "AWAY", "ATL", "BOS", "NY")),
+        (10, "Bo", "ALL"), (10, "Bo", "ATL")]
+    assert {r["season"] for r in rows} == {2025}
+
+    def parts(split, stat):
+        return [pick(rows, player_id=9, split=split)[f"{p}_{stat}"] for p in sm.HISTORY_PARTS]
+    assert parts("ALL", "games") == [3, 2, 4, 6]
+    assert parts("ALL", "pts") == [32, 300, 3300, 33300]
+    assert parts("HOME", "pts") == [20, 0, 0, 20000]
+    assert parts("AWAY", "pts") == [7, 300, 3300, 13300]
+    assert parts("BOS", "pts") == [25, 300, 3300, 13300]  # wherever played
+    assert parts("NY", "games") == [1, 0, 0, 0]
+    assert parts("BOS", "min") == [60, 60, 120, 150] and parts("BOS", "blk") == [4, 4, 8, 10]
+
+
+def test_a_game_ten_seasons_ago_does_not_count(past):
+    assert {r["player_id"] for r in sm.history(past, SEASONS)} == {9, 10}
+    path = past / "player_games" / "player_games_2016.csv"
+    path.rename(path.with_name("player_games_2015.csv"))
+    rows = sm.history(past, [2015, *SEASONS[1:]])
+    assert {r["player_id"] for r in rows} == {9}
+    assert pick(rows, split="ALL")["past9_games"] == 5
+
+
+def test_right_history_gives_no_messages(past):
+    assert sm.verify_history(past, SEASONS) == []
+
+
+@pytest.mark.parametrize("column", sm.HISTORY_COLS)
+@pytest.mark.parametrize("value", ["", "1"])
+def test_every_wrong_or_blank_history_cell_is_found(past, column, value):
+    edit(past / "player_history.csv", lambda rows: rows[4].update({column: value}))
+    messages = sm.verify_history(past, SEASONS)
+    if column in sm.KEYS["player_history"]:
+        assert len(messages) == 2
+        assert "1 rows missing" in messages[0] and "1 rows not expected" in messages[1]
+    else:
+        assert len(messages) == 1 and f"9 BOS: {column} is {value!r}" in messages[0]
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda rows: rows[1:], "1 rows missing"),
+    (lambda rows: rows[:-1], "1 rows missing"),
+    (lambda rows: [*rows, rows[-1] | {"player_id": "12"}], "1 rows not expected"),
+    (lambda rows: [*rows, rows[-1]], "1 rows repeated"),
+    (lambda rows: [rows[0], rows[2], rows[1], *rows[3:]], "9 AWAY, expected 9 HOME"),
+    (lambda rows: rows[6:] + rows[:6], "10 ALL, expected 9 ALL"),
+])
+def test_wrong_history_rows_are_found(past, change, message):
+    edit(past / "player_history.csv", change)
+    (found,) = sm.verify_history(past, SEASONS)
+    assert message in found
+
+
+@pytest.mark.parametrize("old, new, message", [
+    ("past5_reb", "past5_rebounds", "columns missing: past5_reb"),
+    ("past9_tov", "past9_tov,past9_pf", "does not know: ['past9_pf']"),
+    ("past3_pts", "now_pts", "a column name appears twice"),
+    ("ALL,3,", "ALL,,3,", "more cells than the header"),
+])
+def test_wrong_history_columns_are_found(past, old, new, message):
+    path = past / "player_history.csv"
+    path.write_text(path.read_text(encoding="utf-8").replace(old, new, 1), encoding="utf-8")
+    found = sm.verify_history(past, SEASONS)
+    assert any(message in m for m in found)
+
+
+@pytest.mark.parametrize("name", [
+    "player_history", "fantasy_players", "teams", "player_games/player_games_2019"])
+def test_a_missing_file_behind_the_history_is_found(past, name):
+    (past / f"{name}.csv").unlink()
+    (message,) = sm.verify_history(past, SEASONS)
+    assert "player_history.csv" in message
+
+
+@pytest.fixture
+def ten_seasons(tmp_path, config_dir):
+    """An update of ten small seasons, with a trade, a neutral game and a playoff game."""
+    for season in range(2018, 2028):
+        w = World(season, days=2 + season % 3)
+        w.game(1)["neutral_site"] = "true"
+        w.game(2)["season_type"] = "3"
+        if season < 2023:  # player 100, now of team 1, was on team 9
+            for row in w.players:
+                row["athlete_id"] = {"100": "900", "900": "100"}.get(row["athlete_id"],
+                                                                      row["athlete_id"])
+        w.write(tmp_path / "raw")
+    return update.Options(tmp_path / "new", config_dir, dt.date(2026, 10, 28), tmp_path / "raw",
+                          offline=True)
+
+
+def test_an_update_calculates_the_history_the_same_twice(ten_seasons):
+    result = update.run(ten_seasons)
+    assert result.checks.failures["Second method"] == []
+    assert result.code == update.PUBLISHED
+    rows = sm.read_csv(ten_seasons.data_dir / "player_history.csv")
+    ever = pick(rows, player_id="100", split="ALL")
+    assert [int(ever[f"{p}_games"]) for p in sm.HISTORY_PARTS] == [
+        sum(2 + s % 3 for s in seasons)
+        for seasons in ([2027], range(2024, 2027), range(2022, 2027), range(2018, 2027))]
+
+
+def test_an_update_checks_the_history_once(ten_seasons, monkeypatch):
+    """One wrong total holds the update, with one message."""
+    write_tables = pub.write_tables
+
+    def spoiled(folder, columns, tables):
+        names = write_tables(folder, columns, tables)
+        edit(folder / "player_history.csv", lambda rows: rows[0].update(past5_ast="-1"))
+        return names
+    monkeypatch.setattr(pub, "write_tables", spoiled)
+    result = update.run(ten_seasons)
+    (message,) = result.checks.failures["Second method"]
+    assert "player_history.csv: 100 ALL: past5_ast is '-1'" in message
+    assert result.code == update.HELD and not ten_seasons.data_dir.exists()
 
 
 @pytest.mark.parametrize("kind, note, expected", [

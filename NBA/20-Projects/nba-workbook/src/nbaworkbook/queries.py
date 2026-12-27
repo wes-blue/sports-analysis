@@ -13,24 +13,26 @@ FOLDER = "wes-blue/sports-analysis/{branch}/NBA/20-Projects/nba-pipeline/"
 TEXT = set("""season_label season_type year_month player_id player position team_id team team_name split game_id
     tipoff_et home_team_id home_team away_team_id away_team player_months_file player_box_url updated_utc
     pipeline_version kind url last_modified sha256 teams problem effect game home_away opponent_id opponent
-    result""".split())
+    result key""".split())
 DATES = {"first_game_date", "last_game_date", "game_date", "data_through"}
 WHOLE = set("""season month is_total is_current games starts minutes wins losses box_games dd td neutral_site
     home_wins home_losses away_wins away_losses home_last10_wins home_last10_games away_last10_wins
     away_last10_games home_rest_days away_rest_days current_season checks_passed known_gaps bytes game_order
     team_score opponent_score starter min pts reb ast fg3m stl blk tov oreb dreb pf plus_minus fgm fga fg3a
-    ftm fta pra pr pa ra sb game_no final home_score away_score missed last_season_games""".split())
+    ftm fta pra pr pa ra sb game_no final home_score away_score missed last_season_games""".split()) | {
+    f"{part}_{total}" for part in ("now", "past3", "past5", "past9") for total in "games min pts reb ast fg3m stl blk tov".split()}
 
 # Query, sheet and table name -> published file
 TABLES = {
     "PlayerSeasons": "player_seasons.csv", "PlayerForm": "player_form.csv", "FantasyPlayers": "fantasy_players.csv",
+    "PlayerHistory": "player_history.csv",
     "TeamSeasons": "team_seasons.csv", "TeamMonths": "team_months.csv", "TeamForm": "team_form.csv",
     "DefenseByPosition": "defense_by_position.csv", "UpcomingGames": "upcoming_games.csv", "Schedule": "schedule.csv",
     "Teams": "teams.csv", "Seasons": "seasons.csv", "Status": "status.csv", "Sources": "sources.csv",
     "KnownGaps": "known_gaps.csv",
 }
-ORDER = ["PlayerSeasons", "PlayerMonths", "PlayerForm", "FantasyPlayers", "GameLog", "PlayerGames", "TeamSeasons",
-         "TeamMonths", "TeamForm", "DefenseByPosition", "UpcomingGames", "Schedule", "Players", "Teams", "Seasons",
+ORDER = ["PlayerSeasons", "PlayerMonths", "PlayerForm", "FantasyPlayers", "PlayerHistory", "GameLog", "PlayerGames",
+         "TeamSeasons", "TeamMonths", "TeamForm", "DefenseByPosition", "UpcomingGames", "Schedule", "Players", "Teams", "Seasons",
          "Status", "Sources", "KnownGaps"]
 
 # The columns of the two game tables. The fantasy columns of the published files take the place of "fp_".
@@ -163,6 +165,10 @@ def queries(branch: str = "main", pipeline: Path = PIPELINE) -> list[Query]:
                      '& " " & [away_team] & " at " & [home_team], type text),\n'
                      "    Ordered = " + _ORDER.replace("@TABLE@", "Labelled"))
             found[name] = Query(name, [*columns, "game", "game_order"], _table(f'Read("{file}")', columns, "Ordered", label))
+        elif name == "PlayerHistory":
+            key = (',\n    // One text for the player and the part of the games, so that one MATCH finds a row\n'
+                   '    Keyed = Table.AddColumn(Typed, "key", each [player_id] & "|" & [split], type text)')
+            found[name] = Query(name, [*columns, "key"], _table(f'Read("{file}")', columns, "Keyed", key))
         else:
             # By name, for the lists to pick from on the Fantasy sheet
             source = f'Table.Sort(Read("{file}"), {{{{"player", Order.Ascending}}}})' if name == "FantasyPlayers" else f'Read("{file}")'

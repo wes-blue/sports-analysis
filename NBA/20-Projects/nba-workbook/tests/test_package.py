@@ -16,7 +16,7 @@ from nbaworkbook.queries import ORDER, PIPELINE, TEXT, queries
 
 DELIVERED = PIPELINE.parents[1] / "30-Deliverables" / FILE_NAME
 # Functions that Excel 2019 has
-CLASSIC = set("""ABS AND AVERAGEIFS COUNT COUNTA COUNTIF COUNTIFS IF IFERROR INDEX INT ISNA ISNUMBER LARGE LEFT LEN LOWER MATCH MAX
+CLASSIC = set("""ABS AND AVERAGEIFS CHOOSE COLUMNS COUNT COUNTA COUNTIF COUNTIFS IF IFERROR INDEX INT ISNA ISNUMBER LARGE LEFT LEN LOWER MATCH MAX
     MID MIN MMULT MOD MONTH N NA NOT OR RIGHT ROUND ROUNDUP ROWS SEARCH SMALL SUBSTITUTE SUBTOTAL SUM SUMIF SUMIFS SUMPRODUCT
     TEXT TODAY TRIM VALUE""".split()) | {".MAXIFS", ".UNICHAR"}       # in the file: _xlfn.MAXIFS
 
@@ -64,7 +64,7 @@ def test_every_query_has_its_sheet_table_and_connection(parts):
         if n.startswith("xl/tables/table"):
             tables[re.search(r' name="(\w+)"', xml).group(1)] = (n, xml)
     assert sorted(tables) == sorted(ORDER)
-    sheets = re.findall(r'<sheet name="(\w+)"', book)
+    sheets = re.findall(r'<sheet name="([^"]+)"', book)
     for k, q in enumerate(queries(), start=1):
         n, xml = tables[q.name]
         assert 'tableType="queryTable"' in xml
@@ -89,13 +89,13 @@ def test_formulas_name_only_columns_and_names_that_exist(parts):
     for f in set(formulas) | set(re.findall(r"<definedName [^>]*>([^<]*)<", book)):
         for table, column in re.findall(r"(\w+)\[([^\]]+)\]", f):
             assert column in ("#Data", "#Headers") or column in columns[table], f
-        bare = re.sub(r'&quot;.*?&quot;|"[^"]*"|\w+\[[^\]]+\]|\w+!', " ", f)
+        bare = re.sub(r'&quot;.*?&quot;|"[^"]*"|\x27[^\x27]+\x27!|\w+\[[^\]]+\]|\w+!', " ", f)
         assert {w for w in re.findall(r"([A-Z.]+)\(", bare)} <= CLASSIC, f
         assert {w for w in re.findall(r"\b[A-Z][a-z]\w+\b", bare)} <= names, f
 
 
 def test_no_data_and_no_personal_details_inside(file, parts):
-    assert file.stat().st_size < 400_000
+    assert file.stat().st_size < 470_000
     for n, b in parts.items():
         if n.startswith("xl/worksheets/sheet") and b"<tableParts" in b:
             assert re.findall(rb'<row r="(\d+)"', b) == [b"1"], n

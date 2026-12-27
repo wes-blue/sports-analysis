@@ -7,18 +7,36 @@ from xlsxwriter.utility import xl_col_to_name, xl_range_abs, xl_rowcol_to_cell
 from .stats import DEFENSE_STATS, LESS_IS_BETTER, TEAM_STATS
 from .style import BLUE, GROUP, LEAGUE, LINE, NAVY, NO_DATA, NOTE, PANEL, WARNING, Page, Sheet, Value, band, number
 
-VALUES = (
-    Value("AwayPickID", '=IFERROR(INDEX(Teams[team_id],MATCH(AwayPick,Teams[team_name],0)),"")'),
-    Value("HomePickID", '=IFERROR(INDEX(Teams[team_id],MATCH(HomePick,Teams[team_name],0)),"")'),
-    Value("OwnPick", '=AND(AwayPickID<>"",HomePickID<>"",AwayPickID<>HomePickID)', False),
-    Value("GameRow", '=IF(OwnPick,"",IFERROR(MATCH(GamePick,UpcomingGames[game],0),IFERROR(MATCH(MIN(UpcomingGames[game_order]),UpcomingGames[game_order],0),"")))'),
-    Value("AwayID", '=IF(OwnPick,AwayPickID,IFERROR(INDEX(UpcomingGames[away_team_id],GameRow)&"",""))'),
-    Value("HomeID", '=IF(OwnPick,HomePickID,IFERROR(INDEX(UpcomingGames[home_team_id],GameRow)&"",""))'),
-    Value("AwayName", '=IFERROR(INDEX(Teams[team_name],MATCH(AwayID,Teams[team_id],0)),"Away team")', "Away team"),
-    Value("HomeName", '=IFERROR(INDEX(Teams[team_name],MATCH(HomeID,Teams[team_id],0)),"Home team")', "Home team"),
-    Value("AwayCode", '=IFERROR(INDEX(Teams[team],MATCH(AwayID,Teams[team_id],0)),"Away")', "Away"),
-    Value("HomeCode", '=IFERROR(INDEX(Teams[team],MATCH(HomeID,Teams[team_id],0)),"Home")', "Home"),
-)
+def game_values(p: str = "") -> tuple[Value, ...]:
+    """Which game a sheet shows. `p` stands before the names of its yellow cells and values."""
+    return (
+        Value(f"{p}AwayPickID", f'=IFERROR(INDEX(Teams[team_id],MATCH({p}AwayPick,Teams[team_name],0)),"")'),
+        Value(f"{p}HomePickID", f'=IFERROR(INDEX(Teams[team_id],MATCH({p}HomePick,Teams[team_name],0)),"")'),
+        Value(f"{p}OwnPick", f'=AND({p}AwayPickID<>"",{p}HomePickID<>"",{p}AwayPickID<>{p}HomePickID)', False),
+        Value(f"{p}GameRow", f'=IF({p}OwnPick,"",IFERROR(MATCH({p}GamePick,UpcomingGames[game],0),IFERROR(MATCH(MIN(UpcomingGames[game_order]),UpcomingGames[game_order],0),"")))'),
+        Value(f"{p}AwayID", f'=IF({p}OwnPick,{p}AwayPickID,IFERROR(INDEX(UpcomingGames[away_team_id],{p}GameRow)&"",""))'),
+        Value(f"{p}HomeID", f'=IF({p}OwnPick,{p}HomePickID,IFERROR(INDEX(UpcomingGames[home_team_id],{p}GameRow)&"",""))'),
+        Value(f"{p}AwayName", f'=IFERROR(INDEX(Teams[team_name],MATCH({p}AwayID,Teams[team_id],0)),"Away team")', "Away team"),
+        Value(f"{p}HomeName", f'=IFERROR(INDEX(Teams[team_name],MATCH({p}HomeID,Teams[team_id],0)),"Home team")', "Home team"),
+        Value(f"{p}AwayCode", f'=IFERROR(INDEX(Teams[team],MATCH({p}AwayID,Teams[team_id],0)),"Away")', "Away"),
+        Value(f"{p}HomeCode", f'=IFERROR(INDEX(Teams[team],MATCH({p}HomeID,Teams[team_id],0)),"Home")', "Home"),
+    )
+
+
+def game_problem(p: str = "") -> str:
+    """Formula, without "=": what is wrong with the pick, or empty."""
+    return (f'IF(COUNT(Status[data_through])=0,"{NO_DATA}",IF(AND({p}AwayPickID<>"",{p}AwayPickID={p}HomePickID),"Pick two different teams.",'
+            f'IF({p}OwnPick,"",IF({p}GameRow="","No games in the next 7 days. Pick two teams.",'
+            f'IF(AND({p}GamePick<>"",ISNA(MATCH({p}GamePick,UpcomingGames[game],0))),"The game you picked is no longer listed. This is the next one.","")))))')
+
+
+def game_time(p: str = "") -> str:
+    """Formula, without "=": Fri, Dec 25, 12:00 ET."""
+    return (f'IF({p}OwnPick,"Your own pick",IF({p}GameRow="","",TEXT(INDEX(UpcomingGames[game_date],{p}GameRow),"ddd, mmm d")'
+            f'&IF(INDEX(UpcomingGames[tipoff_et],{p}GameRow)="","",", "&INDEX(UpcomingGames[tipoff_et],{p}GameRow)&" ET")))')
+
+
+VALUES = game_values()
 STATS = {key: (label, direction, judged) for label, key, direction, judged in TEAM_STATS}
 # The lines of the first view, from most to least important, and all lines of the detail
 EDGES = [
@@ -95,11 +113,7 @@ def _picks(page: Page) -> None:
     page.pick("AwayPick", 3, 3, "", "=TeamList", "Pick a team from the list, or clear the cell.", last=6)
     page.pick("HomePick", 3, MID, "", "=TeamList", "Pick a team from the list, or clear the cell.")
     page.write(3, MID + 1, "Away, then home. Both filled in: they replace the game.", note)
-    page.write(4, 1, (
-        f'=IF(COUNT(Status[data_through])=0,"{NO_DATA}",IF(AND(AwayPickID<>"",AwayPickID=HomePickID),"Pick two different teams.",'
-        'IF(OwnPick,"",IF(GameRow="","No games in the next 7 days. Pick two teams.",'
-        'IF(AND(GamePick<>"",ISNA(MATCH(GamePick,UpcomingGames[game],0))),"The game you picked is no longer listed. This is the next one.","")))))', NO_DATA),
-        page.fmt(bold=True, font_color=WARNING))
+    page.write(4, 1, ("=" + game_problem(), NO_DATA), page.fmt(bold=True, font_color=WARNING))
 
 
 def _names(page: Page, row: int, top: int, end: int) -> None:
@@ -122,9 +136,7 @@ def _names(page: Page, row: int, top: int, end: int) -> None:
     middle = {"color": PANEL, "font_color": "black"}
     _bar(page, row + 1, MID, MID, (
         f'=IF(COUNT({gaps})=0,"","edges out of "&COUNT({gaps})&"  ("&COUNT({gaps})-{away[0]}-{home[0]}&" even)")', ""), **middle)
-    _bar(page, row + 2, MID, MID, (
-        '=IF(OwnPick,"Your own pick",IF(GameRow="","",TEXT(INDEX(UpcomingGames[game_date],GameRow),"ddd, mmm d")'
-        '&IF(INDEX(UpcomingGames[tipoff_et],GameRow)="","",", "&INDEX(UpcomingGames[tipoff_et],GameRow)&" ET")))', ""), **middle)
+    _bar(page, row + 2, MID, MID, ("=" + game_time(), ""), **middle)
     _bar(page, row + 3, MID, MID, "◄  biggest edge  ►", **middle)
 
 

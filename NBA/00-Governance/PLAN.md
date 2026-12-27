@@ -1,6 +1,6 @@
 # NBA plan
 
-Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026-12-26. Stages 6 and 7 are built without a stop in between and tested by the owner once. Refer to any item by number and letter, for example 6B.
+Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026-12-26. Stages 6 and 7 were built without a stop in between and tested by the owner once. The owner asked for Stage 8 on 2026-12-26; the draft sheet moved to Stage 9. Refer to any item by number and letter, for example 6B.
 
 **Goal:** NBA statistics refreshed daily by GitHub Actions and loaded into Excel with Refresh All, for player, team, player props, fantasy league and 10-season trend analysis.
 
@@ -10,9 +10,10 @@ Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026
 |---|---|---|
 | 1 to 4 | Data files, daily update, workbook 1.000.00 | Done |
 | 5 | Review and launch | Done, except watching the daily runs (5D) |
-| 6 | Easier to read, better Matchup and Trends | Built and reviewed, comes with 7 |
-| 7 | New Props and Fantasy sheets: workbook 1.001.00 holds 6 and 7 | Built and reviewed, waits for the owner's Excel test |
-| 8 | Draft sheet, for September 2027 | Approved |
+| 6 | Easier to read, better Matchup and Trends | Done |
+| 7 | New Props and Fantasy sheets: workbook 1.001.00 holds 6 and 7 | Done, passed the owner's Excel test on 2026-12-26 |
+| 8 | New Matchup Props sheet: workbook 1.002.00 | Built and reviewed. Waits for the owner's Excel test |
+| 9 | Draft sheet, for September 2027 | Approved |
 
 ## Stage 1. Foundation: done
 
@@ -107,7 +108,7 @@ Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026
 **5D. Watch the daily runs**
 - *Done when: seven daily runs in a row succeed without help, at least one of them with new data.*
 
-## Stage 6. Readable workbook
+## Stage 6. Readable workbook: done
 
 Uses the data that is already published. All sheets stay.
 
@@ -128,7 +129,7 @@ Uses the data that is already published. All sheets stay.
 **6E. Review**
 - Independent review. The workbook is not delivered yet. *Done when: every number matches its separate calculation and the review has no open finding.*
 
-## Stage 7. Props and Fantasy (workbook 1.001.00)
+## Stage 7. Props and Fantasy (workbook 1.001.00): done
 
 **7A. New data files**
 - `player_games`: every player's statistics per game, one file per season.
@@ -152,16 +153,33 @@ Uses the data that is already published. All sheets stay.
 **7D. Trends, second half**
 - Game by game, with a rolling average, and filters: regular season or playoffs, home or away, opponent, started, won or lost.
 
-**7E. Join, review and test**
-- One workbook, independent review, then the owner's Excel test of Stages 6 and 7 together. Target for Refresh All: under a minute.
+**7E. Join, review and test: passed on 2026-12-26**
+- One workbook, independent review, then the owner's Excel test of Stages 6 and 7 together. Refresh All takes under a minute.
 - *Done when: the owner can read the sheets at a glance and Refresh All works.*
 
-## Stage 8. Draft and new season (September and October 2027)
+## Stage 8. Matchup Props (workbook 1.002.00)
 
-**8A. Draft sheet**
+All other sheets stay as they are. The owner chose by form: all three views, positions as the source lists them (guard, forward, center), team and league averages of the same position, and a cell for 3, 5 or 9 past seasons.
+
+**8A. New data file**
+- `player_history`: every current player's totals this season and over the past 3, 5 and 9 seasons, for all games, at home, away and against each opponent.
+- The same checks and second calculation as for the other tables. The sheet looks up a row instead of counting 100,000 games.
+
+**8B. Matchup Props sheet (new)**
+- Pick a game; everyone on both teams is listed by position, the two teams next to each other.
+- Eight averages: this season, the team's and the NBA's at the position, past seasons, past home, past away, and against this opponent this season and in the past.
+- View 1: every prop in columns, one average at a time. View 2: one prop, all averages in columns. View 3: two players head to head. Each has a chart at its right.
+
+**8C. Review and test**
+- Independent review of numbers and of Excel safety, then the owner's Excel test. The owner decides which views stay.
+- *Done when: the owner can compare both teams' players at a glance and Refresh All works.*
+
+## Stage 9. Draft and new season (September and October 2027)
+
+**9A. Draft sheet**
 - Value of each player over the best one left at the position, share of games played in three seasons, and clashes with the picks made so far.
 
-**8B. New season**
+**9B. New season**
 - Watch the change to 2027-28 in October.
 
 **Later, if the owner asks:** category leagues.
@@ -172,10 +190,10 @@ Uses the data that is already published. All sheets stay.
 |---|---|---|
 | Lead: planning, decisions, integration | Top tier | High |
 | Data and pipeline (Stage 2) | Top tier | High |
-| New data files (7A) | Top tier | High |
-| Automation and Excel (Stages 3, 4, 6, 7B to 7D and 8) | Top tier | Medium |
+| New data files (7A, 8A) | Top tier | High |
+| Automation and Excel (Stages 3, 4, 6, 7B to 7D, 8B and 9) | Top tier | Medium |
 | Documents | Mid tier | Low |
-| Independent review (5A, 6E, 7E) | Top tier, not the builders | High |
+| Independent review (5A, 6E, 7E, 8C) | Top tier, not the builders | High |
 
 ## What to expect
 

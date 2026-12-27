@@ -33,6 +33,7 @@ def rows_of(name: str) -> dict:
     picks = CASES[name]
     rows = T | {"GameLog": log_for(picks), "PlayerGames": history_for(picks)}
     rows["PlayerMonths"] = [r for r in T["PlayerMonths"] if r["player"] in (picks.get("TrendPick1", "LeBron James"), "Aaron Gordon")]
+    rows["PlayerHistory"] = T["PlayerHistory"][:2000]        # all of it: in test_matchup_props.py
     if name in SORTED:                              # a person sorted the data sheets in another way
         rows = {q: random.Random(5).sample(t, len(t)) for q, t in rows.items()}
     return rows

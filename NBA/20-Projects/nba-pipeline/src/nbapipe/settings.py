@@ -124,6 +124,10 @@ MIX_STATS = [c for c in GAME_STATS if c != "plus_minus"] + ["dd", "td"]
 FANTASY_PLAYER = (
     "season player_id player position team_id team games last_game_date missed last_season_games"
 ).split() + ["mix_" + c for c in MIX_STATS]
+HISTORY_STATS = "min pts reb ast fg3m stl blk tov".split()
+HISTORY_PARTS = {"now": (0, 0), "past3": (1, 3), "past5": (1, 5), "past9": (1, 9)}      # seasons ago, first and last
+PLAYER_HISTORY = "season player_id player split".split() + [
+    f"{part}_{c}" for part in HISTORY_PARTS for c in ["games", *HISTORY_STATS]]
 KNOWN_ERRORS = ["season", "game_id", "game_date", "teams", "problem", "effect"]
 
 
@@ -143,6 +147,7 @@ def table_columns(scoring_sets: list[str]) -> dict[str, list[str]]:
         "upcoming_games": UPCOMING,
         "schedule": SCHEDULE,
         "fantasy_players": FANTASY_PLAYER,
+        "player_history": PLAYER_HISTORY,
         "seasons": ("season season_label is_current first_game_date last_game_date games "
                     "player_months_file player_box_url").split(),
         "teams": ["team_id", "team", "team_name"],

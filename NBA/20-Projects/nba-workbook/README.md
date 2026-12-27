@@ -1,6 +1,6 @@
 # NBA workbook
 
-Builds [`NBA-Analysis-1.001.00.xlsx`](../../30-Deliverables/NBA-Analysis-1.001.00.xlsx). The workbook ships without data. **Data > Refresh All** loads the published files.
+Builds [`NBA-Analysis-1.002.00.xlsx`](../../30-Deliverables/NBA-Analysis-1.002.00.xlsx). The workbook ships without data. **Data > Refresh All** loads the published files.
 
 To use the workbook, see its Start sheet or [the project page](../../README.md#the-workbook).
 
@@ -9,7 +9,7 @@ To use the workbook, see its Start sheet or [the project page](../../README.md#t
 | File | Holds |
 |---|---|
 | `src/nbaworkbook/queries.py` | One Power Query per published file, and two that read the files of single games: `GameLog` for one season, `PlayerGames` for the players of today over several seasons. Every column gets its type by name. |
-| `src/nbaworkbook/sheets/` | The sheets: one module each for Start, Player, Matchup, Props, Trends and Fantasy (with its hidden calculation sheet), `data.py` for the data sheets, `lists.py` for the hidden Lists sheet with helper cells, `stats.py` for the statistics each sheet shows, and `style.py` for the colors and shared helpers |
+| `src/nbaworkbook/sheets/` | The sheets: one module each for Start, Player, Matchup, Matchup Props, Props, Trends and Fantasy (with its hidden calculation sheet), `data.py` for the data sheets, `lists.py` for the hidden Lists sheet with helper cells, `stats.py` for the statistics each sheet shows, and `style.py` for the colors and shared helpers |
 | `src/nbaworkbook/package.py` | Adds the queries to the file, in the form Excel writes them |
 
 **To add a sheet:**
@@ -52,6 +52,7 @@ The tests need Node.js and LibreOffice. GitHub runs them on every pull request t
 | `test_queries.py` | The queries return every row of the published files, and a game log that follows the rules. It uses a small stand-in for the Power Query engine, which knows only what Excel 2019 knows. |
 | `test_player.py`, `test_matchup.py`, `test_trends.py` | Every number and every mark on these sheets equals a separate calculation, with five different settings, also after the data sheets were sorted in another way. Trends has ten more, for its filters. LibreOffice stands in for Excel. |
 | `test_props.py` | The same for Props, with lists of real players: a full one, one with opponents of your own, one without a coming game, one full of mistakes, and an empty one |
+| `test_matchup_props.py` | The same for Matchup Props, with nine games and settings: also teams with nobody at a position, more than 40 players, a player who changed teams, and yellow cells full of mistakes |
 | `test_fantasy.py` | Every lineup, drop and suggestion equals the separate calculation in `league.py`, for 22 teams: no players, 16 players, only centers, own points, unknown names, days outside the season, and random teams |
 | `test_workbook.py` | The tab colors, the texts before the first refresh, room for every value on the data sheets, and marks there that follow filters and sorting |
 | `test_package.py` | The file is complete, and holds no data and no personal details |

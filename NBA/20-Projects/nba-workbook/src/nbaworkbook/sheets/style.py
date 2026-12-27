@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
-from xlsxwriter.utility import xl_rowcol_to_cell
+from xlsxwriter.utility import quote_sheetname, xl_rowcol_to_cell
 
 from .stats import is_share
 
@@ -76,7 +76,7 @@ class Page:
         return self.fmt(font_color=NOTE, italic=True)
 
     def name(self, name: str, row: int, col: int) -> None:
-        self.book.wb.define_name(name, f"={self.ws.get_name()}!{xl_rowcol_to_cell(row, col, True, True)}")
+        self.book.wb.define_name(name, f"={quote_sheetname(self.ws.get_name())}!{xl_rowcol_to_cell(row, col, True, True)}")
 
     def write(self, row: int, col: int, content, look=None, last: int | None = None, below: int = 0) -> None:
         """A text, a number, or a formula with the result it shows before the first refresh: ("=...", shown).

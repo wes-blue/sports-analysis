@@ -12,7 +12,8 @@ from datetime import date, timedelta
 from math import fsum
 
 from .clean import EXTRAS, IX, STATS, TEAM_LINE, Game, PlayerLine, RosterPlayer, Season, TeamLine
-from .settings import GAME_STATS, MIX_STATS, SEASON_TYPES, SPLITS, UPCOMING_DAYS, season_label
+from .settings import (GAME_STATS, HISTORY_PARTS, HISTORY_STATS, MIX_STATS, SEASON_TYPES, SPLITS, UPCOMING_DAYS,
+                       season_label)
 
 Row = list[str]
 Scoring = dict[str, dict[str, float]]
@@ -191,6 +192,40 @@ def fantasy_player_rows(season: int, now: dict[str, PlayerSeason], before: dict[
                      this.position if this else listed.position, team, abbr.get(team, ""),
                      str(len(days)), last_day, missed, str(len(before[pid].days) if pid in before else 0)]
                     + mix(this, before.get(pid)))
+    return rows
+
+
+# ---- player history ----------------------------------------------------------------------------
+
+
+def history_totals(season: Season) -> dict[tuple[str, str], list[int]]:
+    """(player ID, split) -> games and totals of one season. The split of an opponent is still its team ID,
+    because an abbreviation can change between seasons."""
+    at = [IX[c] for c in HISTORY_STATS]
+    totals: dict[tuple[str, str], list[int]] = {}
+    for p in season.players:
+        side = p.game.side(p.team_id)
+        line = [1, *(p.stats[i] for i in at)]
+        for split in ("ALL", p.game.ids[1 - side], *(() if p.game.neutral else (("HOME", "AWAY")[side],))):
+            before = totals.get((p.player_id, split))
+            totals[p.player_id, split] = [a + b for a, b in zip(before, line)] if before else line
+    return totals
+
+
+def history_rows(season: int, names: dict[str, str], totals: list[dict[tuple[str, str], list[int]]],
+                 abbr: dict[str, str]) -> list[Row]:
+    """The players in `names`, this season and the seasons before it. `totals` starts with this season's and
+    goes back in time."""
+    splits = [(s, s) for s in ("ALL", "HOME", "AWAY")] + sorted(abbr.items(), key=lambda t: t[1])
+    nothing = [0] * (1 + len(HISTORY_STATS))
+    rows = []
+    for pid in sorted(names, key=int):
+        for split, name in splits:
+            seasons = [t.get((pid, split), nothing) for t in totals]
+            if any(games for games, *_ in seasons):
+                rows.append([str(season), pid, names[pid], name]
+                            + [str(sum(column)) for first, last in HISTORY_PARTS.values()
+                               for column in zip(nothing, *seasons[first:last + 1])])
     return rows
 
 
@@ -386,7 +421,7 @@ def schedule_rows(season: int, games: list[Game], names: dict[str, tuple[str, st
 
 # ---- order -------------------------------------------------------------------------------------
 
-IN_ORDER = ("player_games", "schedule", "fantasy_players")       # their functions return the rows in order
+IN_ORDER = ("player_games", "schedule", "fantasy_players", "player_history")      # their functions return the rows in order
 
 
 def sorted_rows(table: str, columns: list[str], rows: list[Row]) -> list[Row]:

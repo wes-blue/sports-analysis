@@ -18,6 +18,7 @@ LAST_ROW = 1048575
 # What starts a new block of rows. "first": tint its first row; "line": only a line above it
 BLOCKS = {
     "PlayerForm": ("first", ["player_id"]), "PlayerSeasons": ("first", ["player_id"]), "PlayerMonths": ("first", ["player_id"]),
+    "PlayerHistory": ("first", ["player_id"]),
     "TeamForm": ("first", ["team_id"]), "GameLog": ("line", ["game_id", "team_id"]),
     "DefenseByPosition": ("line", ["team_id"]), "UpcomingGames": ("line", ["game_date"]),
     "Schedule": ("line", ["game_date"]),
@@ -28,7 +29,7 @@ CENTERED = set("""season season_label season_type year_month month is_total is_c
     opponent_id opponent result starter dd td neutral_site home_team_id home_team away_team_id away_team tipoff_et
     checks_passed current_season final""".split()) | DATES
 WIDTHS = {"player": 25, "team_name": 25, "game": 31, "player_months_file": 41, "url": 125, "player_box_url": 125, "sha256": 72,
-          "last_modified": 30, "updated_utc": 22, "problem": 30, "effect": 64, "teams": 12, "kind": 20, "opponent": 13, "split": 13, "bytes": 13}
+          "last_modified": 30, "updated_utc": 22, "problem": 30, "effect": 64, "teams": 12, "kind": 20, "opponent": 13, "split": 13, "key": 14, "bytes": 13}
 
 
 def look(column: str) -> dict:
@@ -79,5 +80,5 @@ def _blocks(page: Page, q: Query) -> None:
         return
     page.rule(whole, f"=AND({key}2<>{key}1,{key}2={key}3,SUBTOTAL(103,{key}3)=1)", bg_color=GROUP, bold=True, top=1, top_color=NAVY)
     # The names a row repeats from the row above step back
-    names = next(i for i, c in enumerate(q.columns) if c in ("last_game_date", "is_total", "games"))
+    names = next(i for i, c in enumerate(q.columns) if c in ("last_game_date", "is_total", "games", "split"))
     page.rule((1, 0, LAST_ROW, names - 1), f"=AND({key}2={key}1,A2=A1,SUBTOTAL(103,{key}1)=1)", font_color=NOTE)

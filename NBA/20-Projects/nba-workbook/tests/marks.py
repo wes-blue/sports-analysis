@@ -29,7 +29,7 @@ def rules(book: Path, names=ANALYSIS, last_row: int = 200) -> list[tuple[str, st
                 for col in range(left, right + 1):
                     cell = ws.cell(row, col).coordinate
                     formula = Translator("=" + rule.formula[0].lstrip("="), first).translate_formula(cell)
-                    found.append((name, cell, re.sub(r"(?<![\w!\"$])\$?[A-Z]{1,3}\$?\d+(?![\w(])", lambda m: f"{name}!{m.group()}", formula), look))
+                    found.append((name, cell, re.sub(r"(?<![\w!\"$])\$?[A-Z]{1,3}\$?\d+(?![\w(])", lambda m: f"'{name}'!{m.group()}", formula), look))
     return found
 
 
