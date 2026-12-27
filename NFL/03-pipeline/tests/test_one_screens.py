@@ -191,7 +191,7 @@ def test_empty_and_wrong_boxes_ask_for_a_choice(tabs, worlds):
     assert bar(see(season=2001), tab_names.HISTORY)[0] == "Josh Allen has no regular season 2001 in this workbook: choose another one in box 4"
     assert bar(see(season=None), tab_names.HISTORY)[0] == "Choose a season in box 4"
     for tab in (tab_names.MATCHUP, tab_names.BETS):                 # nothing below the bar claims a number
-        assert not [v for ref, v in see(game=None)[tab].items() if isinstance(v, (int, float)) and int(re.sub(r"\D", "", ref)) > 5 and ref[0] not in "PQ"]
+        assert not [v for ref, v in see(game=None)[tab].items() if isinstance(v, (int, float)) and int(re.sub(r"\D", "", ref)) > 5 and ref[0] not in ("QRST" if tab == tab_names.BETS else "PQ")]
     for wrong in ("nothing", None):                      # the heading beside the box says what to do
         seen = see(show=wrong)[tab_names.MATCHUP]
         assert seen["B29"] == "2  Choose what to show in the box →" and seen["C32"] == "–"
@@ -303,6 +303,98 @@ def test_the_check_marks_and_few(tabs, worlds):
     assert ticks > 60 and marked > 10
 
 
+def test_the_colors_of_game_bets(tabs, worlds):
+    """Which cells of Game Bets are green, red, slanted, blue or brown, against the numbers behind them."""
+    _, truth = worlds("today")
+    sheet, skin = tabs.sheets[tab_names.BETS], tabs.shop.skin
+    names = {skin.EASY: "good", skin.BEATS: "good", skin.HARD: "bad", skin.LOSES: "bad", skin.FEW: "few", skin.AWAY: "away", skin.HOME: "home"}
+    col = lambda c: book._col(c)
+    seen = {}
+    for picks in ({}, {"game": OWN, "away": "KC Chiefs", "home": "PHI Eagles", "where": NEUTRAL}, {"game": OWN, "away": "GB Packers", "home": "CHI Bears"}, {"game": OWN, "away": "KC Chiefs", "home": "BUF Bills"}, {"game": None}):
+        values = check(tabs, worlds, "today", **picks, bet_game=SAME)
+        shown, single = values[tab_names.BETS], values["Lists"]
+        code = {n: single.get(ref.split("!")[1].replace("$", "")) for n, ref in tabs.shop.names.items() if n in ("b_a", "b_h")}
+        calc, found = screens.Calculator({"x": {}}, {}), {}
+        for area, formula, look in sheet.conditions:
+            if look not in names:
+                continue
+            (a, first), (b, last) = (re.fullmatch(r"([A-Z]+)(\d+)", x).groups() for x in area.split(":"))
+            for r in range(int(first), int(last) + 1):
+                for c in range(col(a), col(b) + 1):
+                    text = re.sub(r"(\$?)\b([A-Z])(\$?)(\d+)\b", lambda m: (m[2] if m[1] else col_letter(col(m[2]) + c - col(a))) + str(int(m[4]) if m[3] else int(m[4]) + r - int(first)), formula)
+                    text = re.sub(r"\bb_[ah]\b", lambda m: f'"{code[m[0]] or ""}"', text)
+                    calc.cells["x"] = {(int(m[1:]), col(m[0])): shown.get(m) for m in re.findall(r"\b[A-Z]\d+\b", text)}
+                    calc.values.clear()
+                    if calc.scalar(calc.compile(text, "x")()):
+                        found.setdefault(f"{col_letter(c)}{r}", names[look])
+        want = {}
+        paint = lambda columns, r, look: want.update({f"{c}{r}": look for c in columns} if look else {})
+        for r in (10, 11, 12, 18, 24):                   # the records on top: the sign or "(few)" in the text says the same
+            for columns in ("BCDEF", "KLMNO"):
+                text = str(shown.get(f"{columns[0]}{r}") or "")
+                paint(columns, r, {"✓": "good", "✗": "bad"}.get(text[:1]) or ("few" if "(few)" in text else None))
+        for r in (14, 15):
+            for columns in ("BCDEF", "KLMNO"):
+                paint(columns, r, "few" if "(few)" in str(shown.get(f"{columns[0]}{r}")) else None)
+        for r in (19, 20):
+            for c in "BCDEFKLMNO":
+                paint(c, r, {"✓": "good", "✗": "bad"}.get(str(shown.get(f"{c}{r}") or "")[:1]))
+        side = lambda text: {code["b_a"]: "away", code["b_h"]: "home"}.get(str(text or "?").split()[0])
+        for r in range(26, 31):
+            paint("DE", r, side(shown.get(f"D{r}")))
+            paint("IJ", r, {"✓": "good", "✗": "bad"}.get(str(shown.get(f"I{r}") or "")[:1]))
+            paint("KL", r, side(shown.get(f"K{r}")))
+        for r in range(42, 58):
+            for columns, few, n, mark in (("E", "EGHK", "Q", "S"), ("F", "FIJL", "R", "T")):
+                paint(few, r, "few" if 0 < shown[f"{n}{r}"] < 5 and r != 50 else None)
+                paint(columns, r, {1: "good", -1: "bad"}.get(shown[f"{mark}{r}"]))
+            paint("MNO", r, "few" if "(few)" in str(shown.get(f"M{r}")) else None)
+        for r in range(78, 104):
+            paint("E", r, side(shown.get(f"E{r}")))
+            paint("IJ", r, side(shown.get(f"I{r}")))
+        assert found == want, picks
+        for look in want.values():
+            seen[look] = seen.get(look, 0) + 1
+    assert set(seen) == {"good", "bad", "few", "away", "home"} and min(seen.values()) > 20
+
+
+def test_every_form_of_the_answers_on_game_bets(tabs, worlds):
+    """The odd games of a fixture have no line, spread 0, a whole number, a neutral site; other pairings met never, or not often."""
+    _, odd = worlds("odd games")
+    see = lambda **picks: check(tabs, worlds, "odd games", **picks)[tab_names.BETS]
+    games = {(u["away_spread"], u["total_line"], u["neutral"]): see(bet_game=u["game"]) for u in odd.upcoming}
+    said = {str(v[c]) for v in games.values() for c in ("B8", "G8", "K8", "G6")}
+    for part in ("no spread posted yet", "beats it by winning", "No over/under posted yet", "Over/under 44: over is 45 or more points (exactly 44: bet returned)", "v (neutral site)", "(exactly 7: bet returned)"):
+        assert any(part in x for x in said), part
+    full = lambda t: f"{t} {oracle.NAMES[t]}"
+    pairs = {(a, h): sum(g["opponent"] == h for g in odd.of_team[a]) for a in oracle.NAMES for h in oracle.NAMES if a < h}
+    seen = set()
+    for (a, h), n in sorted(pairs.items(), key=lambda x: x[1]):
+        if n not in seen and (n < 6 or n > 15):
+            seen.add(n)
+            values = see(game=OWN, away=full(a), home=full(h), bet_game=SAME)
+            assert values["G6"].endswith("your own pairing") and values["B8"] == "only coming games have a line" and (values["B26"] in ("", None)) == (n == 0)
+            assert ("(few)" in values["B24"]) == (0 < n < 3) and ("have not met" in values["G24"]) == (n == 0)
+    assert min(seen) <= 2 and max(seen) > 15
+    tables_ = [see(game=OWN, away=full(a), home=full(h), bet_game=SAME) for a, h in sorted(pairs, key=lambda p: -sum(g["opponent"] == p[1] and g["beat_spread"] == "push" for g in odd.of_team[p[0]]))[:4]]
+    assert any("= push" == v[f"I{r}"] for v in tables_ for r in range(26, 31)) or any(v[f"I{r}"] == "push" for v in tables_ for r in range(78, 104))
+
+
+def test_what_beats_a_spread(tabs, worlds):
+    """All spreads of half a point and more, on both sides, in the words of the tab."""
+    data, _ = worlds("today")
+    at = tables.COLUMNS["Upcoming"].index
+    for own in (0, 0.5, 1, 1.5, 2, 3, 3.5, 10, 14.5):
+        for sign in (1, -1):
+            changed = {**data, "Upcoming": [list(r) for r in data["Upcoming"]]}
+            changed["Upcoming"][0][at("away_spread")] = sign * own
+            tabs.load(changed)
+            tabs.loaded = None
+            values = tabs.values()
+            truth = oracle.World(changed, tables.COLUMNS, date.fromisoformat(changed["About"][0][3][:10]))
+            assert not differences(tabs, {tab_names.BETS: values[tab_names.BETS]}, {tab_names.BETS: truth.tabs(tabs.shop.picks)[tab_names.BETS]}), sign * own
+
+
 def test_the_typed_line(tabs, worlds):
     see = lambda line, **picks: check(tabs, worlds, "today", prop_line=line, **picks)[tab_names.PROPS_ONE]
     assert see(None)["B2"].startswith("Jaxon Smith-Njigba, receiving yards, no line typed: averages only") and see(None)["C28"] == "–"
@@ -316,14 +408,14 @@ def test_a_game_that_has_left_the_list_and_a_game_whose_date_has_passed(tabs, wo
     data, truth = worlds("today")
     old = check(tabs, worlds, "today", game="HOU at PHI · Thu Dec 24")
     assert old[tab_names.MATCHUP]["B2"] == "HOU at PHI · no longer in the list of coming games\nIt has been played, or it was moved. Choose another game in the yellow box."
-    assert old[tab_names.BETS]["C7"] == "No spread"
+    assert old[tab_names.BETS]["E34"] == "No spread"
     u = truth.upcoming[0]
     later = date.fromordinal(u["gameday"].toordinal() + 1)
     tabs.load(data, today=later)
     tabs.loaded = None
     values = tabs.values()
     assert not differences(tabs, values, oracle.World(data, tables.COLUMNS, later).tabs(tabs.shop.picks))
-    assert values["Home"]["I28"] == "date has passed"
+    assert values["Home"][f"I{oracle.NEXT + 2}"] == "date has passed"
     assert bar(values, tab_names.MATCHUP)[1] == bar(values, tab_names.BETS)[1] == "This game's date has passed. The result is not in this copy."
 
 
@@ -345,10 +437,10 @@ def test_seasons_that_have_just_begun_or_ended(tabs, worlds):
     assert early[tab_names.MATCHUP]["G6"] == f"last season ({last}), unless it says otherwise" and early[tab_names.MATCHUP]["B7"] == "Who scores more last season?"
     assert early[tab_names.MATCHUP]["B17"].endswith(f"({last})") and early[tab_names.MATCHUP]["B18"] == f"This season ({last + 1})"
     summer = check(tabs, worlds, "before week 1")
-    assert summer[tab_names.MATCHUP]["B7"] == f"Who scores more in {last}?" and summer[tab_names.BETS]["C9"] == "First game of the season"
+    assert summer[tab_names.MATCHUP]["B7"] == f"Who scores more in {last}?" and summer[tab_names.BETS]["E36"] == "First game of the season"
     nothing = check(tabs, worlds, "no coming games", bet_game=SAME)
-    assert nothing["Home"]["B26"] == "No coming games in this copy" and nothing[tab_names.PROPS_ONE]["B2"].split("\n")[1].startswith("No coming game of SEA in this copy")
-    assert check(tabs, worlds, "playoffs")["Home"]["B26"] == "Next games: Divisional"
+    assert nothing["Home"][f"B{oracle.NEXT}"] == "No coming games in this copy" and nothing[tab_names.PROPS_ONE]["B2"].split("\n")[1].startswith("No coming game of SEA in this copy")
+    assert check(tabs, worlds, "playoffs")["Home"][f"B{oracle.NEXT}"] == "Next games: Divisional"
 
 
 def test_rookies_trades_injuries_and_playoffs(tabs, worlds):
@@ -382,7 +474,7 @@ def test_the_message_about_the_rules_stands_on_every_tab(tabs, worlds):
     values = tabs.values()
     for tab in VIEWS:
         assert bar(values, tab)[1] == "Scoring changed, not applied yet"
-        assert ("B2:N2", "Rules_State<4") == (tabs.sheets[tab].conditions[0][0], re.search(r"Rules_State<4", tabs.sheets[tab].conditions[0][1])[0])
+        assert ("B2:O2" if tab == tab_names.BETS else "B2:N2", "Rules_State<4") == (tabs.sheets[tab].conditions[0][0], re.search(r"Rules_State<4", tabs.sheets[tab].conditions[0][1])[0])
 
 
 def test_saved_own_numbers_do_not_disturb_the_other_tabs(tabs, worlds):
@@ -400,7 +492,7 @@ def test_before_the_first_refresh(tabs):
         assert bar(values, tab) == ["There are no numbers in this workbook yet", "Click Data > Refresh All. It takes a minute or two."]
         errors = {ref: v for ref, v in values[tab].items() if isinstance(v, screens.ExcelError)}
         assert not errors, tab
-        numbers = [ref for ref, v in values[tab].items() if isinstance(v, (int, float)) and int(re.sub(r"\D", "", ref)) > 5 and ref[0] not in "PQ"]
+        numbers = [ref for ref, v in values[tab].items() if isinstance(v, (int, float)) and int(re.sub(r"\D", "", ref)) > 5 and ref[0] not in ("QRST" if tab == tab_names.BETS else "PQ")]
         assert not numbers, tab
     tabs.load({t: [] for t in book.LOADED}, rules=screens.UP_TO_DATE)
     assert bar(tabs.values(), tab_names.MATCHUP)[0] == "Some tables are empty: click Data > Refresh All"

@@ -25,7 +25,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 from . import one_tables as tables
 from . import refresh_workbook as rw
-from . import tab_names
+from . import palette, tab_names
 from .config import Config, load_config
 from .export_xlsx import NS_MAIN, NS_REL, PROJECT, XML_DECL, ExportError, col_letter
 from .matchup import LEAGUE_NAME
@@ -231,10 +231,13 @@ class F(NamedTuple):
     value: object
 
 
-NAVY, INK, GREY, LINK = "FF1F3864", "FF1B1B1B", "FF555555", "FF0B57A4"
-_LINE = ("thin", "FFE1E1E1")
-_BOX = {s: ("thin", "FF7F6000") for s in ("left", "right", "top", "bottom")}
-_NOTE_BOX = {s: ("thin", "FFC9D3E6") for s in ("left", "right", "top", "bottom")}
+INK = "FF1B1B1B"                                         # on the tabs with the tables; the others take their colors from palette.py
+PAGE, CARD, ALT, SECTION, SECTION_TEXT, HEAD, TEXT, QUIET, GRID, INPUT, LINK = map(palette.argb, (
+    palette.PAGE, palette.CARD, palette.ALT, palette.SECTION, palette.SECTION_TEXT, palette.HEAD, palette.TEXT, palette.QUIET, palette.GRID, palette.INPUT, palette.LINK))
+LAST_COLUMN = 16384
+_LINE = ("thin", GRID)
+_BOX = {s: ("thin", palette.argb(palette.INPUT_EDGE)) for s in ("left", "right", "top", "bottom")}
+_NOTE_BOX = {s: ("thin", GRID) for s in ("left", "right", "top", "bottom")}
 
 
 class Styles:
@@ -286,7 +289,7 @@ class Styles:
                 f'<dxfs count="{len(DXFS) + len(self.extra_dxfs)}">{dxfs}</dxfs></styleSheet>')
 
 
-DXFS = [("FF8A2F00", "FFFBE3D6"), ("FFFFE699", None), ("FF8A2F00", None)]     # not OK; bar that asks for something; changed
+DXFS = [(palette.argb(palette.BAD_TEXT), palette.argb(palette.BAD)), (palette.argb(palette.ASKS), None), (palette.argb(palette.BAD_TEXT), None)]     # not OK; bar that asks for something; changed
 BAD, BAR_ASKS, CHANGED = 0, 1, 2
 
 
@@ -318,6 +321,7 @@ class Sheet:
         self.conditions: list[tuple[str, str, int]] = []
         self.validations: list[str] = []
         self.table_part = False
+        self.page: int | None = None                                         # look of every cell without its own: the page color
 
     def put(self, ref: str, value, style: int) -> None:
         letters, row = re.fullmatch(r"([A-Z]+)(\d+)", ref).groups()
@@ -354,8 +358,9 @@ class Sheet:
             f'<row r="{r}"' + (f' ht="{self.heights[r]:g}" customHeight="1"' if r in self.heights else "") + ">"
             + "".join(self._cell(f"{col_letter(c)}{r}", *self.cells[r][c]) for c in sorted(self.cells[r])) + "</row>"
             for r in sorted(self.cells))
-        cols = "".join(f'<col min="{i}" max="{i}" width="{w:g}"' + ' hidden="1"' * (i in self.hidden) + ' customWidth="1"/>'
-                       for i, w in enumerate(self.widths, 1))
+        look = "" if self.page is None else f' style="{self.page}"'
+        cols = "".join(f'<col min="{i}" max="{i}" width="{w:g}"{look}' + ' hidden="1"' * (i in self.hidden) + ' customWidth="1"/>'
+                       for i, w in enumerate(self.widths, 1)) + f'<col min="{len(self.widths) + 1}" max="{LAST_COLUMN}" width="9.140625"{look}/>' * bool(look)
         conditions = "".join(f'<conditionalFormatting sqref="{ref}"><cfRule type="expression" dxfId="{dxf}" priority="{n}"><formula>{escape(f)}</formula></cfRule></conditionalFormatting>'
                              for n, (ref, f, dxf) in enumerate(self.conditions, 1))
         links = "".join(f'<hyperlink ref="{ref}" location={quoteattr(target)} display={quoteattr(text)}/>' for ref, target, text in self.links)
@@ -387,48 +392,57 @@ def number_text(value) -> str:
 
 # ---------------------------------------------------------------- the frame that all designed tabs share
 class Looks:
-    """The styles of the mock-up."""
+    """The styles that all designed tabs share, in the colors of palette.py."""
 
     def __init__(self, st: Styles) -> None:
-        bottom, rule = {"bottom": _LINE}, {"bottom": ("medium", NAVY)}
-        self.title = st(16, NAVY, bold=True, h="left", indent=1, wrap=True)
-        self.nav = st(9, LINK, underline=True, fill="FFEEF3FA", h="center", wrap=True)
-        self.nav_here = st(9, "FFFFFFFF", bold=True, fill=NAVY, h="center", wrap=True)
-        self.nav_none = st(9, GREY, fill="FFEEF3FA", h="center")
-        self.bar = st(11, "FFFFFFFF", bold=True, fill=NAVY, h="left", wrap=True, indent=1)
-        self.box_label = st(10, "FF404040", bold=True, h="left", indent=1)
-        self.box = st(11, INK, bold=True, fill="FFFFF2CC", border=_BOX, h="left", indent=1)
-        self.hint = st(10, GREY, italic=True, h="left")
-        self.hint_wrap = st(10, GREY, italic=True, h="left", wrap=True)
-        self.jump_label = st(10, GREY, border={"bottom": ("thin", "FFC9D3E6")}, h="left", indent=1)
-        self.jump = st(10, LINK, underline=True, border={"bottom": ("thin", "FFC9D3E6")}, h="center")
-        self.section = st(13, NAVY, bold=True, border=rule, h="left", indent=1)
-        self.section_note = st(10, GREY, border=rule, h="right", indent=1)
-        self.step = st(11, INK, bold=True, fill="FFF3F6FB", border=bottom, h="left", indent=1)
-        self.text = st(11, INK, border=bottom, h="left", indent=1)
-        self.text_wrap = st(11, INK, border=bottom, h="left", indent=1, wrap=True)
-        self.note = st(10, "FF333333", fill="FFF8FAFD", border=_NOTE_BOX, h="left", v="top", wrap=True, indent=1)
-        self.head = st(10.5, INK, bold=True, fill="FFD9E2F3", h="center")
-        self.head_left = st(10.5, INK, bold=True, fill="FFD9E2F3", h="left", indent=1)
-        self.head_silent = st(10.5, INK, bold=True, fill="FFD9E2F3", h="left", fmt=";;;")
-        self.own = st(11, INK, bold=True, fill="FFFFF2CC", border=_BOX, h="center")
-        self.league = st(11, INK, border=bottom, h="center")
-        self.count = st(11, INK, border=bottom, h="center", wrap=True, fmt="#,##0")
-        self.day = st(11, INK, border=bottom, h="center", fmt="mmm d, yyyy")
-        self.limit = st(11, INK, border=bottom, h="center", fmt='"< "0" days"')
-        self.back = st(10, LINK, underline=True, h="left", indent=1)
-        self.ok = st(10, "FF1E5B1E", bold=True, fill="FFE2EFDA", border=bottom, h="center")
-        self.help = st(10, GREY, border=bottom, h="left", wrap=True)
-        self.number = st(11, INK, bold=True, border=bottom, h="center")
-        self.plain = st(11, INK)
+        bottom = {"bottom": _LINE}
+        self.page = st(11, TEXT, fill=PAGE)
+        self.title = st(16, SECTION_TEXT, bold=True, fill=SECTION, h="left", indent=1, wrap=True)
+        self.nav = st(9, LINK, underline=True, fill=PAGE, h="center", wrap=True)
+        self.nav_here = st(9, SECTION_TEXT, bold=True, fill=SECTION, h="center", wrap=True)
+        self.nav_none = st(9, QUIET, fill=PAGE, h="center")
+        self.bar = st(11, SECTION_TEXT, bold=True, fill=SECTION, h="left", wrap=True, indent=1)
+        self.box_label = st(10, TEXT, bold=True, fill=PAGE, h="left", indent=1)
+        self.box = st(11, TEXT, bold=True, fill=INPUT, border=_BOX, h="left", indent=1)
+        self.hint = st(10, QUIET, italic=True, fill=PAGE, h="left")
+        self.hint_wrap = st(10, QUIET, italic=True, fill=PAGE, h="left", wrap=True)
+        self.jump_label = st(10, QUIET, fill=PAGE, h="left", indent=1)
+        self.jump = st(10, LINK, underline=True, fill=PAGE, h="center")
+        self.section = st(12.5, SECTION_TEXT, bold=True, fill=SECTION, h="left", indent=1)
+        self.section_note = st(10, SECTION_TEXT, italic=True, fill=SECTION, h="right", indent=1)
+        self.step = st(11, TEXT, bold=True, fill=ALT, border=bottom, h="left", indent=1)
+        self.text = st(11, TEXT, fill=CARD, border=bottom, h="left", indent=1)
+        self.text_wrap = st(11, TEXT, fill=CARD, border=bottom, h="left", indent=1, wrap=True)
+        self.note = st(10, TEXT, fill=ALT, border=_NOTE_BOX, h="left", v="top", wrap=True, indent=1)
+        self.head = st(10.5, TEXT, bold=True, fill=HEAD, h="center")
+        self.head_left = st(10.5, TEXT, bold=True, fill=HEAD, h="left", indent=1)
+        self.head_silent = st(10.5, TEXT, bold=True, fill=HEAD, h="left", fmt=";;;")
+        self.own = st(11, TEXT, bold=True, fill=INPUT, border=_BOX, h="center")
+        self.league = st(11, TEXT, fill=CARD, border=bottom, h="center")
+        self.count = st(11, TEXT, fill=CARD, border=bottom, h="center", wrap=True, fmt="#,##0")
+        self.day = st(11, TEXT, fill=CARD, border=bottom, h="center", fmt="mmm d, yyyy")
+        self.limit = st(11, TEXT, fill=CARD, border=bottom, h="center", fmt='"< "0" days"')
+        self.back = st(10, LINK, underline=True, fill=PAGE, h="left", indent=1)
+        self.ok = st(10, palette.argb(palette.GOOD_TEXT), bold=True, fill=palette.argb(palette.GOOD), border=bottom, h="center")
+        self.help = st(10, QUIET, fill=CARD, border=bottom, h="left", wrap=True)
+        self.number = st(11, TEXT, bold=True, fill=CARD, border=bottom, h="center")
         self.date = st(11, INK, fmt="yyyy-mm-dd")
 
 
-def frame(sheet: Sheet, looks: Looks, name: str, tabs: list[str], last: str) -> None:
-    """Row 1: the tab's name with what it answers, and links to the tabs that exist. Row 2: the dark bar, up to column ``last``."""
-    sheet.put("B1", Title(name, "\n" + tab_names.QUESTIONS[name][1], ("FF595959", 9)), looks.title)
-    right = _col(last)
-    for c, tab in zip((*range(3, 10), *range(right - 3, right + 1)), tab_names.NAVIGATION, strict=True):
+def frame(sheet: Sheet, looks: Looks, name: str, tabs: list[str], last: str, title: str = "B") -> None:
+    """Row 1: the tab's name with what it answers, up to column ``title``, and links to the tabs that exist, one in each cell up to
+    column ``last``. If there is one more link than cells, it gets a column of its own beside the bar. Row 2: the dark bar."""
+    sheet.page = looks.page
+    sheet.span("B", title, 1, Title(name, "\n" + tab_names.QUESTIONS[name][1], (SECTION_TEXT, 9)), looks.title)
+    right, links = _col(last), tab_names.NAVIGATION
+    cells = [c for c in range(_col(title) + 1, right + 1) if c not in sheet.hidden and sheet.widths[c - 1] > 5]
+    if len(links) > len(cells):
+        cells.append(right + 1)
+        sheet.widths[right:right + 1] = [12]
+        sheet.put(f"{col_letter(right + 1)}2", None, looks.bar)
+    if len(links) > len(cells):
+        raise ValueError(f"{len(links)} links do not fit in row 1 of {name}")
+    for c, tab in zip(cells, [*links, *[None] * (len(cells) - len(links))]):
         ref = f"{col_letter(c)}1"
         if tab == name:
             sheet.put(ref, tab, looks.nav_here)
@@ -553,9 +567,9 @@ def my_scoring(strings: rw.Strings, looks: Looks, lines: list[Line], tabs: list[
         s.put(f"H{r}", None, looks.text)
         s.put(f"I{r}", None, looks.text)
         for a, v in zip("JKLMN", (x.statistic, x.low, x.high, x.counts_for, x.check_no)):
-            s.put(f"{a}{r}", v, looks.plain)
-        s.put(f"O{r}", F(f'IF(Rules_Choice="{OWN_CHOICE}",IF(P{r}=1,0,D{r}),E{r})', x.league), looks.plain)
-        s.put(f"P{r}", F(f"IF(ISNUMBER(D{r}),IF(AND(D{r}>=-{MAX_POINTS},D{r}<={MAX_POINTS}),0,1),1)", 0), looks.plain)
+            s.put(f"{a}{r}", v, looks.page)
+        s.put(f"O{r}", F(f'IF(Rules_Choice="{OWN_CHOICE}",IF(P{r}=1,0,D{r}),E{r})', x.league), looks.page)
+        s.put(f"P{r}", F(f"IF(ISNUMBER(D{r}),IF(AND(D{r}>=-{MAX_POINTS},D{r}<={MAX_POINTS}),0,1),1)", 0), looks.page)
     s.put(f"B{last + 2}", "League rules = the ESPN league this workbook was made for. They are not ESPN's default: here, for example, a rushing or receiving first down is worth 1 point.", looks.hint)
     s.put(f"B{last + 3}", "Data: nflverse (github.com/nflverse), CC BY 4.0, modified: scored with the rules on this tab.", looks.hint)
 
@@ -607,8 +621,8 @@ def my_scoring(strings: rw.Strings, looks: Looks, lines: list[Line], tabs: list[
     ]
     for a, b, items in (("J", "K", helpers), ("L", "M", more)):
         for r, (label, formula, value, name) in enumerate(items, 3):
-            s.put(f"{a}{r}", label, looks.plain)
-            s.put(f"{b}{r}", F(formula, value), looks.plain)
+            s.put(f"{a}{r}", label, looks.page)
+            s.put(f"{b}{r}", F(formula, value), looks.page)
             if name:
                 names[name] = f"'{n}'!${b}${r}"
     s.span("B", "U", 2, F("Rules_Line1&CHAR(10)&Rules_Line2", "\n".join(league_line)), looks.bar)

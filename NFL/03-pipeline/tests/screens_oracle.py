@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
+from fractions import Fraction
 from statistics import mean, median
 
 from nflpipe import tab_names                           # only the names of the tabs
@@ -66,6 +67,9 @@ def avg(values):
 
 def number(v) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+NEXT = 9 + len(tab_names.GROUPS) + len(tab_names.ORDER) - 1             # Home: the coming games stand below the links, one row for each tab and each group
 
 
 class World:
@@ -143,10 +147,10 @@ class World:
         self.bets_game = None
         out = {"Home": self.home(), tab_names.MATCHUP: self.matchup(p), tab_names.PROPS_ONE: self.props(p), tab_names.BETS: self.bets(p), tab_names.HISTORY: self.players(p), tab_names.GLOSSARY: {
             "B2": "What the words mean\nIn alphabetical order"}}
-        for tab, rows in ((tab_names.MATCHUP, (*range(17, 29), *range(43, 47), *range(68, 80), *range(84, 95))), (tab_names.BETS, range(18, 34))):
-            for r in rows:                               # hidden: numbers of games for the check marks and "(few)"
-                out[tab].setdefault(f"P{r}", 0)
-                out[tab].setdefault(f"Q{r}", 0)
+        for tab, rows, columns in ((tab_names.MATCHUP, (*range(17, 29), *range(43, 47), *range(68, 80), *range(84, 95)), "PQ"), (tab_names.BETS, range(42, 58), "QRST"), (tab_names.BETS, (10, 11, 12, 18, 24), "ST")):
+            for r in rows:                               # hidden: numbers of games for the check marks and "(few)", and which records are green or red
+                for c in columns:
+                    out[tab].setdefault(f"{c}{r}", 0)
         return out
 
     # -- Home
@@ -155,10 +159,10 @@ class World:
         if self.upcoming:
             u = self.upcoming[0]
             rounds = {"WC": "Wild card", "DIV": "Divisional", "CON": "Conf. final", "SB": "Super Bowl"}
-            out["B26"] = "Next games: " + rounds.get(u["game_type"], f"week {u['week']}")
+            out[f"B{NEXT}"] = "Next games: " + rounds.get(u["game_type"], f"week {u['week']}")
         else:
-            out["B26"] = "No coming games in this copy"
-        for r, u in enumerate([u for u in self.upcoming if u["week_no"] == 1], 28):
+            out[f"B{NEXT}"] = "No coming games in this copy"
+        for r, u in enumerate([u for u in self.upcoming if u["week_no"] == 1], NEXT + 2):
             s, t = u["away_spread"], u["total_line"]
             out.update({f"B{r}": u["kickoff"], f"C{r}": f"{u['away']} v {u['home']} (neutral)" if u["neutral"] else f"{u['away']} at {u['home']}",
                         f"E{r}": self.wins(u["away"]), f"F{r}": self.wins(u["home"]),
@@ -406,42 +410,137 @@ class World:
         else:
             u, a, h, neutral = self.game(p.bet_game)
             state = 1 if not (a and h) or a == h else 3 if u else 5
-        out = {"G6": self.when + ", unless it says otherwise", "C4": f"It starts with the game you chose on {tab_names.MATCHUP}." if same else f'To follow {tab_names.MATCHUP} again, choose "Same game as on {tab_names.MATCHUP}".', "B7": "What does the spread mean?", "B8": "And the over/under?", "B9": "Rest and roof?",
-               "B10": "How often did they beat the spread?", "B12": "Lately?", "G47": f"since {self.first}, newest first"}
+        season = f"Last season ({self.base})" if self.base != self.cur else "This season" if self.live or not self.next_season else f"Season {self.cur}"
+        since = f"since {self.first}, newest first"
+        out = {"F4": f"It starts with the game you chose on {tab_names.MATCHUP}." if same else f'To follow {tab_names.MATCHUP} again, choose "Same game as on {tab_names.MATCHUP}".',
+               "G10": season, "I23": since, "I33": self.when + ", unless it says otherwise", "I75": since}
         if state < 3:
-            out.update({"B2": ("Choose a game in the yellow box" if state == 1 else f"Choose a game on {tab_names.MATCHUP}, or one here") + "\n" + CLICK, "B11": "In this game's setting?", "B13": "How often did they win?",
-                        "B14": "How many points in their games?", "B47": "3  When they met", "D49": "Score", "E49": "Spread"})
+            out.update({"B2": ("Choose a game in the yellow box" if state == 1 else f"Choose a game on {tab_names.MATCHUP}, or one here") + "\n" + CLICK, "B6": "Away team", "G6": "at", "K6": "Home team",
+                        "G11": "In this game's setting", "G15": "Went over this game's line", "F25": "Score", "B37": "How often did they win?", "B75": "8  Every meeting", "F77": "Score", "G77": "Spread"})
             return out
         name = f"{a} v {h}" if neutral else f"{a} at {h}"
         spread, total = (u["away_spread"], u["total_line"]) if u else (None, None)
         spreads = f"{a} {plus(spread)}, {h} {plus(-spread)}" if spread is not None else ""
+        time = f"{u['kickoff']}{' ET' if ',' in u['kickoff'] else ''}" if u else ""
         if state == 3:
             line = "no spread posted yet" if spread is None else "no favorite (spread 0)" if spread == 0 else f"spread {spreads}"
             line += " · " + ("no over/under posted yet" if total is None else f"over/under {num(total)}")
-            out["B2"] = f"{name} · {line} · {u['kickoff']}{' ET' if ',' in u['kickoff'] else ''}\n{PASSED if self.past(u) else self.upto}"
+            out["B2"] = f"{name} · {line} · {time}\n{PASSED if self.past(u) else self.upto}"
         elif state == 4:
             out["B2"] = f"{name} · your own pairing on {tab_names.MATCHUP}, so there is no line\n{self.upto}"
         else:
             out["B2"] = f"{name} · no longer in the list of coming games\nIt has been played, or it was moved. Choose another game."
-        for c, t in zip("CDEFGH", (a, h) * 3):
-            out[f"{c}17"] = t
+        out.update({"B6": f"{a} {NAMES[a]}".upper(), "K6": f"{h} {NAMES[h]}".upper(),
+                    "G6": ("v (neutral site)" if neutral else "at") + "\n" + {3: time, 4: "your own pairing", 5: "not in the list of coming games"}[state]})
+        whole = lambda x: x == int(x)
+        returned = lambda x: f" (exactly {num(x)}: bet returned)" if whole(x) else ""
+        for c, own in (("B", spread), ("K", None if spread is None else -spread)):
+            out[c + "7"] = DASH if own is None else plus(own)
+            out[c + "8"] = self.what_beats(own) if own is not None else "no spread posted yet" if u else "only coming games have a line"
+        out["G8"] = ("No over/under posted yet" if u else "No over/under") if total is None else f"Over/under {num(total)}: over is {int(total) + 1} or more points{returned(total)}"
 
-        # 1
-        beat = lambda games: f"{sum(g['beat_spread'] == 'yes' for g in games)} of {len(games)}"
-        for r, (label, x, y) in enumerate(self.groups(a, h, neutral, "margin_v_spread", bets=True), 18):
-            out[f"B{r}"], out[f"I{r}"] = label, self.counts(len(x), len(y), label != "Last 3 games")
-            out[f"P{r}"], out[f"Q{r}"] = len(x), len(y)
-            for i, games in enumerate((x, y)):
-                lined = [g for g in games if g["total_points"] is not None and g["total_line"] is not None]
-                out["CD"[i] + str(r)] = beat(games) if games else DASH
-                out["EF"[i] + str(r)] = f"{sum(g['over_under'] == 'over' for g in lined)} of {len(lined)}" if lined else DASH
-                out["GH"[i] + str(r)] = float(f1(avg(g["margin_v_spread"] for g in games))) if games else DASH
+        # the answers on top
+        won = lambda games, what="yes", column="beat_spread": sum(g[column] == what for g in games)
+        few = lambda games, limit=5: " (few)" if len(games) < limit else ""
+        lined = {t: [g for g in self.of_team[t] if g["margin_v_spread"] is not None] for t in (a, h)}
+        played = {t: [g for g in self.of_team[t] if g["season"] == self.base and g["margin"] is not None] for t in (a, h)}
 
-        # 2
-        out.update({"C35": f"{a} {NAMES[a]}", "F35": f"{h} {NAMES[h]}"})
-        for t, cells in ((a, "CDE"), (h, "FGH")):
+        def judged(games: list, limit: int = 5) -> int:
+            """1 green, -1 red, 2 few games, 0 nothing."""
+            decided = [g for g in games if g["beat_spread"] != "push"]
+            if not games or len(games) < limit:
+                return 2 if games else 0
+            share = Fraction(won(games), len(decided)) if len(decided) >= 10 else Fraction(1, 2)
+            return 1 if share > Fraction(6, 10) else -1 if share < Fraction(4, 10) else 0
+
+        def beaten(r: int, x: list, y: list, words: str = "", limit: int = 5) -> None:
+            for c, hidden, games in (("B", "S", x), ("K", "T", y)):
+                out[f"{hidden}{r}"] = judged(games, limit)
+                out[f"{c}{r}"] = {1: "✓ ", -1: "✗ "}.get(judged(games, limit), "") + f"{won(games)} of {len(games)}{words}{few(games, limit)}" if games else DASH
+        x, y = ([g for g in lined[t] if g["season"] == self.base] for t in (a, h))
+        beaten(10, x, y)
+        out["G11"] = "Both at a neutral site" if neutral else f"{a} away, {h} at home"
+        beaten(11, [g for g in x if g["venue"] == ("Neutral" if neutral else "Away")], [g for g in y if g["venue"] == ("Neutral" if neutral else "Home")])
+        beaten(12, lined[a][:5], lined[h][:5])
+        both = lambda games: [g for g in games if g["total_points"] is not None and g["total_line"] is not None]
+        out["G15"] = "Went over this game's line" if total is None else f"Went over {num(total)}, this game's line"
+        for c, t in (("B", a), ("K", h)):
+            games = both(g for g in self.of_team[t] if g["season"] == self.base)
+            out[f"{c}14"] = f"{sum(g['total_points'] > g['total_line'] for g in games)} of {len(games)}{few(games)}" if games else DASH
+            out[f"{c}15"] = f"{sum(g['total_points'] > total for g in played[t])} of {len(played[t])}{few(played[t])}" if played[t] and total is not None else DASH
+            out[f"{c}16"] = f1(avg(g["total_points"] for g in played[t])) if played[t] else DASH
+        beaten(18, lined[a][:10], lined[h][:10], " beat the spread")
+        for t, columns in ((a, "BCDEF"), (h, "KLMNO")):
+            for i, g in enumerate(self.of_team[t][:10]):
+                c, r = columns[i % 5], i // 5
+                against = g["margin"] + g["spread"] if g["margin"] is not None and g["spread"] is not None else None
+                out[f"{c}{19 + r}"] = ("– " if against is None else "✓ " if against > 0 else "✗ " if against < 0 else "= ") + g["opponent"]
+                more = g["total_points"] - g["total_line"] if g["total_points"] is not None and g["total_line"] is not None else None
+                out[f"{c}{21 + r}"] = "no line" if g["total_line"] is None else ("– " if more is None else "▲ " if more > 0 else "▼ " if more < 0 else "= ") + num(g["total_line"])
+        met = [g for g in self.of_team[a] if g["opponent"] == h]
+        beaten(24, [g for g in met if g["margin_v_spread"] is not None], [g for g in self.of_team[h] if g["opponent"] == a and g["margin_v_spread"] is not None], " beat the spread", 3)
+        ties = won(met, "T", "result")
+        out["G24"] = (f"{a} won {won(met, 'W', 'result')}, {h} {won(met, 'L', 'result')}{f', tie {ties}' if ties else ''}. Over: {won(both(met), 'over', 'over_under')} of {len(both(met))}"
+                      if met else f"They have not met since {self.first}")
+        winner = lambda m: "no score yet" if m is None else "Tie" if m == 0 else f"{a if m > 0 else h} by {abs(m)}"
+        points = lambda g: DASH if g["margin"] is None else f"{g['points_for']}{DASH}{g['points_against']}"
+        out["F25"] = out["F77"] = f"Score\n{a}{DASH}{h}"
+        for r, g in enumerate(met[:5], 26):
+            s, m, better = g["spread"], g["margin"], {"yes": a, "no": h, "push": "push"}.get(g["beat_spread"], DASH)
+            favorite = None if not s else a if s < 0 else h
+            covered = DASH if s is None or m is None else "no favorite" if s == 0 else {0: "= push", 1: "✓ yes", -1: "✗ no"}[(lambda x: (x > 0) - (x < 0))((m if favorite == a else -m) - abs(s))]
+            out.update({f"B{r}": self.day(g["gameday"]), f"D{r}": winner(m), f"F{r}": points(g), f"G{r}": "no line" if s is None else f"{favorite} by {num(abs(s))}" if favorite else "none", f"I{r}": covered,
+                        f"K{r}": better, f"M{r}": "no line" if g["total_line"] is None else g["total_line"], f"N{r}": DASH if g["total_points"] is None else g["total_points"],
+                        f"O{r}": {"over": "▲ over", "under": "▼ under", "push": "= push"}.get(g["over_under"], DASH)})
+
+        # 5
+        posted = "line at the last data update"
+        if spread is None:
+            out.update({"E34": "No spread", "H34": "No spread was posted yet." if u else "This workbook only has lines for coming games."})
+        elif spread == 0:
+            out.update({"E34": "No favorite", "H34": "The spread is 0: whoever wins, beats it.", "M34": posted})
+        else:
+            by, favorite = int(abs(spread)) + 1, a if spread < 0 else h
+            out.update({"E34": spreads, "M34": posted, "H34": f"{favorite} is the favorite and beats the spread by winning by {by} or more."
+                        + (f" By exactly {num(abs(spread))}, the bet is returned." if whole(spread) else "")})
+        if total is None:
+            out.update({"E35": "No over/under", "H35": "No over/under was posted yet." if u else "This workbook only has lines for coming games."})
+        else:
+            out.update({"E35": num(total), "M35": posted, "H35": f"Over: both teams together score {int(total) + 1} or more. Under: {int(total) - whole(total)} or fewer."
+                        + (f" By exactly {num(total)}, the bet is returned." if whole(total) else "")})
+        if u:
+            opener = any(not [g for g in self.of_team[t] if g["season"] == u["season"]] for t in (a, h))
+            days = ["?" if x is None else x - 1 for x in (u["away_rest"], u["home_rest"])]
+            roof = {"outdoors": "The game is outdoors.", "dome": "The game is indoors.", "closed": "The roof is closed.", "open": "The roof is open."}.get(u["roof"], "Roof open or closed: not known yet.")
+            out.update({"E36": "First game of the season" if opener else f"{days[0]} and {days[1]} full days off", "H36": ("" if opener else f"{a} {days[0]}, {h} {days[1]}. ") + roof, "M36": "this game"})
+        else:
+            out.update({"E36": DASH, "H36": "Only known for coming games."})
+        out["M37"] = f"{self.when}, any opponent" + (" (few)" if min(map(len, played.values())) < 5 else "")
+        if not spread:
+            wins = lambda t: f"{t} won {sum(g['margin'] > 0 for g in played[t])} of {len(played[t])}"
+            out.update({"B37": "How often did they win?", "E37": wins(a), "H37": wins(h) + "."})
+        else:
+            other = h if favorite == a else a
+            out.update({"B37": f"Do they win or lose by {by} or more?", "E37": f"{favorite} won by {by}+ in {sum(g['margin'] >= by for g in played[favorite])} of {len(played[favorite])}",
+                        "H37": f"{other} lost by {by} or more in {sum(g['margin'] <= -by for g in played[other])} of {len(played[other])}."})
+
+        # 6
+        out.update({c + "41": t for c, t in zip("EFGIKL", (a, h) * 3)})
+        for r, (label, x, y) in enumerate(self.groups(a, h, neutral, "margin_v_spread", bets=True), 42):
+            out[f"B{r}"], out[f"M{r}"] = label, self.counts(len(x), len(y), label != "Last 3 games")
+            for games, (beat, over, gap, n, mark) in ((x, "EGKQS"), (y, "FILRT")):
+                out[f"{n}{r}"] = len(games)
+                state = judged(games)
+                out[f"{mark}{r}"] = 0 if state == 2 and label == "Last 3 games" else state
+                out[f"{beat}{r}"] = f"{won(games)} of {len(games)}" if games else DASH
+                out[f"{over}{r}"] = f"{won(both(games), 'over', 'over_under')} of {len(both(games))}" if both(games) else DASH
+                out[f"{gap}{r}"] = float(f1(avg(g["margin_v_spread"] for g in games))) if games else DASH
+
+        # 7
+        out.update({"B61": f"{a} {NAMES[a]}", "K61": f"{h} {NAMES[h]}"})
+        for t, cells in ((a, "BDF"), (h, "KMO")):
             for i in range(10):
-                r = 37 + i
+                r = 63 + i
                 if i >= len(self.of_team[t]):
                     out.update({f"{c}{r}": DASH for c in cells})
                     continue
@@ -450,69 +549,25 @@ class World:
                 out[f"{cells[1]}{r}"] = "no line" if g["spread"] is None else plus(g["spread"]) + (f", {g['beat_spread']}" if g["beat_spread"] else "")
                 out[f"{cells[2]}{r}"] = "no line" if g["total_line"] is None else f"{g['over_under'] or 'line'} {num(g['total_line'])}"
 
-        # 3
-        met = [g for g in self.of_team[a] if g["opponent"] == h]
-        out.update({"B47": f"3  When {a} and {h} met", "D49": f"Score\n{a}{DASH}{h}", "E49": f"{a} spread"})
+        # 8
         n = len(met)
-        out["B48"] = f"These two teams have not met since {self.first}." if not n else f"Only {n} meeting{'s' * (n > 1)} since {self.first} (few): too few to say anything." if n < 3 else ""
-        for r, g in enumerate(met, 50):
-            m = g["margin"]
-            out.update({f"B{r}": f"{self.day(g['gameday'])} · {self.round(g)}", f"C{r}": "no score yet" if m is None else "Tie" if m == 0 else f"{a if m > 0 else h} by {abs(m)}",
-                        f"D{r}": DASH if m is None else f"{g['points_for']}{DASH}{g['points_against']}", f"E{r}": "no line" if g["spread"] is None else plus(g["spread"]),
-                        f"F{r}": {"yes": a, "no": h, "push": "push"}.get(g["beat_spread"], DASH), f"G{r}": "no line" if g["total_line"] is None else g["total_line"],
-                        f"H{r}": DASH if g["total_points"] is None else g["total_points"], f"I{r}": g["over_under"] or DASH})
-
-        # the short version
-        posted = "line at the last data update"
-        whole = lambda x: x == int(x)
-        if spread is None:
-            out.update({"C7": "No spread", "E7": "No spread was posted yet." if u else "This workbook only has lines for coming games."})
-        elif spread == 0:
-            out.update({"C7": "No favorite", "E7": "The spread is 0: whoever wins, beats it.", "H7": posted})
-        else:
-            by, favorite = int(abs(spread)) + 1, a if spread < 0 else h
-            out.update({"C7": spreads, "H7": posted, "E7": f"{favorite} is the favorite and beats the spread by winning by {by} or more."
-                        + (f" By exactly {num(abs(spread))}, the bet is returned." if whole(spread) else "")})
-        if total is None:
-            out.update({"C8": "No over/under", "E8": "No over/under was posted yet." if u else "This workbook only has lines for coming games."})
-        else:
-            out.update({"C8": num(total), "H8": posted, "E8": f"Over: both teams together score {int(total) + 1} or more. Under: {int(total) - whole(total)} or fewer."
-                        + (f" By exactly {num(total)}, the bet is returned." if whole(total) else "")})
-        if u:
-            opener = any(not [g for g in self.of_team[t] if g["season"] == u["season"]] for t in (a, h))
-            days = ["?" if x is None else x - 1 for x in (u["away_rest"], u["home_rest"])]
-            roof = {"outdoors": "The game is outdoors.", "dome": "The game is indoors.", "closed": "The roof is closed.", "open": "The roof is open."}.get(u["roof"], "Roof open or closed: not known yet.")
-            out.update({"C9": "First game of the season" if opener else f"{days[0]} and {days[1]} full days off", "E9": ("" if opener else f"{a} {days[0]}, {h} {days[1]}. ") + roof, "H9": "this game"})
-        else:
-            out.update({"C9": DASH, "E9": "Only known for coming games."})
-        lined = {t: [g for g in self.of_team[t] if g["margin_v_spread"] is not None] for t in (a, h)}
-
-        def beaten(r: int, x: list, y: list, detail: str, basis: str) -> None:
-            out[f"C{r}"] = ", ".join(f"{t} " + (beat(z) if z else DASH) for t, z in ((a, x), (h, y)))
-            out[f"E{r}"], out[f"H{r}"] = detail, basis + (" (few)" if min(len(x), len(y)) < 5 else "")
-        x, y = ([g for g in lined[t] if g["season"] == self.base] for t in (a, h))
-        beaten(10, x, y, "Each game is judged by its own spread.", self.when)
-        out["B11"] = "Both at a neutral site?" if neutral else f"{a} away, {h} at home?"
-        beaten(11, [g for g in x if g["venue"] == ("Neutral" if neutral else "Away")], [g for g in y if g["venue"] == ("Neutral" if neutral else "Home")], "Beat the spread, in this game's setting.", self.when)
-        x, y = lined[a][:5], lined[h][:5]
-        beaten(12, x, y, "Beat the spread.", "last 5 games" if min(len(x), len(y)) < 5 else "last 5 games each")
-        played = {t: [g for g in self.of_team[t] if g["season"] == self.base and g["margin"] is not None] for t in (a, h)}
-        basis = f"{self.when}, any opponent" + (" (few)" if min(map(len, played.values())) < 5 else "")
-        out["H13"] = out["H14"] = basis
-        if not spread:
-            won = lambda t: f"{t} won {sum(g['margin'] > 0 for g in played[t])} of {len(played[t])}"
-            out.update({"B13": "How often did they win?", "C13": won(a), "E13": won(h) + "."})
-        else:
-            other = h if favorite == a else a
-            out.update({"B13": f"Do they win or lose by {by} or more?", "C13": f"{favorite} won by {by}+ in {sum(g['margin'] >= by for g in played[favorite])} of {len(played[favorite])}",
-                        "E13": f"{other} lost by {by} or more in {sum(g['margin'] <= -by for g in played[other])} of {len(played[other])}."})
-        means = {t: f1(avg(g["total_points"] for g in played[t])) if played[t] else DASH for t in (a, h)}
-        if total is None:
-            out.update({"B14": "How many points in their games?", "C14": f"{means[a]} and {means[h]}", "E14": f"Average total points of {a} and {h} games."})
-        else:
-            out.update({"B14": f"Do their games pass {num(total)}?", "E14": f"Average total points: {means[a]} and {means[h]}.",
-                        "C14": ", ".join(f"{t} {sum(g['total_points'] > total for g in played[t])} of {len(played[t])}" for t in (a, h))})
+        out.update({"B75": f"8  Every time {a} and {h} met", "G77": f"{a} spread"})
+        out["B76"] = f"These two teams have not met since {self.first}." if not n else f"Only {n} meeting{'s' * (n > 1)} since {self.first} (few): too few to say anything." if n < 3 else ""
+        for r, g in enumerate(met, 78):
+            out.update({f"B{r}": f"{self.day(g['gameday'])} · {self.round(g)}", f"E{r}": winner(g["margin"]), f"F{r}": points(g), f"G{r}": "no line" if g["spread"] is None else plus(g["spread"]),
+                        f"I{r}": {"yes": a, "no": h, "push": "push"}.get(g["beat_spread"], DASH), f"K{r}": "no line" if g["total_line"] is None else g["total_line"],
+                        f"M{r}": DASH if g["total_points"] is None else g["total_points"], f"O{r}": g["over_under"] or DASH})
         return out
+
+    @staticmethod
+    def what_beats(own: float) -> str:
+        """In words, found by trying every margin from a loss by 60 to a win by 60: which ones beat this spread?"""
+        beat = [m for m in range(-60, 61) if m + own > 0]
+        least = beat[0]
+        if own == 0:
+            return "beats it by winning"
+        text = f"beats it by winning by {least} or more" if own < 0 else "beats it with a win or a tie" if least == 0 else f"beats it by losing by {-least} or less, or winning"
+        return text + (f" (exactly {num(abs(own))}: bet returned)" if own == int(own) else "")
 
     # -- Props 1 Player
     def squad(self, team: str) -> list[tuple[str, dict]]:

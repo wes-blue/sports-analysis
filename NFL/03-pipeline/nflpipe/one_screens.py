@@ -31,7 +31,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 from . import one_tables as tables
 from . import one_workbook as book
-from . import tab_names
+from . import palette, tab_names
 from .export_xlsx import NS_MAIN, NS_REL, XML_DECL, col_letter
 from .matchup import FRANCHISES
 
@@ -241,67 +241,87 @@ class Skin:
     """The styles of the mock-up that ``Looks`` does not have, and the conditional formats."""
 
     def __init__(self, st: book.Styles) -> None:
-        ink, navy, grey, brown = book.INK, book.NAVY, book.GREY, "FF7A4B00"
-        line, split = {"bottom": ("thin", "FFE1E1E1")}, {"left": ("medium", "FF8EA9DB")}
-        both, soft = {**line, **split}, {s: ("thin", "FFC9D3E6") for s in ("left", "right", "top", "bottom")}
-        self.ask = st(11, ink, bold=True, fill="FFF3F6FB", border=line, h="left", indent=1, wrap=True)
-        self.answer = st(11, navy, bold=True, border=line, h="left", indent=1, wrap=True)
-        self.detail = st(11, ink, border=line, h="left", indent=1, wrap=True)
-        self.basis = st(10, grey, border=line, h="right", indent=1, wrap=True)
-        self.head = st(10.5, ink, bold=True, fill="FFD9E2F3", h="center", wrap=True)
-        self.head_split = st(10.5, ink, bold=True, fill="FFD9E2F3", border=split, h="center", wrap=True)
-        self.team = st(11, ink, bold=True, fill="FFEDF1F9", h="center", wrap=True)
-        self.team_split = st(11, ink, bold=True, fill="FFEDF1F9", border=split, h="center", wrap=True)
-        self.row = st(11, ink, border=line, h="left", indent=1)
-        self.row_bold = st(11, ink, bold=True, border=line, h="left", indent=1)
-        self.row_this = st(11, ink, bold=True, fill="FFF3F6FB", border=line, h="left", indent=1)
-        self.cell = st(11, ink, border=line, h="center")
-        self.cell_split = st(11, ink, border=both, h="center")
-        self.cell_small = st(10, ink, border=line, h="center")
-        self.real = st(11, ink, border=line, h="center", fmt="0.0")
-        self.real_split = st(11, ink, border=both, h="center", fmt="0.0")
-        self.gap = st(11, ink, border=line, h="center", fmt="+0.0;-0.0;0.0")
-        self.gap_split = st(11, ink, border=both, h="center", fmt="+0.0;-0.0;0.0")
-        self.name_split = st(11, ink, border=both, h="left", indent=1)
-        # Lists of changing length: their lines are drawn by a conditional format, so empty rows stay clean.
-        self.item = st(11, ink, h="left", indent=1)
-        self.item_cell = st(11, ink, h="center")
-        self.item_bold = st(11, ink, bold=True, h="center", fmt="#,##0.0")
-        self.item_stat = st(11, ink, bold=True, h="center")
-        self.item_real = st(11, ink, h="center", fmt="#,##0.0")
-        self.item_count = st(11, ink, h="center", fmt="#,##0")
-        self.note = st(10.5, brown, bold=True, h="left", indent=1)
-        self.foot = st(10, grey, italic=True, h="left", wrap=True)
-        self.off_label = st(10, "FF404040", bold=True, h="left", indent=1)
-        self.button = st(11.5, book.LINK, bold=True, underline=True, fill="FFDCE6F5", border=soft, h="center")
-        self.groups = {g.name: st(11, "FFFFFFFF", bold=True, fill=g.color, h="left", indent=1) for g in tab_names.GROUPS}
-        self.sample_tick = st(11, "FF1E5B1E", bold=True, fill="FFE2EFDA", border=line, h="center")
-        self.sample_easy = st(10, "FF1E5B1E", bold=True, fill="FFE2EFDA", border=line, h="center")
-        self.sample_hard = st(10, "FF8A2F00", bold=True, fill="FFFBE3D6", border=line, h="center")
-        self.sample_few = st(11, brown, italic=True, border=line, h="center")
-        self.small_few = st(10, brown, italic=True, border=line, h="center")
-        self.game = st(11, ink, bold=True, border=line, h="center")
-        self.go = st(10, book.LINK, underline=True, h="left", indent=1)
-        box = {s: ("thin", "FF7F6000") for s in ("left", "right", "top", "bottom")}
-        self.box = self._open(st, st(11, ink, bold=True, fill="FFFFF2CC", border=box, h="left", indent=1))
-        self.box_number = self._open(st, st(11, ink, bold=True, fill="FFFFF2CC", border=box, h="center"))
-        self.plain = st(11, ink)
+        ink, page, card, alt, head, grid, quiet, link = book.TEXT, book.PAGE, book.CARD, book.ALT, book.HEAD, book.GRID, book.QUIET, book.LINK
+        away, home, away_tint, home_tint, white, brown, good, good_text, bad, bad_text, neutral, neutral_text = map(palette.argb, (
+            palette.AWAY, palette.HOME, palette.AWAY_TINT, palette.HOME_TINT, palette.SECTION_TEXT, palette.FEW, palette.GOOD, palette.GOOD_TEXT,
+            palette.BAD, palette.BAD_TEXT, palette.NEUTRAL, palette.NEUTRAL_TEXT))
+        line, split = {"bottom": ("thin", grid)}, {"left": ("medium", grid)}
+        both, soft = {**line, **split}, {s: ("thin", grid) for s in ("left", "right", "top", "bottom")}
+        self.ask = st(11, ink, bold=True, fill=alt, border=line, h="left", indent=1, wrap=True)
+        self.answer = st(11, ink, bold=True, fill=card, border=line, h="left", indent=1, wrap=True)
+        self.detail = st(11, ink, fill=card, border=line, h="left", indent=1, wrap=True)
+        self.basis = st(10, quiet, fill=card, border=line, h="right", indent=1, wrap=True)
+        self.head = st(10.5, ink, bold=True, fill=head, h="center", wrap=True)
+        self.head_split = st(10.5, ink, bold=True, fill=head, border=split, h="center", wrap=True)
+        self.team = st(11, ink, bold=True, fill=head, h="center", wrap=True)
+        self.team_split = st(11, ink, bold=True, fill=head, border=split, h="center", wrap=True)
+        self.away_head = st(11, white, bold=True, fill=away, h="center", wrap=True)
+        self.home_head = st(11, white, bold=True, fill=home, h="center", wrap=True)
+        self.row = st(11, ink, fill=card, border=line, h="left", indent=1)
+        self.row_bold = st(11, ink, bold=True, fill=card, border=line, h="left", indent=1)
+        self.row_this = st(11, ink, bold=True, fill=alt, border=line, h="left", indent=1)
+        self.cell = st(11, ink, fill=card, border=line, h="center")
+        self.cell_split = st(11, ink, fill=card, border=both, h="center")
+        self.cell_small = st(10, ink, fill=card, border=line, h="center")
+        self.real = st(11, ink, fill=card, border=line, h="center", fmt="0.0")
+        self.real_split = st(11, ink, fill=card, border=both, h="center", fmt="0.0")
+        # A number of the away team stands on blue, one of the home team on brown.
+        for side, tint in (("away", away_tint), ("home", home_tint)):
+            for name, fmt in (("cell", None), ("real", "0.0"), ("gap", "+0.0;-0.0;0.0")):
+                setattr(self, f"{name}_{side}", st(11, ink, fill=tint, border=line, h="center", fmt=fmt))
+            setattr(self, f"small_{side}", st(10, ink, fill=tint, border=line, h="center"))
+            setattr(self, f"name_{side}", st(11, ink, fill=tint, border=line, h="left", indent=1))
+            setattr(self, f"big_{side}", st(12, ink, bold=True, fill=tint, border=line, h="center", wrap=True))
+            setattr(self, f"says_{side}", st(11, ink, fill=tint, border=line, h="center", wrap=True))
+        self.away_name = st(17, white, bold=True, fill=away, h="center")
+        self.home_name = st(17, white, bold=True, fill=home, h="center")
+        self.middle = st(11, ink, bold=True, fill=head, border=line, h="center", wrap=True)
+        self.what = st(11, ink, fill=card, border=line, h="center", wrap=True)
+        self.chip = st(11, neutral_text, fill=neutral, border=line, h="center")
+        # Lists of changing length: a conditional format draws the used rows, so empty rows stay clean.
+        self.item = st(11, ink, fill=page, h="left", indent=1)
+        self.item_cell = st(11, ink, fill=page, h="center")
+        self.item_bold = st(11, ink, bold=True, fill=page, h="center", fmt="#,##0.0")
+        self.item_stat = st(11, ink, bold=True, fill=page, h="center")
+        self.item_real = st(11, ink, fill=page, h="center", fmt="#,##0.0")
+        self.item_count = st(11, ink, fill=page, h="center", fmt="#,##0")
+        self.note = st(10.5, brown, bold=True, fill=page, h="left", indent=1)
+        self.foot = st(10, quiet, italic=True, fill=page, h="left", wrap=True)
+        self.off_label = st(10, ink, bold=True, fill=page, h="left", indent=1)
+        self.button = st(11.5, link, bold=True, underline=True, fill=card, border=soft, h="center")
+        self.groups = {g.name: st(11, ink, bold=True, fill=head, border={"left": ("thick", g.color)}, h="left", indent=1) for g in tab_names.GROUPS}
+        self.sample_tick = st(11, good_text, bold=True, fill=good, border=line, h="center")
+        self.sample_easy = st(10, good_text, bold=True, fill=good, border=line, h="center")
+        self.sample_hard = st(10, bad_text, bold=True, fill=bad, border=line, h="center")
+        self.sample_few = st(11, brown, italic=True, fill=card, border=line, h="center")
+        self.go = st(10, link, underline=True, fill=page, h="left", indent=1)
+        box = {s: ("thin", palette.argb(palette.INPUT_EDGE)) for s in ("left", "right", "top", "bottom")}
+        self.box = self._open(st, st(11, ink, bold=True, fill=book.INPUT, border=box, h="left", indent=1))
+        self.box_number = self._open(st, st(11, ink, bold=True, fill=book.INPUT, border=box, h="center"))
+        self.plain = st(11, book.INK)
 
         def dxf(xml: str) -> int:
             st.extra_dxfs.append(f"<dxf>{xml}</dxf>")
             return len(book.DXFS) + len(st.extra_dxfs) - 1
 
-        fill = lambda c: f'<fill><patternFill><bgColor rgb="{c}"/></patternFill></fill>'
-        self.TICK = dxf('<font><b/><i val="0"/><color rgb="FF1E5B1E"/></font><numFmt numFmtId="200" formatCode="&quot;✓ &quot;0.0"/>' + fill("FFE2EFDA"))
+        fill = lambda c: f'<fill><patternFill patternType="solid"><fgColor rgb="{c}"/><bgColor rgb="{c}"/></patternFill></fill>'
+        font = lambda c: f'<font><b/><i val="0"/><color rgb="{c}"/></font>'
+        under = f'<border><bottom style="thin"><color rgb="{grid}"/></bottom></border>'
+        self.TICK = dxf(font(good_text) + '<numFmt numFmtId="200" formatCode="&quot;✓ &quot;0.0"/>' + fill(good))
         self.FEW = dxf(f'<font><b val="0"/><i/><color rgb="{brown}"/></font>')
-        self.EASY = dxf('<font><b/><i val="0"/><color rgb="FF1E5B1E"/></font>' + fill("FFE2EFDA"))
-        self.HARD = dxf('<font><b/><i val="0"/><color rgb="FF8A2F00"/></font>' + fill("FFFBE3D6"))
+        self.EASY = dxf(font(good_text) + fill(good))
+        self.HARD = dxf(font(bad_text) + fill(bad))
         off = "&quot;not used&quot;"
-        self.OFF = dxf(f'<font><b val="0"/><i val="0"/><color rgb="FF767676"/></font><numFmt numFmtId="201" formatCode="{off};{off};{off};{off}"/>' + fill("FFF2F2F2"))
-        self.LINE = dxf('<border><bottom style="thin"><color rgb="FFE1E1E1"/></bottom></border>')
-        self.SPLIT = dxf('<border><left style="thin"><color rgb="FF8EA9DB"/></left><bottom style="thin"><color rgb="FFE1E1E1"/></bottom></border>')
-        self.NOTE = dxf(fill("FFFFF4DC"))
-        self.BOLD = dxf('<font><b/><i val="0"/></font><border><bottom style="thin"><color rgb="FFE1E1E1"/></bottom></border>')
+        self.OFF = dxf(f'<font><b val="0"/><i val="0"/><color rgb="{neutral_text}"/></font><numFmt numFmtId="201" formatCode="{off};{off};{off};{off}"/>' + fill(neutral))
+        self.LINE = dxf(fill(card) + under)
+        self.AWAY = dxf(fill(away_tint) + under)
+        self.HOME = dxf(fill(home_tint) + under)
+        self.NOTE = dxf(fill(alt))
+        self.BOLD = dxf('<font><b/><i val="0"/></font>' + fill(card) + under)
+        # A record of 10 games or more: the sign comes from the number format, because the cell keeps its text
+        self.BEATS = dxf(font(good_text) + '<numFmt numFmtId="202" formatCode="General;General;General;&quot;✓ &quot;@"/>' + fill(good))
+        self.LOSES = dxf(font(bad_text) + '<numFmt numFmtId="203" formatCode="General;General;General;&quot;✗ &quot;@"/>' + fill(bad))
+        self.DIRECTION = dxf(f'<font><color rgb="{neutral_text}"/></font>' + fill(neutral) + under)
 
     @staticmethod
     def _open(st: book.Styles, index: int) -> int:
@@ -368,12 +388,12 @@ class Workshop:
         return self.let(name, f"What to look for: the box {box.replace('$', '')}", f'IF({box}="","-",IF(ISNUMBER({box}),{box},{text}))')
 
     # -- the designed tabs
-    def screen(self, name: str, line1: str, line2: str, asks: str) -> Screen:
+    def screen(self, name: str, line1: str, line2: str, asks: str, widths: list[float] = WIDTHS, last: str = "N", title: str = "B") -> Screen:
         """A tab with its first two rows. A message about the rules comes before the second line."""
-        s = self.sheets[name] = Screen(self.strings, list(WIDTHS), tab=tab_names.color(name))
-        book.frame(s, self.looks, name, self.tabs, "N")
-        s.wide("B", "N", 2, f"IF(Rules_State=0,Rules_Line1,{line1})&CHAR(10)&IF(Rules_State=0,Rules_Line2,IF(Rules_State<4,Rules_Line1,{line2}))", self.looks.bar)
-        s.conditions.append(("B2:N2", f"OR(Rules_State<4,{asks})" if asks else "Rules_State<4", book.BAR_ASKS))
+        s = self.sheets[name] = Screen(self.strings, list(widths), tab=tab_names.color(name))
+        book.frame(s, self.looks, name, self.tabs, last, title)
+        s.wide("B", last, 2, f"IF(Rules_State=0,Rules_Line1,{line1})&CHAR(10)&IF(Rules_State=0,Rules_Line2,IF(Rules_State<4,Rules_Line1,{line2}))", self.looks.bar)
+        s.conditions.append((f"B2:{last}2", f"OR(Rules_State<4,{asks})" if asks else "Rules_State<4", book.BAR_ASKS))
         return s
 
     def title(self, s: Screen, row: int, text: str, note: str = "", top: bool = True) -> None:
@@ -413,8 +433,8 @@ class Workshop:
             if text is None:
                 continue
             s.span(a, b, row, text, k.head_split)
-            s.f(f"{a}{row + 1}", left, k.team_split)
-            s.f(f"{b}{row + 1}", right, k.team)
+            s.f(f"{a}{row + 1}", left, k.away_head)
+            s.f(f"{b}{row + 1}", right, k.home_head)
         s.area(f"I{row}:I{row + 1}", last, k.head_split)
 
     def drawn(self, s: Screen, first: int, last: int, areas=("B{r}:I{r}",)) -> None:
@@ -537,7 +557,7 @@ def home(w: Workshop) -> None:
     s.span("K", "N", 3, "What the signs mean", looks.section)
     s.heights[3] = 22.5
     for r, step, text in ((4, "1  Unlock the boxes", 'Yellow bar "Protected View" at the top? Click Enable Editing. On a phone: open it in the Excel app, tap Edit.'),
-                          (5, "2  Open a tab", "Click a blue button below, or a name in the top row."),
+                          (5, "2  Open a tab", "Click a name below, or in the top row."),
                           (6, "3  Choose in the yellow boxes", "Click a yellow box, then the small arrow. Change only the yellow boxes.")):
         s.put(f"B{r}", step, k.row_this)
         s.span("C", "I", r, text, k.row)
@@ -651,7 +671,7 @@ def comparison(w: Workshop, s: Screen, first: int, rows: list[Group], ok: str, c
         for a, side, crit in ((na, f"{p}_a", g.left), (nb, f"{p}_h", g.right)):
             w.cell(f"{a}{r}", f"=IF({ok},{n_games(side, crit, value)},0)")
         for letter, style, make in columns:
-            for a, side, crit, n, look in ((letter, f"{p}_a", g.left, na, style + "_split"), (col_letter(book._col(letter) + 1), f"{p}_h", g.right, nb, style)):
+            for a, side, crit, n, look in ((letter, f"{p}_a", g.left, na, style + "_away"), (col_letter(book._col(letter) + 1), f"{p}_h", g.right, nb, style + "_home")):
                 s.f(f"{a}{r}", f'IF({ok},IF(Lists!${n}{r}=0,"–",{make(side, crit, f"Lists!${n}{r}")}),"")', getattr(k, look))
         s.f(f"I{r}", f'IF({ok},{counted(f"Lists!${na}{r}", f"Lists!${nb}{r}", g.mark)},"")', k.cell_split)
 
@@ -678,14 +698,24 @@ def games_beside(w: Workshop, s: Screen, first: int, last: int, counts: tuple[st
     """The numbers of games from Lists in two hidden columns of the tab: its conditional formats then read cells of their own sheet."""
     for r in range(first, last + 1):
         for a, x in zip(BESIDE_COLUMNS, counts):
-            s.f(f"{a}{r}", f"Lists!${x}{r}", w.skin.plain)
-    s.widths, s.hidden = [*WIDTHS, 1.71, 9, 9], range(16, 18)
+            s.f(f"{a}{r}", f"Lists!${x}{r}", w.looks.page)
+    s.widths, s.hidden = [*s.widths[:14], *(s.widths[14:15] or [1.71]), 9, 9], range(16, 18)
 
 
 def tick(x: str, y: str, sign: int, row: int, gap: float, limit: int, count: str = "P") -> str:
     """Condition for "✓" in column ``x``: two numbers, enough games, and ``x`` better than ``y`` by at least ``gap``."""
     high, low = (x, y) if sign > 0 else (y, x)
     return f"IF(AND(ISNUMBER(${x}{row}),ISNUMBER(${y}{row}),${count}{row}>={limit},$Q{row}>={limit}),ROUND(${high}{row}-${low}{row},9)>={gap},FALSE)"
+
+
+def won_by(k: Skin, column: str, first: int, last: int, away: str, home: str, until: str = "") -> list[tuple[str, str, int]]:
+    """Conditions: "KC by 3" stands on the color of KC. ``away`` and ``home``: names of single cells with the two teams."""
+    return [(f"{column}{first}:{until or column}{last}", f'AND(${column}{first}<>"",LEFT(${column}{first},FIND(" ",${column}{first}&" ")-1)={t})', look) for t, look in ((away, k.AWAY), (home, k.HOME))]
+
+
+def is_team(k: Skin, column: str, first: int, last: int, away: str, home: str, until: str = "") -> list[tuple[str, str, int]]:
+    """The same for a cell with a team alone."""
+    return [(f"{column}{first}:{until or column}{last}", f'AND(${column}{first}<>"",${column}{first}={t})', look) for t, look in ((away, k.AWAY), (home, k.HOME))]
 
 
 def winner(p: str, suffix: str) -> tuple[str, str]:
@@ -791,14 +821,14 @@ def matchup(w: Workshop) -> None:
     for n in range(SEASONS):
         r = R6 + 3 + n
         s.heights[r] = 15.75
-        look = (lambda a, split: getattr(k, a + ("_split" if split else ""))) if n < shown else (lambda a, split: k.item_real if a == "real" else k.item_cell)
+        look = (lambda a, side: getattr(k, a + side)) if n < shown else (lambda a, side: k.item_real if a == "real" else k.item_cell)
         s.f(f"B{r}", f'IF(AND(m_ok,g_cur-{n}>=g_first),g_cur-{n},"")', k.row if n < shown else k.item)
         for a, side in ((na, "m_a"), (nb, "m_h")):
             w.cell(f"{a}{r}", f'=IF({here}$B{r}="",0,{n_games(side, (("season", f"{here}$B{r}"),), "fp_off")})')
         for letter, column in (("C", "fp_off"), ("E", "fpa_off"), ("G", "fp_dst")):
-            for a, side, x, split in ((letter, "m_a", na, True), (col_letter(book._col(letter) + 1), "m_h", nb, False)):
-                s.f(f"{a}{r}", f'IF($B{r}="","",IF(Lists!${x}{r}=0,"–",{average(side, (("season", f"$B{r}"),), column)}))', look("real", split))
-        s.f(f"I{r}", f'IF($B{r}="","",{counted(f"Lists!${na}{r}", f"Lists!${nb}{r}")})', look("cell", True))
+            for a, side, x, tint in ((letter, "m_a", na, "_away"), (col_letter(book._col(letter) + 1), "m_h", nb, "_home")):
+                s.f(f"{a}{r}", f'IF($B{r}="","",IF(Lists!${x}{r}=0,"–",{average(side, (("season", f"$B{r}"),), column)}))', look("real", tint))
+        s.f(f"I{r}", f'IF($B{r}="","",{counted(f"Lists!${na}{r}", f"Lists!${nb}{r}")})', look("cell", "_split"))
     if shown < SEASONS:
         w.drawn(s, R6 + 3 + shown, R6 + 2 + SEASONS)
     orange(R6 + 3 + SEASONS, f'IF({mixed},{lit(KICKOFF + f"Do not compare {KICKOFF_YEAR} and later with earlier seasons.")},"")')
@@ -812,12 +842,12 @@ def matchup(w: Workshop) -> None:
     head = R2 + 1
     s.area(f"B{head}:B{head + 1}", "Fantasy points per game", k.head)
     s.area(f"C{head}:C{head + 1}", "Average team gives up", k.head)
-    s.wide("D", "F", head, 'IF(m_ok,"When "&m_a&" has the ball","")', k.head_split)
-    s.wide("G", "I", head, 'IF(m_ok,"When "&m_h&" has the ball","")', k.head_split)
-    for a, side, other in (("D", "m_a", "m_h"), ("G", "m_h", "m_a")):
-        s.f(f"{a}{head + 1}", f'IF(m_ok,{side}&" scores","")', k.team_split)
-        s.f(f"{col_letter(book._col(a) + 1)}{head + 1}", f'IF(m_ok,{other}&" gives up","")', k.team)
-        s.f(f"{col_letter(book._col(a) + 2)}{head + 1}", f'IF(m_ok,{other}&" defense is","")', k.team)
+    s.wide("D", "F", head, 'IF(m_ok,"When "&m_a&" has the ball","")', k.away_head)
+    s.wide("G", "I", head, 'IF(m_ok,"When "&m_h&" has the ball","")', k.home_head)
+    for a, side, other, mine, theirs in (("D", "m_a", "m_h", k.away_head, k.home_head), ("G", "m_h", "m_a", k.home_head, k.away_head)):
+        s.f(f"{a}{head + 1}", f'IF(m_ok,{side}&" scores","")', mine)
+        s.f(f"{col_letter(book._col(a) + 1)}{head + 1}", f'IF(m_ok,{other}&" gives up","")', theirs)
+        s.f(f"{col_letter(book._col(a) + 2)}{head + 1}", f'IF(m_ok,{other}&" defense is","")', theirs)
     s.heights[head + 1] = 18
     w.let("m_teams", "Teams in the ranking of that setting", f'IF(OR(NOT(m_ok),m_set=""),0,{teams_ranked("m_set")})')
     w.let("m_teams5", "Teams in the ranking of the last 5 games", f'IF(m_ok,{teams_ranked(chr(34) + "last 5" + chr(34))},0)')
@@ -838,14 +868,14 @@ def matchup(w: Workshop) -> None:
         w.cell(f"{rh}{r}", f'=IF(m_teams=0,0,{rank_row("g_base", "m_set", "m_a", chr(34) + position + chr(34))})')
         any_row = f"MAX(Lists!${ra}{r},Lists!${rh}{r})"
         s.f(f"C{r}", f'IF(m_ok,IF({any_row}=0,"–",{table_cell("fantasy_points_league", any_row, "DefenseRanks")}),"")', k.real)
-        for a, side, x in (("D", "a", ra), ("G", "h", rh)):
+        for a, side, x, mine, theirs in (("D", "a", ra, "away", "home"), ("G", "h", rh, "home", "away")):
             crit = (("season", "g_base"), ("season_type", '"REG"'), ("venue", f"m_ven{side}"), ("fp_games_ago", f'"<="&m_lim{side}'))
             total = "+".join(f"IFERROR({average(f'm_{side}', crit, c)},0)" for c in columns.split("+"))
-            s.f(f"{a}{r}", f'IF(m_ok,IF(OR(m_set="",{n_games(f"m_{side}", crit, "fp_off")}=0),"–",{total}),"")', k.real_split)
+            s.f(f"{a}{r}", f'IF(m_ok,IF(OR(m_set="",{n_games(f"m_{side}", crit, "fp_off")}=0),"–",{total}),"")', getattr(k, f"real_{mine}"))
             b, c = (col_letter(book._col(a) + i) for i in (1, 2))
             row = f"Lists!${x}{r}"
-            s.f(f"{b}{r}", f'IF(m_ok,IF({row}=0,"–",{table_cell("fantasy_points", row, "DefenseRanks")}),"")', k.real)
-            s.f(f"{c}{r}", f'IF(m_ok,IF({row}=0,"–",{verdict(f"{b}{r}", f"$C{r}", table_cell("fantasy_points_rank", row, "DefenseRanks"), "m_teams")}),"")', k.cell_small)
+            s.f(f"{b}{r}", f'IF(m_ok,IF({row}=0,"–",{table_cell("fantasy_points", row, "DefenseRanks")}),"")', getattr(k, f"real_{theirs}"))
+            s.f(f"{c}{r}", f'IF(m_ok,IF({row}=0,"–",{verdict(f"{b}{r}", f"$C{r}", table_cell("fantasy_points_rank", row, "DefenseRanks"), "m_teams")}),"")', getattr(k, f"small_{theirs}"))
     for a in "FI":
         ref = f"{a}{head + 2}:{a}{head + 9}"
         s.conditions += [(ref, f'LEFT(${a}{head + 2},4)="EASY"', k.EASY), (ref, f'LEFT(${a}{head + 2},4)="HARD"', k.HARD)]
@@ -859,8 +889,8 @@ def matchup(w: Workshop) -> None:
         s.area(f"D{row}:D{row + 1}", F(score_head, None), k.head)
         for a, b, text in (("E", "F", "Offense, fantasy points"), ("G", "H", "D/ST, fantasy points")):
             s.span(a, b, row, text, k.head_split)
-            s.f(f"{a}{row + 1}", "m_a", k.team_split)
-            s.f(f"{b}{row + 1}", "m_h", k.team)
+            s.f(f"{a}{row + 1}", "m_a", k.away_head)
+            s.f(f"{b}{row + 1}", "m_h", k.home_head)
         s.area(f"I{row}:I{row + 1}", last, k.head_split)
     meeting_heads(R3 + 1, "Which meetings", "Games")
     for r, (text, more, look) in enumerate((('"All meetings"', (), "row_bold"), ('"   at "&m_h', (("venue", '"Away"'),), "row"),
@@ -874,7 +904,7 @@ def matchup(w: Workshop) -> None:
         s.f(f"B{r}", f'IF(m_ok,{text},"")', getattr(k, look))
         s.f(f"C{r}", f'IF(m_ok,IF({n}=0,"–",m_a&" "&{res("W")}&", "&m_h&" "&{res("L")}&IF({res("T")}>0,", tie "&{res("T")},"")),"")', k.cell)
         s.f(f"D{r}", f'IF(m_ok,IF({n}=0,"–",{one(average("m_a", crit, "points_for"))}&"–"&{one(average("m_a", crit, "points_against"))}),"")', k.cell)
-        for a, column, style in (("E", "fp_off", k.real_split), ("F", "fpa_off", k.real), ("G", "fp_dst", k.real_split), ("H", "fpa_dst", k.real)):
+        for a, column, style in (("E", "fp_off", k.real_away), ("F", "fpa_off", k.real_home), ("G", "fp_dst", k.real_away), ("H", "fpa_dst", k.real_home)):
             s.f(f"{a}{r}", f'IF(m_ok,IF({nf}=0,"–",{average("m_a", crit, column)}),"")', style)
         s.f(f"I{r}", f'IF(m_ok,IF({n}=0,"none",{n}&{few(n, FEW_MEETINGS)}),"")', k.cell_split)
     both_eras = (f'AND(COUNTIFS({_criteria("m_a", met(("season", f"""{chr(34)}<{KICKOFF_YEAR}{chr(34)}"""), ("fp_dst", NUMBER)))})>0,'
@@ -908,10 +938,10 @@ def matchup(w: Workshop) -> None:
     w.title(s, R4, '"4  Best players in those meetings"', '"fantasy points per game (games played)"')
     r = R4 + 1
     s.put(f"B{r}", "Position", k.head)
-    s.wide("C", "D", r, 'IF(m_ok,m_a&" players","")', k.head_split)
-    s.put(f"E{r}", "Average", k.head)
-    s.wide("F", "G", r, 'IF(m_ok,m_h&" players","")', k.head_split)
-    s.put(f"H{r}", "Average", k.head)
+    s.wide("C", "D", r, 'IF(m_ok,m_a&" players","")', k.away_head)
+    s.put(f"E{r}", "Average", k.away_head)
+    s.wide("F", "G", r, 'IF(m_ok,m_h&" players","")', k.home_head)
+    s.put(f"H{r}", "Average", k.home_head)
     top_a, top_h, sum_a, sum_h = w.zone("Best players: row in the list, away team", "Home team", "Points in all meetings, away team", "Home team")
     first = R4 + 2
     for i, (position, name, _) in enumerate(POSITIONS, 1):
@@ -919,13 +949,13 @@ def matchup(w: Workshop) -> None:
             r = first + (i - 1) * 3 + n - 1
             s.heights[r] = 15.75
             s.put(f"B{r}", f"{name} ({position})" if n == 1 else None, k.row_bold)
-            for top, total, t, g, name_cell, mean_cell in ((top_a, sum_a, "x_ta", "x_ga", "C", "E"), (top_h, sum_h, "x_th", "x_gh", "F", "H")):
+            for top, total, t, g, name_cell, mean_cell, side in ((top_a, sum_a, "x_ta", "x_ga", "C", "E", "away"), (top_h, sum_h, "x_th", "x_gh", "F", "H", "home")):
                 low, high = i * 10_000_000, (i + 1) * 10_000_000
                 w.cell(f"{top}{r}", f'=IF(m_met=0,0,IF(COUNTIFS({t},">={low}",{t},"<{high}")<{n},0,MATCH(LARGE({t},COUNTIF({t},">={high}")+{n}),{t},0)))')
                 w.cell(f"{total}{r}", f'=IF({top}{r}=0,"",ROUND(INDEX({t},{top}{r})-{low + 1_000_000},2))')
                 row = f"Lists!${top}{r}"
-                s.wide(name_cell, "D" if name_cell == "C" else "G", r, f'IF(m_ok,IF({row}=0,"–",INDEX(PlayerGames[player],INDEX(x_first,{row}))),"")', k.name_split)
-                s.f(f"{mean_cell}{r}", f'IF(N({row})=0,"",{one(f"Lists!${total}{r}/INDEX({g},{row})")}&" ("&INDEX({g},{row})&IF(INDEX({g},{row})<{FEW_MEETINGS},", few","")&")")', k.cell)
+                s.wide(name_cell, "D" if name_cell == "C" else "G", r, f'IF(m_ok,IF({row}=0,"–",INDEX(PlayerGames[player],INDEX(x_first,{row}))),"")', getattr(k, f"name_{side}"))
+                s.f(f"{mean_cell}{r}", f'IF(N({row})=0,"",{one(f"Lists!${total}{r}/INDEX({g},{row})")}&" ("&INDEX({g},{row})&IF(INDEX({g},{row})<{FEW_MEETINGS},", few","")&")")', getattr(k, f"cell_{side}"))
     end4 = first + 14
     for a in "EH":
         s.conditions.append((f"{a}{first}:{a}{end4}", f'ISNUMBER(SEARCH("few",${a}{first}))', k.FEW))
@@ -957,7 +987,8 @@ def matchup(w: Workshop) -> None:
             s.f(f"{a}{r}", show(f'IF({g(column)}="","–",{g(column)})'), k.item_real)
         s.f(f"I{r}", show(f'IF({g("venue")}="Neutral","neutral site",IF({g("venue")}="Home",m_a,m_h))'), k.item_cell)
     last = first + MEETINGS - 1
-    s.conditions += [(f"{a}{first}:{a}{last}", f'$B{first}<>""', k.SPLIT) for a in "EGI"]
+    s.conditions += [(f"{a}{first}:{a}{last}", f'$B{first}<>""', k.AWAY if a in "EG" else k.HOME) for a in "EFGH"]
+    s.conditions += won_by(k, "C", first, last, "m_a", "m_h")
     w.drawn(s, first, last)
     s.span("B", "I", last + 1, f"Data: {SOURCE}: scored with the rules on {tab_names.SCORING}.", k.foot)
     s.heights[last + 1] = 15.75
@@ -1044,7 +1075,7 @@ def matchup(w: Workshop) -> None:
         for a, c in ((ya, "C"), (yh, "D")):
             w.cell(f"{a}{r}", f"=IF(ISNUMBER({here}${c}${R6 + 3 + back}),{here}${c}${R6 + 3 + back},NA())")
     s.chart = Chart("Offense: fantasy points per game", f"Lists!${ys}$3:${ys}$12",
-                                      [Series("line", ya, "1F4E79"), Series("line", yh, "C55A11", dash=True, square=True)], (10, R6), (3200400, 2400300))
+                                      [Series("line", ya, palette.AWAY), Series("line", yh, palette.HOME, dash=True, square=True)], (10, R6), (3200400, 2400300))
 
 
 
@@ -1380,7 +1411,7 @@ def props(w: Workshop) -> None:
         w.cell(f"{cv}{r}", f"=IF(p_ok,IF(p_xl-p_xf>={i},INDEX({GAME_CELLS},{x},p_col),NA()),NA())")
         w.cell(f"{cl}{r}", f"=IF(AND(p_ok,p_ls=3),IF(p_xl-p_xf>={i},p_line,NA()),NA())")
     w.cell(f"{ct}3", '=IF(p_ok,"His last "&MIN(10,p_xl-p_xf+1)&" games: "&p_noun&IF(p_ls=3," and your line",""),"His last games")')
-    s.chart = Chart(f"Lists!${ct}$3", f"Lists!${cg}$3:${cg}$12", [Series("bar", cv, "8EA9DB"), Series("line", cl, "C00000", dash=True)], (1, 12), (11982449, 2143125))
+    s.chart = Chart(f"Lists!${ct}$3", f"Lists!${cg}$3:${cg}$12", [Series("bar", cv, palette.SOFT), Series("line", cl, palette.HOME, dash=True)], (1, 12), (11982449, 2070100))
 
 
 def _player(p: str, crit) -> str:
@@ -1388,7 +1419,12 @@ def _player(p: str, crit) -> str:
 
 
 # ---------------------------------------------------------------- Game Bets
+BET_WIDTHS = [1.14, *[13.6] * 5, *[12.3] * 4, *[13.6] * 5, 1.71, *[9] * 4]      # B to F away, G to J between them, K to O home; Q to T hidden
+GOOD_FROM = 10                                               # games without a push, from which a record can be green or red
+
+
 def bets(w: Workshop) -> None:
+    """The four answers people look for, the away team left and the home team right; below them the full tables."""
     k, looks = w.skin, w.looks
     box = tab_names.at(tab_names.BETS) + "$B$4"
     w.let("b_same", f"{tab_names.BETS}: same game as on {tab_names.MATCHUP}", f'{box}="{SAME_GAME}"')
@@ -1418,135 +1454,275 @@ def bets(w: Workshop) -> None:
              f'{pairing}&" · your own pairing on {tab_names.MATCHUP}, so there is no line",{pairing}&" · no longer in the list of coming games"))')
     line2 = (f'IF(b_state=0,"It takes a minute or two.",IF(b_state<3,"Click the yellow box, then the small arrow.",IF(b_state=5,"It has been played, or it was moved. Choose another game.",'
              f'IF(AND(b_state=3,{passed("b_row")}),"{PASSED}",g_upto))))')
-    s = w.screen(tab_names.BETS, line1, line2, "b_state<3,b_state=5")
-    s.put("B3", "1  Choose a game", looks.box_label)
-    s.put("B4", w.picks.bet_game, k.box)
+    s = w.screen(tab_names.BETS, line1, line2, "b_state<3,b_state=5", BET_WIDTHS, "O", "C")
+    s.hidden = range(17, 21)
+    show = lambda text: f'IF(b_ok,{text},"")'
+
+    def bar(row: int, text: str, note: str = '""', top: bool = True) -> None:
+        s.wide("B", "H", row, text, looks.section)
+        s.wide("I", "O", row, note, looks.section_note)
+        s.heights[row] = 21
+
+    def up(row: int) -> None:
+        """Between two sections."""
+        s.span("N", "O", row, UP, k.go)
+        s.link(f"N{row}", tab_names.BETS, "B3", UP)
+        s.heights[row] = 15.75
+
+    def three(row: int, away: str, what: str, home: str, look: str = "big", height: float = 19.5, middle: int = k.what) -> None:
+        """The away team, what the row shows, the home team."""
+        s.wide("B", "F", row, show(away), getattr(k, look + "_away"))
+        s.wide("G", "J", row, what, middle)
+        s.wide("K", "O", row, show(home), getattr(k, look + "_home"))
+        s.heights[row] = height
+
+    s.span("B", "E", 3, "Choose a game", looks.box_label)
+    s.span("B", "E", 4, w.picks.bet_game, k.box)
     s.choice("B4", "l_bets", "Choose a game", f"The game chosen on {tab_names.MATCHUP}, or another one.")
-    s.wide("C", "G", 4, f'IF(b_same,"It starts with the game you chose on {tab_names.MATCHUP}.","To follow {tab_names.MATCHUP} again, choose ""{SAME_GAME}"".")', looks.hint)
-    s.area("K3:N4", "Only this tab changes when you choose another game here.", looks.hint_wrap)
-    s.heights.update({3: 15, 4: 18.75})
-    R1, R2 = 15, 34
-    R3 = R2 + 13
-    w.jumps(s, (("Records", R1), ("Last 10 games", R2), ("Meetings", R3)))
+    s.wide("F", "O", 4, f'IF(b_same,"It starts with the game you chose on {tab_names.MATCHUP}.","To follow {tab_names.MATCHUP} again, choose ""{SAME_GAME}"".")', looks.hint)
+    s.span("F", "O", 3, "Only this tab changes when you choose another game here.", looks.hint)
+    s.heights.update({3: 15, 4: 18.75, 5: 15.75})
+    SPREAD, OVER, LAST, MET = 9, 13, 17, 23
+    MORE = MET + 10
+    R1 = MORE + 6
+    R2 = R1 + 21
+    R3 = R2 + 15
+    s.put("B5", "Jump to", looks.jump_label)
+    for a, text, row in (("C", "Spread", SPREAD), ("D", "Over/under", OVER), ("E", "Last 10", LAST), ("F", "When they met", MET), ("K", "Line, rest, roof", MORE), ("L", "All records", R1), ("M", "Scores", R2), ("N", "All meetings", R3)):
+        s.put(f"{a}5", text, looks.jump)
+        s.link(f"{a}5", tab_names.BETS, f"B{row}", text)
 
-    # ---- 1: records
-    na, nb = w.zone(f"Games with a spread, away team (same rows as {tab_names.BETS})", "Home team")
-    rows = groups("b", "games_ago", bets=True)
-    part = lambda column, value: lambda side, crit, n: f'COUNTIFS({_criteria(side, (*crit, (column, value)))})&" of "&{n}'
+    # ---- the two teams and the line
+    s.wide("B", "F", 6, 'IF(b_ok,UPPER(INDEX(t_label,b_an)),"Away team")', k.away_name)
+    s.wide("G", "J", 6, 'IF(b_ok,IF(b_neutral,"v (neutral site)","at")&CHAR(10)&CHOOSE(b_state-2,' + short_time + ',"your own pairing","not in the list of coming games"),"at")', k.middle)
+    s.wide("K", "O", 6, 'IF(b_ok,UPPER(INDEX(t_label,b_hn)),"Home team")', k.home_name)
+    s.heights[6] = 33
+    of = lambda t: "b_sp" if t == "b_a" else "(0-b_sp)"
+    whole = lambda x: f"{x}=INT({x})"
+    own_spread = lambda t: f'IF(b_sp="","–",{signed(of(t))})'
+    three(7, own_spread("b_a"), '"Spread"', own_spread("b_h"), middle=k.middle)
+    # +3.5: losing by 3 or less; +3: by 2 or less, and by 3 the bet is returned; +1: a tie; +0.5: a tie, too
+    tie = f'IF({whole("b_abs")}," (exactly "&b_abs&": bet returned)","")'
+    beats = lambda t: (f'IF(b_sp="",IF(b_row=0,"only coming games have a line","no spread posted yet"),IF(b_sp=0,"beats it by winning",IF({of(t)}<0,"beats it by winning by "&b_by&" or more",'
+                       f'IF(b_abs<=1,"beats it with a win or a tie","beats it by losing by "&IF({whole("b_abs")},b_abs-1,INT(b_abs))&" or less, or winning"))&{tie}))')
+    over = 'IF(b_tot="",IF(b_row=0,"No over/under","No over/under posted yet"),"Over/under "&b_tot&": over is "&(INT(b_tot)+1)&" or more points"&IF(' + whole("b_tot") + '," (exactly "&b_tot&": bet returned)",""))'
+    three(8, beats("b_a"), show(over), beats("b_h"), "says", 31.5, k.middle)
+
+    # ---- records. Hidden beside them, S and T: 1 green, -1 red, 2 few games
+    base, recent, ten = (("season", "g_base"),), (("games_ago", '"<=5"'),), (("games_ago", '"<=10"'),)
+    place = {"b_a": ("venue", 'IF(b_neutral,"Neutral","Away")'), "b_h": ("venue", 'IF(b_neutral,"Neutral","Home")')}
+    against = {"b_a": (("opponent", "b_h"),), "b_h": (("opponent", "b_a"),)}
+    n_sp = lambda t, crit: n_games(t, crit, "margin_v_spread")
+    said = lambda t, crit, column, word: f'COUNTIFS({_criteria(t, (*crit, (column, chr(34) + word + chr(34))))})'
     totals = (("total_points", NUMBER), ("total_line", NUMBER))
-    went_over = lambda side, crit, n: (f'IF(COUNTIFS({_criteria(side, (*crit, *totals))})=0,"–",COUNTIFS({_criteria(side, (*crit, ("over_under", chr(34) + "over" + chr(34))))})&" of "&'
-                                       f'COUNTIFS({_criteria(side, (*crit, *totals))}))')
-    w.title(s, R1, '"1  Records against the spread and the over/under"')
-    w.pair_heads(s, R1 + 1, "Which games", ("Beat the spread", "Went over", "Result v spread"), "Games\n(left / right team)", "b_a", "b_h")
-    comparison(w, s, R1 + 3, rows, "b_ok", (na, nb), "margin_v_spread",
-               (("C", "cell", part("beat_spread", '"yes"')), ("E", "cell", went_over), ("G", "gap", lambda side, crit, n: f"ROUND(ROUND({average(side, crit, 'margin_v_spread')},9),1)")))
-    marks(w, s, [(R1 + 3, R1 + 2 + len(rows), 0, (0, 0, 0))], (na, nb), (R1 + 11,))
+    n_ou = lambda t, crit: f'COUNTIFS({_criteria(t, (*crit, *totals))})'
+    state = lambda n, yes, no, limit=FEW: (f'IF(b_ok,IF({n}=0,0,IF({n}<{limit},2,IF({yes}+{no}<{GOOD_FROM},0,IF({yes}*10>({yes}+{no})*6,1,IF({yes}*10<({yes}+{no})*4,-1,0))))),0)')
 
-    # ---- 2: last 10 games
-    w.title(s, R2, '"2  Last 10 games of each team"', '"newest first"')
-    s.area(f"B{R2 + 1}:B{R2 + 2}", "Game", k.head)
-    for a, b, number in (("C", "E", "b_an"), ("F", "H", "b_hn")):
-        s.wide(a, b, R2 + 1, f'IF(b_ok,INDEX(t_label,{number}),"")', k.head_split)
-        for i, text in enumerate(("Opponent and score", "Spread, beaten?", "Over/under")):
-            s.put(f"{col_letter(book._col(a) + i)}{R2 + 2}", text, k.team if i else k.team_split)
-    s.heights[R2 + 2] = 30.75
-    for n in range(10):
-        r = R2 + 3 + n
-        s.heights[r] = 15.75
-        s.put(f"B{r}", f"{n + 1} games back" if n else "Latest game", k.row)
-        for a, side in (("C", "b_a"), ("F", "b_h")):
-            x = f"({side}f+{n})"
+    def beaten(row: int, what: str, left: tuple, right: tuple, words: str = "", limit: int = FEW) -> None:
+        cells = []
+        for t, crit, a in (("b_a", left, "S"), ("b_h", right, "T")):
+            n, yes = n_sp(t, crit), said(t, crit, "beat_spread", "yes")
+            s.f(f"{a}{row}", state(n, yes, said(t, crit, "beat_spread", "no"), limit), looks.page)
+            cells.append(f'IF({n}=0,"–",IF({a}{row}=1,"✓ ",IF({a}{row}=-1,"✗ ",""))&{yes}&" of "&{n}&"{words}"&IF({a}{row}=2," (few)",""))')
+        three(row, cells[0], what, cells[1])
+    season = 'IF(g_base<>g_cur,"Last season ("&g_base&")",IF(OR(g_live,g_next=0),"This season","Season "&g_cur))'
+    bar(SPREAD, '"1  Beat the spread"', '"each game against its own spread"')
+    beaten(SPREAD + 1, season, base, base)
+    beaten(SPREAD + 2, 'IF(b_ok,IF(b_neutral,"Both at a neutral site",b_a&" away, "&b_h&" at home"),"In this game\'s setting")', (*base, place["b_a"]), (*base, place["b_h"]))
+    beaten(SPREAD + 3, '"Last 5 games"', recent, recent)
+
+    bar(OVER, '"2  Over or under"', '"both teams\' points together"')
+    scored = lambda t: n_games(t, base, "margin")
+    enough = lambda n: f'IF({n}<{FEW}," (few)","")'
+    day = {t: f'IF({n_ou(t, base)}=0,"–",{said(t, base, "over_under", "over")}&" of "&{n_ou(t, base)}&{enough(n_ou(t, base))})' for t in ("b_a", "b_h")}
+    this = {t: f'IF(OR(b_tot="",{scored(t)}=0),"–",COUNTIFS({_criteria(t, (*base, ("total_points", chr(34) + ">" + chr(34) + "&b_tot")))})&" of "&{scored(t)}&{enough(scored(t))})' for t in ("b_a", "b_h")}
+    mean_total = lambda t: f'IF({scored(t)}=0,"–",{one(average(t, base, "total_points"))})'
+    three(OVER + 1, day["b_a"], '"Went over that day\'s line"', day["b_h"])
+    three(OVER + 2, this["b_a"], 'IF(b_tot="","Went over this game\'s line","Went over "&b_tot&", this game\'s line")', this["b_h"])
+    three(OVER + 3, mean_total("b_a"), '"Average total points"', mean_total("b_h"))
+
+    # ---- the last 10 games as strips
+    bar(LAST, '"3  Last 10 games"', '"newest first, left to right"')
+    beaten(LAST + 1, '"Of the last 10"', ten, ten, " beat the spread")
+    for i in range(10):
+        for t, letters in (("b_a", "BCDEF"), ("b_h", "KLMNO")):
+            x = f"({t}f+{i})"
             g = lambda c: table_cell(c, x)
-            on = lambda text: f'IF(b_ok,IF({x}>{side}l,"–",{text}),"")'
-            b, c = (col_letter(book._col(a) + i) for i in (1, 2))
-            s.f(f"{a}{r}", on(f'IF({g("venue")}="Away","at ","v ")&{g("opponent")}&IF({g("margin")}="",""," "&{g("points_for")}&"–"&{g("points_against")})'), k.cell_split)
-            s.f(f"{b}{r}", on(f'IF({g("spread")}="","no line",{signed(g("spread"))}&IF({g("beat_spread")}="","",", "&{g("beat_spread")}))'), k.cell)
-            s.f(f"{c}{r}", on(f'IF({g("total_line")}="","no line",IF({g("over_under")}="","line",{g("over_under")})&" "&{g("total_line")})'), k.cell)
+            sign = lambda c, up, down: f'IF({g(c)}="{up[0]}","{up[1]} ",IF({g(c)}="{down[0]}","{down[1]} ",IF({g(c)}="push","= ","– ")))'
+            on = lambda text: show(f'IF({x}>{t}l,"",{text})')
+            s.f(f"{letters[i % 5]}{LAST + 2 + i // 5}", on(f'{sign("beat_spread", ("yes", "✓"), ("no", "✗"))}&{g("opponent")}'), k.chip)
+            s.f(f"{letters[i % 5]}{LAST + 4 + i // 5}", on(f'IF({g("total_line")}="","no line",{sign("over_under", ("over", "▲"), ("under", "▼"))}&{g("total_line")})'), k.chip)
+    for r, text in enumerate(("Beat the spread: games 1 to 5", "Beat the spread: games 6 to 10", "Over ▲ under ▼: games 1 to 5", "Over ▲ under ▼: games 6 to 10"), LAST + 2):
+        s.span("G", "J", r, text, k.what)
+        s.heights[r] = 18.75
 
-    # ---- 3: meetings
-    w.title(s, R3, 'IF(b_ok,"3  When "&b_a&" and "&b_h&" met","3  When they met")', '"since "&g_first&", newest first"')
+    # ---- the meetings
+    bar(MET, '"4  When they met"', '"since "&g_first&", newest first"')
     w.let("b_met", "Meetings", f'IF(b_ok,COUNTIF({block("opponent", "b_a")},b_h),0)')
-    s.wide("B", "I", R3 + 1, f'IF(b_ok,IF(b_met=0,"These two teams have not met since "&g_first&".",IF(b_met<{FEW_MEETINGS},"Only "&b_met&IF(b_met=1," meeting"," meetings")&" since "&g_first&" (few): too few to say anything.","")),"")', k.note)
-    s.conditions.append((f"B{R3 + 1}:I{R3 + 1}", f'$B{R3 + 1}<>""', k.NOTE))
-    s.heights[R3 + 1] = 16.5
-    head = R3 + 2
-    for a, text in zip("BCDEFGHI", ('"Date"', '"Winner"', 'IF(b_ok,"Score"&CHAR(10)&b_a&"–"&b_h,"Score")', 'IF(b_ok,b_a&" spread","Spread")', '"Beat the spread"', '"Over/under line"', '"Total points"', '"Over or under"')):
-        s.f(f"{a}{head}", text, k.head)
-    s.heights[head] = 28.5
+    won = lambda x: said("b_a", against["b_a"], "result", x)
+    beaten(MET + 1, show(f'IF(b_met=0,"They have not met since "&g_first,b_a&" won "&{won("W")}&", "&b_h&" "&{won("L")}&IF({won("T")}>0,", tie "&{won("T")},"")&". Over: "&{said("b_a", against["b_a"], "over_under", "over")}&" of "&{n_ou("b_a", against["b_a"])})'),
+           against["b_a"], against["b_h"], " beat the spread", FEW_MEETINGS)
     mr, = w.zone(f"Meetings on {tab_names.BETS}: row in TeamGames")
-    first = head + 1
     for n in range(MEETINGS):
-        r, x = first + n, f"{mr}{3 + n}"
-        s.heights[r] = 15.75
         prev = "b_af-1" if n == 0 else f"{mr}{2 + n}"
         find = f'IFERROR(MATCH(b_h,INDEX(TeamGames[opponent],{prev}+1):INDEX(TeamGames[opponent],b_al),0)+{prev},"")'
-        w.cell(x, f'=IF(b_ok,{find},"")' if n == 0 else f'=IF({prev}="","",IF({prev}>=b_al,"",{find}))')
-        row = f"Lists!${x}"
-        g = lambda c: table_cell(c, row)
-        on = lambda text: f'IF({row}="","",{text})'
-        s.f(f"B{r}", on(f'{day_text(g("gameday"))}&" · "&{game_in("TeamGames", row)}'), k.item)
-        s.f(f"C{r}", on(f'IF({g("margin")}="","no score yet",IF({g("margin")}=0,"Tie",IF({g("margin")}>0,b_a,b_h)&" by "&ABS({g("margin")})))'), k.item_cell)
-        s.f(f"D{r}", on(f'IF({g("margin")}="","–",{g("points_for")}&"–"&{g("points_against")})'), k.item_cell)
-        s.f(f"E{r}", on(f'IF({g("spread")}="","no line",{signed(g("spread"))})'), k.item_cell)
-        s.f(f"F{r}", on(f'IF({g("beat_spread")}="","–",IF({g("beat_spread")}="push","push",IF({g("beat_spread")}="yes",b_a,b_h)))'), k.item_cell)
-        s.f(f"G{r}", on(f'IF({g("total_line")}="","no line",{g("total_line")})'), k.item_cell)
-        s.f(f"H{r}", on(f'IF({g("total_points")}="","–",{g("total_points")})'), k.item_cell)
-        s.f(f"I{r}", on(f'IF({g("over_under")}="","–",{g("over_under")})'), k.item_cell)
-    w.drawn(s, first, first + MEETINGS - 1)
-    end = first + MEETINGS
-    s.span("B", "I", end, f"Playoff games count. Data and lines: {SOURCE}.", k.foot)
-    s.heights[end] = 15.75
+        w.cell(f"{mr}{3 + n}", f'=IF(b_ok,{find},"")' if n == 0 else f'=IF({prev}="","",IF({prev}>=b_al,"",{find}))')
 
-    # ---- the short version
-    w.title(s, 6, '"The short version: history, not advice"', 'IF(has_data,g_when&", unless it says otherwise","")')
-    show = lambda text: f'IF(b_ok,{text},"")'
+    def listed(row: int, cells) -> None:
+        """One row of a table: (first column, last column, formula or text, look)."""
+        for a, b, content, look in cells:
+            s.span(a, b, row, content if content is None or not content.startswith("=") else F(content[1:], None), look)
+    score_head = 'IF(b_ok,"Score"&CHAR(10)&b_a&"–"&b_h,"Score")'
+    listed(MET + 2, [(a, b, x, k.head) for a, b, x in (("B", "C", "Date"), ("D", "E", "Winner"), ("F", "F", "=" + score_head), ("G", "H", "Favorite"), ("I", "J", "Favorite covered?"), ("K", "L", "Beat the spread"), ("M", "M", "Line"), ("N", "N", "Points"), ("O", "O", "Result"))])
+    s.heights[MET + 2] = 28.5
+
+    def meeting(n: int):
+        row = f"Lists!${mr}${3 + n}"
+        g = lambda c: table_cell(c, row)
+        return g, lambda text: f'=IF({row}="","",{text})'
+    first = lambda g: f'IF({g("margin")}="","no score yet",IF({g("margin")}=0,"Tie",IF({g("margin")}>0,b_a,b_h)&" by "&ABS({g("margin")})))'
+    points = lambda g: f'IF({g("margin")}="","–",{g("points_for")}&"–"&{g("points_against")})'
+    beat = lambda g: f'IF({g("beat_spread")}="","–",IF({g("beat_spread")}="push","push",IF({g("beat_spread")}="yes",b_a,b_h)))'
+    for n in range(5):
+        r = MET + 3 + n
+        g, on = meeting(n)
+        s.heights[r] = 16.5
+        sp = g("spread")
+        listed(r, [("B", "C", on(day_text(g("gameday"))), k.cell), ("D", "E", on(first(g)), k.cell), ("F", "F", on(points(g)), k.cell),
+                   ("G", "H", on(f'IF({sp}="","no line",IF({sp}=0,"none",IF({sp}<0,b_a,b_h)&" by "&ABS({sp})))'), k.cell),
+                   ("I", "J", on(f'IF(OR({sp}="",{g("beat_spread")}=""),"–",IF({sp}=0,"no favorite",IF({g("beat_spread")}="push","= push",IF(({sp}<0)=({g("beat_spread")}="yes"),"✓ yes","✗ no"))))'), k.cell),
+                   ("K", "L", on(beat(g)), k.cell), ("M", "M", on(f'IF({g("total_line")}="","no line",{g("total_line")})'), k.cell), ("N", "N", on(f'IF({g("total_points")}="","–",{g("total_points")})'), k.cell),
+                   ("O", "O", on(f'IF({g("over_under")}="","–",IF({g("over_under")}="over","▲ over",IF({g("over_under")}="under","▼ under","= push")))'), k.chip)])
+    s.span("B", "O", MORE - 2, "✓ green: beat the spread.  ✗ red: did not.  A record turns green above 60% or red below 40%, from 10 games on.  ▲ ▼ show direction, not good or bad.  History, not advice.", k.foot)
+    s.heights[MORE - 2] = 15.75
+    up(MORE - 1)
+    f, e = MET + 3, MET + 7
+    signs = lambda ref, a, yes=k.EASY, no=k.HARD: [(ref, f'LEFT({a},1)="✓"', yes), (ref, f'LEFT({a},1)="✗"', no)]
+    for ref in (f"B{LAST + 2}:F{LAST + 3}", f"K{LAST + 2}:O{LAST + 3}", f"I{f}:J{e}"):
+        s.conditions += signs(ref, ("$" if ref[0] == "I" else "") + ref.split(":")[0])
+    s.conditions += won_by(k, "D", f, e, "b_a", "b_h", "E") + is_team(k, "K", f, e, "b_a", "b_h", "L")
+    for r in (*range(SPREAD + 1, SPREAD + 4), LAST + 1, MET + 1):
+        for ref, a in ((f"B{r}:F{r}", "S"), (f"K{r}:O{r}", "T")):
+            s.conditions += [(ref, f"${a}${r}=1", k.EASY), (ref, f"${a}${r}=-1", k.HARD), (ref, f"${a}${r}=2", k.FEW)]
+    for r in (OVER + 1, OVER + 2):
+        s.conditions += [(f"{a}{r}:{b}{r}", f'ISNUMBER(FIND("(few)",${a}${r}))', k.FEW) for a, b in ("BF", "KO")]
+
+    # ---- 5: the line in words, rest and roof, win or lose by the spread
+    bar(MORE, '"5  More about this game"', f'IF(has_data,g_when&", unless it says otherwise","")')
+
+    def short(row: int, height: float, question: str, answer: str, detail: str, basis: str) -> None:
+        for a, b, text, look in (("B", "D", question, k.ask), ("E", "G", answer, k.answer), ("H", "L", detail, k.detail), ("M", "O", basis, k.basis)):
+            s.wide(a, b, row, text, look)
+        s.heights[row] = height
     posted = '"line at the last data update"'
-    w.short(s, 7, 44.25, '"What does the spread mean?"', show(f'IF(b_sp="","No spread",IF(b_sp=0,"No favorite",{spreads}))'),
-            show('IF(b_sp="",IF(b_row=0,"This workbook only has lines for coming games.","No spread was posted yet."),IF(b_sp=0,"The spread is 0: whoever wins, beats it.",b_fav&" is the favorite and beats the spread by winning by "&b_by&" or more."'
-                 '&IF(b_abs=INT(b_abs)," By exactly "&b_abs&", the bet is returned.","")))'), show(f'IF(b_sp="","",{posted})'))
-    w.short(s, 8, 30.75, '"And the over/under?"', show('IF(b_tot="","No over/under",b_tot&"")'),
-            show('IF(b_tot="",IF(b_row=0,"This workbook only has lines for coming games.","No over/under was posted yet."),"Over: both teams together score "&(INT(b_tot)+1)&" or more. Under: "&IF(b_tot=INT(b_tot),b_tot-1,INT(b_tot))&" or fewer."'
-                 '&IF(b_tot=INT(b_tot)," By exactly "&b_tot&", the bet is returned.",""))'), show(f'IF(b_tot="","",{posted})'))
+    short(MORE + 1, 31.5, '"What does the spread mean?"', show(f'IF(b_sp="","No spread",IF(b_sp=0,"No favorite",{spreads}))'),
+          show('IF(b_sp="",IF(b_row=0,"This workbook only has lines for coming games.","No spread was posted yet."),IF(b_sp=0,"The spread is 0: whoever wins, beats it.",b_fav&" is the favorite and beats the spread by winning by "&b_by&" or more."'
+               '&IF(b_abs=INT(b_abs)," By exactly "&b_abs&", the bet is returned.","")))'), show(f'IF(b_sp="","",{posted})'))
+    short(MORE + 2, 31.5, '"And the over/under?"', show('IF(b_tot="","No over/under",b_tot&"")'),
+          show('IF(b_tot="",IF(b_row=0,"This workbook only has lines for coming games.","No over/under was posted yet."),"Over: both teams together score "&(INT(b_tot)+1)&" or more. Under: "&IF(b_tot=INT(b_tot),b_tot-1,INT(b_tot))&" or fewer."'
+               '&IF(b_tot=INT(b_tot)," By exactly "&b_tot&", the bet is returned.",""))'), show(f'IF(b_tot="","",{posted})'))
     rest = {side: f'IF({get(side + "_rest")}="","?",{get(side + "_rest")}-1)' for side in ("away", "home")}
     opener = lambda t: f'COUNTIFS({_criteria(t, (("season", get("season")),))})=0'
     first_game = f'OR({opener("b_a")},{opener("b_h")})'
     roof = get("roof")
     roof_text = f'IF({roof}="outdoors","The game is outdoors.",IF({roof}="dome","The game is indoors.",IF({roof}="closed","The roof is closed.",IF({roof}="open","The roof is open.","Roof open or closed: not known yet."))))'
-    w.short(s, 9, 30.75, '"Rest and roof?"', show(f'IF(b_row=0,"–",IF({first_game},"First game of the season",{rest["away"]}&" and "&{rest["home"]}&" full days off"))'),
-            show(f'IF(b_row=0,"Only known for coming games.",IF({first_game},"",b_a&" "&{rest["away"]}&", "&b_h&" "&{rest["home"]}&". ")&{roof_text})'), show('IF(b_row=0,"","this game")'))
-    base = (("season", "g_base"),)
-    place = {"b_a": ("venue", 'IF(b_neutral,"Neutral","Away")'), "b_h": ("venue", 'IF(b_neutral,"Neutral","Home")')}
-    recent = (("games_ago", '"<=5"'),)
-    n_sp = lambda t, crit: n_games(t, crit, "margin_v_spread")
-    beat = lambda t, crit: f'{t}&" "&IF({n_sp(t, crit)}=0,"–",COUNTIFS({_criteria(t, (*crit, ("beat_spread", chr(34) + "yes" + chr(34))))})&" of "&{n_sp(t, crit)})'
-    both = lambda ca, ch: f'{beat("b_a", ca)}&", "&{beat("b_h", ch)}'
-    few2 = lambda a, b: f'IF(MIN({a},{b})<{FEW}," (few)","")'
-    w.short(s, 10, 30.75, '"How often did they beat the spread?"', show(both(base, base)), show('"Each game is judged by its own spread."'), show(f'g_when&{few2(n_sp("b_a", base), n_sp("b_h", base))}'))
-    va, vh = (*base, place["b_a"]), (*base, place["b_h"])
-    w.short(s, 11, 17.25, 'IF(b_ok,IF(b_neutral,"Both at a neutral site?",b_a&" away, "&b_h&" at home?"),"In this game\'s setting?")', show(both(va, vh)), show('"Beat the spread, in this game\'s setting."'),
-            show(f'g_when&{few2(n_sp("b_a", va), n_sp("b_h", vh))}'))
-    w.short(s, 12, 17.25, '"Lately?"', show(both(recent, recent)), show('"Beat the spread."'), show(f'IF(MIN({n_sp("b_a", recent)},{n_sp("b_h", recent)})<{FEW},"last 5 games (few)","last 5 games each")'))
-    scored = lambda t: n_games(t, base, "margin")
+    short(MORE + 3, 18.75, '"Rest and roof?"', show(f'IF(b_row=0,"–",IF({first_game},"First game of the season",{rest["away"]}&" and "&{rest["home"]}&" full days off"))'),
+          show(f'IF(b_row=0,"Only known for coming games.",IF({first_game},"",b_a&" "&{rest["away"]}&", "&b_h&" "&{rest["home"]}&". ")&{roof_text})'), show('IF(b_row=0,"","this game")'))
     big = lambda t, sign: f'COUNTIFS({_criteria(t, (*base, ("margin", sign)))})'
     pick = lambda a, h: f"IF(b_fav=b_a,{a},{h})"
     wins, losses = pick(big("b_a", '">="&b_by'), big("b_h", '">="&b_by')), pick(big("b_h", '"<="&(0-b_by)'), big("b_a", '"<="&(0-b_by)'))
-    any_opponent = lambda n1, n2: f'g_when&", any opponent"&{few2(n1, n2)}'
-    w.short(s, 13, 30.75, 'IF(b_fav="","How often did they win?","Do they win or lose by "&b_by&" or more?")',
-            show(f'IF(b_fav="",b_a&" won "&{big("b_a", chr(34) + ">0" + chr(34))}&" of "&{scored("b_a")},b_fav&" won by "&b_by&"+ in "&{wins}&" of "&{pick(scored("b_a"), scored("b_h"))})'),
-            show(f'IF(b_fav="",b_h&" won "&{big("b_h", chr(34) + ">0" + chr(34))}&" of "&{scored("b_h")}&".",b_dog&" lost by "&b_by&" or more in "&{losses}&" of "&{pick(scored("b_h"), scored("b_a"))}&".")'),
-            show(any_opponent(scored("b_a"), scored("b_h"))))
-    passes = lambda t: f'COUNTIFS({_criteria(t, (*base, ("total_points", chr(34) + ">" + chr(34) + "&b_tot")))})&" of "&{scored(t)}'
-    mean_total = lambda t: f'IF({scored(t)}=0,"–",{one(average(t, base, "total_points"))})'
-    w.short(s, 14, 17.25, 'IF(b_tot="","How many points in their games?","Do their games pass "&b_tot&"?")',
-            show(f'IF(b_tot="",{mean_total("b_a")}&" and "&{mean_total("b_h")},b_a&" "&{passes("b_a")}&", "&b_h&" "&{passes("b_h")})'),
-            show(f'IF(b_tot="","Average total points of "&b_a&" and "&b_h&" games.","Average total points: "&{mean_total("b_a")}&" and "&{mean_total("b_h")}&".")'),
-            show(any_opponent(scored("b_a"), scored("b_h"))))
-    s.area("K7:N14", "History, not advice. Past results do not predict future ones, and the lines already reflect injuries and starters that these records do not show.\nYour betting app may show other lines today.\n"
-           "Words:\nSpread = the points the favorite must win by.\nOver/under = the line for both teams' points added together.", looks.note)
-    s.area(f"K{R1 + 1}:N{R1 + 14}", 'How to read this\n"4 of 14": in 4 of 14 games the team did better than its spread. A game exactly on the line counts in the 14, but not in the 4.\n'
-           '"Went over": both teams\' points together were higher than that day\'s over/under.\n"Result v spread": +1.8 means 1.8 points better per game than the spread asked for, -6.3 means 6.3 worse.\n'
-           f"Each game is judged by the last line before kickoff.\n(few) = fewer than {FEW} games.\nNo ✓ on this tab: it is only history.", looks.note)
-    s.area(f"K{R2 + 1}:N{R2 + 6}", '"-3.5, no": the team was the favorite by 3.5 points and did not beat the spread.\n"+11.5, yes": it was the underdog by 11.5 and did better.\n"over 40.5": more than 40.5 points were scored.', looks.note)
+    short(MORE + 4, 18.75, 'IF(b_fav="","How often did they win?","Do they win or lose by "&b_by&" or more?")',
+          show(f'IF(b_fav="",b_a&" won "&{big("b_a", chr(34) + ">0" + chr(34))}&" of "&{scored("b_a")},b_fav&" won by "&b_by&"+ in "&{wins}&" of "&{pick(scored("b_a"), scored("b_h"))})'),
+          show(f'IF(b_fav="",b_h&" won "&{big("b_h", chr(34) + ">0" + chr(34))}&" of "&{scored("b_h")}&".",b_dog&" lost by "&b_by&" or more in "&{losses}&" of "&{pick(scored("b_h"), scored("b_a"))}&".")'),
+          show(f'g_when&", any opponent"&IF(MIN({scored("b_a")},{scored("b_h")})<{FEW}," (few)","")'))
+    up(MORE + 5)
+
+    # ---- 6: records. Q and R: games, S and T: green or red
+    na, nb = w.zone(f"Games with a spread, away team (same rows as {tab_names.BETS})", "Home team")
+    bar(R1, '"6  All records"')
+    s.area(f"B{R1 + 1}:D{R1 + 2}", "Which games", k.head)
+    s.area(f"M{R1 + 1}:O{R1 + 2}", "Games\n(left / right team)", k.head_split)
+    PAIRS = (("E", "E", "F", "F", "Beat the spread"), ("G", "H", "I", "J", "Went over"), ("K", "K", "L", "L", "Result v spread"))
+    for a, b, c, d, text in PAIRS:
+        s.span(a, d, R1 + 1, text, k.head)
+        s.wide(a, b, R1 + 2, "b_a", k.away_head)
+        s.wide(c, d, R1 + 2, "b_h", k.home_head)
+    rows = groups("b", "games_ago", bets=True)
+    top, end = R1 + 3, R1 + 2 + len(rows)
+    for r, x in enumerate(rows, top):
+        s.heights[r] = 15.75
+        s.wide("B", "D", r, show(x.label), getattr(k, x.look))
+        for t, crit, n, hidden, mark, cells in (("b_a", x.left, na, "Q", "S", [(p[0], p[1]) for p in PAIRS]), ("b_h", x.right, nb, "R", "T", [(p[2], p[3]) for p in PAIRS])):
+            side = "away" if t == "b_a" else "home"
+            count = f"Lists!${n}{r}"
+            w.cell(f"{n}{r}", f"=IF(b_ok,{n_sp(t, crit)},0)")
+            s.f(f"{hidden}{r}", count, looks.page)
+            yes = said(t, crit, "beat_spread", "yes")
+            s.f(f"{mark}{r}", state(f"{hidden}{r}", yes, said(t, crit, "beat_spread", "no")).replace(",2,", ",2," if x.mark else ",0,"), looks.page)
+            values = (f'{yes}&" of "&{count}', f'IF({n_ou(t, crit)}=0,"–",{said(t, crit, "over_under", "over")}&" of "&{n_ou(t, crit)})', f"ROUND(ROUND({average(t, crit, 'margin_v_spread')},9),1)")
+            for (a, b), value, look in zip(cells, values, ("cell", "cell", "gap")):
+                s.wide(a, b, r, show(f'IF({count}=0,"–",{value})'), getattr(k, f"{look}_{side}"))
+        s.wide("M", "O", r, show(counted(f"Lists!${na}{r}", f"Lists!${nb}{r}", x.mark)), k.cell_split)
+    for a, mark, few_in in (("E", "S", ("E", "G:H", "K")), ("F", "T", ("F", "I:J", "L"))):
+        s.conditions += [(f"{a}{top}:{a}{end}", f"${mark}{top}=1", k.BEATS), (f"{a}{top}:{a}{end}", f"${mark}{top}=-1", k.LOSES)]
+        for c in few_in:
+            c, d = c[0], c[-1]
+            s.conditions.append((f"{c}{top}:{d}{end}", f"${mark}{top}=2", k.FEW))
+    s.conditions.append((f"M{top}:O{end}", f'ISNUMBER(FIND("(few)",$M{top}))', k.FEW))
+    s.span("B", "O", end + 1, '"4 of 14": in 4 of 14 games the team did better than its spread. A game exactly on the line counts in the 14, but not in the 4.  "Went over": both teams\' points together were higher than that day\'s over/under.  '
+           '"Result v spread": +1.8 means 1.8 points better per game than the spread asked for, -6.3 means 6.3 worse.  '
+           f"Each game is judged by the last line before kickoff.  (few) = fewer than {FEW} games.", looks.note)
+    s.heights[end + 1] = 32.25
+    up(end + 2)
+    assert end + 3 == R2
+
+    # ---- 7: last 10 games
+    bar(R2, '"7  Last 10 games of each team, with scores"', '"newest first"')
+    s.wide("B", "F", R2 + 1, show("INDEX(t_label,b_an)"), k.away_head)
+    s.area(f"G{R2 + 1}:J{R2 + 2}", "Game", k.head)
+    s.wide("K", "O", R2 + 1, show("INDEX(t_label,b_hn)"), k.home_head)
+    COLUMNS = {"b_a": (("B", "C"), ("D", "E"), ("F", "F")), "b_h": (("K", "L"), ("M", "N"), ("O", "O"))}
+    for t, columns in COLUMNS.items():
+        for (a, b), text in zip(columns, ("Opponent and score", "Spread, beaten?", "Over/under")):
+            s.span(a, b, R2 + 2, text, k.head)
+    for n in range(10):
+        r = R2 + 3 + n
+        s.heights[r] = 15.75
+        s.span("G", "J", r, f"{n + 1} games back" if n else "Latest game", k.what)
+        for t, columns in COLUMNS.items():
+            x, look = f"({t}f+{n})", k.cell_away if t == "b_a" else k.cell_home
+            g = lambda c: table_cell(c, x)
+            for (a, b), text in zip(columns, (
+                    f'IF({g("venue")}="Away","at ","v ")&{g("opponent")}&IF({g("margin")}="",""," "&{g("points_for")}&"–"&{g("points_against")})',
+                    f'IF({g("spread")}="","no line",{signed(g("spread"))}&IF({g("beat_spread")}="","",", "&{g("beat_spread")}))',
+                    f'IF({g("total_line")}="","no line",IF({g("over_under")}="","line",{g("over_under")})&" "&{g("total_line")})')):
+                s.wide(a, b, r, show(f'IF({x}>{t}l,"–",{text})'), look)
+    s.span("B", "O", R2 + 13, '"-3.5, no": the team was the favorite by 3.5 points and did not beat the spread.  "+11.5, yes": it was the underdog by 11.5 and did better.  "over 40.5": more than 40.5 points were scored.', looks.note)
+    s.heights[R2 + 13] = 18
+    up(R2 + 14)
+
+    # ---- 8: every meeting
+    bar(R3, 'IF(b_ok,"8  Every time "&b_a&" and "&b_h&" met","8  Every meeting")', '"since "&g_first&", newest first"')
+    s.wide("B", "O", R3 + 1, f'IF(b_ok,IF(b_met=0,"These two teams have not met since "&g_first&".",IF(b_met<{FEW_MEETINGS},"Only "&b_met&IF(b_met=1," meeting"," meetings")&" since "&g_first&" (few): too few to say anything.","")),"")', k.note)
+    s.conditions.append((f"B{R3 + 1}:O{R3 + 1}", f'$B{R3 + 1}<>""', k.NOTE))
+    s.heights.update({R3 + 1: 16.5, R3 + 2: 28.5})
+    spans = (("B", "D"), ("E", "E"), ("F", "F"), ("G", "H"), ("I", "J"), ("K", "L"), ("M", "N"), ("O", "O"))
+    listed(R3 + 2, [(a, b, x, k.head) for (a, b), x in zip(spans, ("Date", "Winner", "=" + score_head, '=IF(b_ok,b_a&" spread","Spread")', "Beat the spread", "Over/under line", "Total points", "Over or under"))])
+    top = R3 + 3
+    for n in range(MEETINGS):
+        r = top + n
+        g, on = meeting(n)
+        s.heights[r] = 15.75
+        row = f"Lists!${mr}${3 + n}"
+        texts = (f'{day_text(g("gameday"))}&" · "&{game_in("TeamGames", row)}', first(g), points(g), f'IF({g("spread")}="","no line",{signed(g("spread"))})', beat(g),
+                 f'IF({g("total_line")}="","no line",{g("total_line")})', f'IF({g("total_points")}="","–",{g("total_points")})', f'IF({g("over_under")}="","–",{g("over_under")})')
+        listed(r, [(a, b, on(text), k.item if a == "B" else k.item_cell) for (a, b), text in zip(spans, texts)])
+    end = top + MEETINGS - 1
+    s.conditions += won_by(k, "E", top, end, "b_a", "b_h") + is_team(k, "I", top, end, "b_a", "b_h", "J")
+    w.drawn(s, top, end, ("B{r}:O{r}",))
+    s.span("B", "O", end + 1, "History, not advice. Past results do not predict future ones, and the lines already reflect injuries and starters that these records do not show. Your betting app may show other lines today. Playoff games count.\n"
+           f"Spread = the points the favorite must win by.  Over/under = the line for both teams' points added together.  Data and lines: {SOURCE}.", looks.note)
+    s.heights[end + 1] = 44.25
 
 
 # ---------------------------------------------------------------- Player History
@@ -1715,7 +1891,7 @@ def players(w: Workshop) -> None:
         w.cell(f"{cg}{r}", f'=IF(y_rn>{i},"Wk "&{table_cell("week", x, "PlayerGames")}&" "&{table_cell("opponent", x, "PlayerGames")},"")')
         w.cell(f"{cv}{r}", f"=IF(y_rn>{i},{pts(x)},NA())")
     w.cell(f"{ct}3", '=IF(y_all_ok,"Fantasy points per week, "&y_s&IF(y_wn>y_rn," (regular season)",""),"Fantasy points per week")')
-    s.chart = Chart(f"Lists!${ct}$3", f"Lists!${cg}$3:${cg}$20", [Series("bar", cv, "8EA9DB", label="outEnd", number="0.0")], (1, 10), (11982449, 2143125), legend=False)
+    s.chart = Chart(f"Lists!${ct}$3", f"Lists!${cg}$3:${cg}$20", [Series("bar", cv, palette.SOFT, label="outEnd", number="0.0")], (1, 10), (11982449, 2070100), legend=False)
 
 
 # ---------------------------------------------------------------- Glossary
@@ -1793,7 +1969,7 @@ def drawing_xml(chart: Chart, name: str) -> str:
 def chart_xml(chart: Chart, lists: dict[str, object]) -> str:
     """The chart with the values of its cells, which Protected View and phones may show without calculating."""
     first, last = (int(x) for x in re.findall(r"\$(\d+)", chart.categories))
-    text_size = lambda size, bold=0, color="333333": f'<a:defRPr sz="{size}" b="{bold}"><a:solidFill><a:srgbClr val="{color}"/></a:solidFill><a:latin typeface="Calibri"/></a:defRPr>'
+    text_size = lambda size, bold=0, color=palette.TEXT: f'<a:defRPr sz="{size}" b="{bold}"><a:solidFill><a:srgbClr val="{color.lstrip("#")}"/></a:solidFill><a:latin typeface="Calibri"/></a:defRPr>'
 
     def cells(column: str) -> list[object]:
         return [lists.get(f"{column}{r}") for r in range(first, last + 1)]
@@ -1804,14 +1980,14 @@ def chart_xml(chart: Chart, lists: dict[str, object]) -> str:
     if chart.title.startswith("Lists!"):
         ref = chart.title.replace("Lists!", "").replace("$", "")
         title = (f'<c:tx><c:strRef><c:f>{chart.title}</c:f>{text_cache([lists[ref]])}</c:strRef></c:tx><c:overlay val="0"/>'
-                 f'<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr>{text_size(1200, 1, "1F3864")}</a:pPr><a:endParaRPr lang="en-US"/></a:p></c:txPr>')
+                 f'<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr>{text_size(1200, 1)}</a:pPr><a:endParaRPr lang="en-US"/></a:p></c:txPr>')
     else:
-        run = text_size(1200, 1, "1F3864").replace("defRPr", "rPr").replace("<a:rPr ", '<a:rPr lang="en-US" ')
-        title = f'<c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr>{text_size(1200, 1, "1F3864")}</a:pPr><a:r>{run}<a:t>{escape(chart.title)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/>'
+        run = text_size(1200, 1).replace("defRPr", "rPr").replace("<a:rPr ", '<a:rPr lang="en-US" ')
+        title = f'<c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr>{text_size(1200, 1)}</a:pPr><a:r>{run}<a:t>{escape(chart.title)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/>'
     category_column = re.search(r"\$([A-Z]+)\$", chart.categories)[1]
     drawn = {"bar": "", "line": ""}
     for i, s in enumerate(chart.series):
-        fill = f'<a:solidFill><a:srgbClr val="{s.color}"/></a:solidFill>'
+        fill = f'<a:solidFill><a:srgbClr val="{s.color.lstrip("#")}"/></a:solidFill>'
         values = cells(s.column)
         numbers = "".join(f'<c:pt idx="{n}"><c:v>{book.number_text(v)}</c:v></c:pt>' for n, v in enumerate(values) if isinstance(v, (int, float)))
         head = f'<c:ser><c:idx val="{i}"/><c:order val="{i}"/><c:tx><c:strRef><c:f>Lists!${s.column}$2</c:f>{text_cache([lists[f"{s.column}2"]])}</c:strRef></c:tx>'
@@ -1836,14 +2012,15 @@ def chart_xml(chart: Chart, lists: dict[str, object]) -> str:
     def axis(kind: str, own: str, other: str, side: str, grid: str, tail: str) -> str:
         return (f'<c:{kind}><c:axId val="{own}"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="{side}"/>{grid}<c:numFmt formatCode="General" sourceLinked="0"/>'
                 f'<c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/>{small}<c:crossAx val="{other}"/><c:crosses val="autoZero"/>{tail}</c:{kind}>')
-    grid = '<c:majorGridlines><c:spPr><a:ln w="9525"><a:solidFill><a:srgbClr val="E3E3E3"/></a:solidFill></a:ln></c:spPr></c:majorGridlines>'
+    line, card = palette.GRID.lstrip("#"), palette.CARD.lstrip("#")
+    grid = f'<c:majorGridlines><c:spPr><a:ln w="9525"><a:solidFill><a:srgbClr val="{line}"/></a:solidFill></a:ln></c:spPr></c:majorGridlines>'
     return (f'{XML_DECL}<c:chartSpace xmlns:c="{NS_C}" xmlns:a="{NS_A}" xmlns:r="{NS_REL}"><c:date1904 val="0"/><c:roundedCorners val="0"/><c:chart><c:title>{title}</c:title><c:autoTitleDeleted val="0"/>'
             f'<c:plotArea><c:layout/>{plots}'
             + axis("catAx", "50010001", "50010002", "b", "", '<c:auto val="0"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/>')
             + axis("valAx", "50010002", "50010001", "l", grid, '<c:crossBetween val="between"/>')
             + "</c:plotArea>" + (f'<c:legend><c:legendPos val="b"/><c:overlay val="0"/>{small}</c:legend>' if chart.legend else "")
             + f'<c:plotVisOnly val="0"/><c:dispBlanksAs val="gap"/>{NA_IS_EMPTY}</c:chart>'
-            '<c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln w="9525"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:ln></c:spPr></c:chartSpace>')
+            f'<c:spPr><a:solidFill><a:srgbClr val="{card}"/></a:solidFill><a:ln w="9525"><a:solidFill><a:srgbClr val="{line}"/></a:solidFill></a:ln></c:spPr></c:chartSpace>')
 
 
 # ---------------------------------------------------------------- the values of the formulas

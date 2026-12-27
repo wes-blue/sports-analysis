@@ -36,15 +36,17 @@ from xml.sax.saxutils import escape, quoteattr
 
 from .. import one_screens as screens
 from .. import one_workbook as book
-from .. import tab_names
+from .. import palette, tab_names
 from ..export_xlsx import NS_MAIN, NS_REL, XML_DECL, col_letter
 from .charts import Chart
 
-NAVY, BLUE, BAND, LINE, GROUP, PANEL = "#1D2B4F", "#2F5D9B", "#DCE6F1", "#95B3D7", "#B8CCE4", "#EEF2F8"
-INPUT, INPUT_EDGE = "#FFF6D6", "#C9B458"
-GOOD, BAD = ("#BCE4C6", "#0B4F24"), ("#F8C9C2", "#7A1410")               # fill, text
-LINK, LINK_FILL = "#0B5CAD", "#EEF3FA"
-NOTE, LEAGUE, WARNING, GREY = "#4F5B6B", "#5B6675", "#B42318", "#7A8494"
+# The names are from the first look of these tabs; the colors are in ``palette.py``. BLUE: headings of columns (dark text on a light fill;
+# ``fmt`` turns font_color="white" into the text color of the fill). A chart takes its colors from ``palette`` itself.
+NAVY, BLUE, BAND, LINE, GROUP, PANEL = palette.SECTION, palette.HEAD, palette.ALT, palette.GRID, palette.NEUTRAL, palette.CARD
+INPUT, INPUT_EDGE = palette.INPUT, palette.INPUT_EDGE
+GOOD, BAD = (palette.GOOD, palette.GOOD_TEXT), (palette.BAD, palette.BAD_TEXT)          # fill, text
+LINK, LINK_FILL = palette.LINK, palette.CARD
+NOTE, LEAGUE, WARNING, GREY = palette.QUIET, palette.SECTION, palette.BAD_TEXT, palette.QUIET
 NO_DATA = "No data yet. Click Data > Refresh All."
 # Formula of a note: early in a season the tabs in the other style still use the season before (g_base), these tabs do not
 EARLY = f'IF(g_base<>g_cur,"Until week 5 is in the data, {tab_names.MATCHUP}, {tab_names.PROPS_ONE} and {tab_names.BETS} use the "&g_base&" season. This tab uses "&g_cur&" from week 1 on.","")'
@@ -75,10 +77,10 @@ ordinal = screens.ordinal
 
 
 def band(i: int, end: str = "") -> dict:
-    """The look of row i of a table: every second row tinted, a thin line below, a dark one at the end of a "group" of rows and a
+    """The look of row i of a table: every second row a little darker, a thin line below, a dark one at the end of a "group" of rows and a
     thick one at the end of the "table"."""
     style, color = {"": (1, LINE), "group": (1, NAVY), "table": (2, NAVY)}[end]
-    return {"bottom": style, "bottom_color": color, **({"bg_color": BAND} if i % 2 else {})}
+    return {"bottom": style, "bottom_color": color, "bg_color": BAND if i % 2 else palette.CARD}
 
 
 def number(decimals: int = 1, percent: bool = False, mark: str = "", room: str = "_)") -> str:
@@ -215,7 +217,7 @@ class Shop:
 
 
 def argb(color: str) -> str:
-    return "FF" + {"white": "FFFFFF", "black": "000000"}.get(color, color.lstrip("#")).upper()
+    return "FF" + {"white": palette.SECTION_TEXT[1:], "black": palette.TEXT[1:]}.get(color, color.lstrip("#")).upper()
 
 
 class Page:
@@ -233,7 +235,12 @@ class Page:
 
     # -- cells
     def fmt(self, **options) -> int:
-        return self.shop.look(**options)
+        """A look on the page color, with its text color, unless ``options`` say otherwise. White text only stands on the dark fills,
+        and a white line has the color of the page."""
+        o = {"bg_color": palette.PAGE, "font_color": "black", **options}
+        if o["font_color"] in ("white", "black"):
+            o["font_color"] = palette.on(o["bg_color"])
+        return self.shop.look(**{k: palette.PAGE if k.endswith("_color") and k not in ("font_color", "bg_color") and v == "white" else v for k, v in o.items()})
 
     @property
     def note(self) -> int:
@@ -263,7 +270,7 @@ class Page:
         self.links_at = links_at
         about = tab_names.QUESTIONS.get(self.tab.name, ("",))[0]
         for c in range(1, wide + 1):
-            self.write(0, c, book.Title(self.tab.name, f"    {about}", ("FFFFFFFF", 11)) if c == 1 else None, self.fmt(bg_color=NAVY, font_color="white", bold=True, font_size=18, valign="vcenter"))
+            self.write(0, c, book.Title(self.tab.name, f"    {about}", (palette.argb(palette.SECTION_TEXT), 11)) if c == 1 else None, self.fmt(bg_color=NAVY, font_color="white", bold=True, font_size=18, valign="vcenter"))
 
     def navigation(self) -> None:
         """The way back to Home and to the other tabs of the group, in row 2. Each link gets as many cells as its text needs."""
@@ -353,7 +360,7 @@ class Page:
         """Grey and slanted: too few games. Call it before other marks, which it goes before."""
         self.rule(where, criteria, font_color=GREY, italic=True, bold=False)
 
-    def scale(self, where: tuple[int, int, int, int], low: str = "#FFFFFF", high: str = "#8DB4E2") -> None:
+    def scale(self, where: tuple[int, int, int, int], low: str = palette.CARD, high: str = palette.SOFT) -> None:
         """The higher the number, the darker the cell. It counts after all rules."""
         self.scales.append((f"{cell(where[0], where[1])}:{cell(where[2], where[3])}", argb(low), argb(high)))
 
@@ -369,7 +376,12 @@ class Page:
             height, hidden = self.rows.get(r - 1, (None, False))
             rows += (f'<row r="{r}"' + (f' ht="{height:g}" customHeight="1"' if height else "") + ' hidden="1"' * hidden + ">"
                      + "".join(g._cell(f"{col_letter(c)}{r}", *g.cells[r][c]) for c in sorted(g.cells.get(r, {}))) + "</row>")
-        cols = "".join(f'<col min="{c + 1}" max="{c + 1}" width="{int(w * 7 + 5) / 7:.5g}"' + ' hidden="1"' * hidden + ' customWidth="1"/>' for c, (w, hidden) in sorted(self.columns.items()))
+        page, cols, c = self.fmt(), "", 0                 # the page color also right of and below the content
+        for at, (w, hidden) in sorted(self.columns.items()):
+            cols += f'<col min="{c + 1}" max="{at}" width="9.140625" style="{page}"/>' if at > c else ""
+            cols += f'<col min="{at + 1}" max="{at + 1}" width="{int(w * 7 + 5) / 7:.5g}" style="{page}"' + ' hidden="1"' * hidden + ' customWidth="1"/>'
+            c = at + 1
+        cols += f'<col min="{c + 1}" max="{book.LAST_COLUMN}" width="9.140625" style="{page}"/>'
         view = f'<selection activeCell="{self.active}" sqref="{self.active}"/>'
         if down or across:
             pane = "bottomRight" if down and across else "bottomLeft" if down else "topRight"
@@ -382,7 +394,7 @@ class Page:
         links = "".join(f'<hyperlink ref="{ref}" location={quoteattr(target)} display={quoteattr(text)}/>' for ref, target, text in g.links)
         return (f'{XML_DECL}<worksheet xmlns="{NS_MAIN}" xmlns:r="{NS_REL}"><sheetPr><tabColor rgb="{tab_names.color(self.tab.name)}"/><pageSetUpPr fitToPage="1"/></sheetPr>'
                 f'<sheetViews><sheetView showGridLines="0" workbookViewId="0">{view}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>'
-                + (f"<cols>{cols}</cols>" if cols else "") + f'<sheetData>{rows}</sheetData><sheetProtection sheet="1" objects="1" scenarios="1" formatColumns="0" formatRows="0"/>'
+                + f'<cols>{cols}</cols><sheetData>{rows}</sheetData><sheetProtection sheet="1" objects="1" scenarios="1" formatColumns="0" formatRows="0"/>'
                 + (f'<mergeCells count="{len(g.merges)}">' + "".join(f'<mergeCell ref="{m}"/>' for m in g.merges) + "</mergeCells>" if g.merges else "")
                 + conditions + (f'<dataValidations count="{len(g.validations)}">{"".join(g.validations)}</dataValidations>' if g.validations else "")
                 + (f"<hyperlinks>{links}</hyperlinks>" if links else "")

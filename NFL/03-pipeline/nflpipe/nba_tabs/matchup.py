@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from .. import tab_names
+from .. import palette, tab_names
 from ..one_screens import NUMBER, ordinal
-from .shared import (BLUE, EARLY, FEW, GREY, GROUP, LEAGUE, LINE, NAVY, NOTE, PANEL, TEAMS, Column, Page, Tab, area, band, cell, number, span)
+from .shared import (EARLY, FEW, GREY, GROUP, LEAGUE, LINE, NAVY, NOTE, PANEL, TEAMS, Column, Page, Tab, area, band, cell, number, span)
 
 # Totals of one team, added up from the games of its players or of the players against it: (key, column of PlayerGames)
 OWN = [("yards_p", "passing_yards"), ("att", "attempts"), ("cmp", "completions"), ("td_p", "passing_tds"), ("int", "passing_interceptions"),
@@ -70,8 +70,8 @@ GOOD_FOR_DEFENSE = "passing_interceptions"               # allowed often is bad 
 
 EVEN = 3                                                 # fewer places than this between the teams: even
 STEPS = (EVEN, 8, 15, 22)                                # places at which the bar gets its 1st, 2nd, 3rd and 4th cell
-AWAY, AWAY_PALE, AWAY_TEXT = BLUE, "#C9D9EE", "#1D3F6E"
-HOME, HOME_PALE, HOME_TEXT = "#B45309", "#F6D9BF", "#7A3706"
+AWAY, AWAY_PALE = palette.AWAY, palette.AWAY_TINT
+HOME, HOME_PALE = palette.HOME, palette.HOME_TINT
 # Away team, statistic, home team: the statistic is in the middle, and the columns mirror each other
 MID, GAP, LAST = 7, 17, 16                               # GAP is hidden: how many places better the away team is
 TOP = 11                                                 # first row of the first view
@@ -228,9 +228,9 @@ def _names(page: Page, row: int, top: int, end: int) -> None:
         page.set_row(row + i, height)
     away = (f'COUNTIF({gaps},">={EVEN}")', f"MAX({gaps})", 5, 9)
     home = (f'COUNTIF({gaps},"<=-{EVEN}")', f"MIN({gaps})", 9, 5)
-    for first, side, dark, pale, text, (count, biggest, own, other) in ((1, "a", AWAY, AWAY_PALE, AWAY_TEXT, away), (MID + 1, "h", HOME, HOME_PALE, HOME_TEXT, home)):
+    for first, side, dark, pale, (count, biggest, own, other) in ((1, "a", AWAY, AWAY_PALE, away), (MID + 1, "h", HOME, HOME_PALE, home)):
         _bar(page, row, first, first + 5, f"=nbm_{side}name", dark, font_size=16)
-        _bar(page, row + 1, first, first + 5, f'=IF(COUNT({gaps})=0,"",{count})', pale, below=1, font_size=24, font_color=text)
+        _bar(page, row + 1, first, first + 5, f'=IF(COUNT({gaps})=0,"",{count})', pale, below=1, font_size=24, font_color=dark)
         at = f"MATCH({biggest},{gaps},0)"
         label, ranks, others = (f"INDEX({area(top, c, end, c)},{at})" for c in (MID, own, other))
         _bar(page, row + 3, first, first + 5, f'=IF(COUNT({gaps})=0,"",IF({count}=0,"none",{label}&", "&{ordinal(ranks)}&" against "&{ordinal(others)}))', pale, bold=False, font_color="black")
@@ -239,6 +239,11 @@ def _names(page: Page, row: int, top: int, end: int) -> None:
     _bar(page, row + 1, MID, MID, f'=IF(COUNT({gaps})=0,"","edges out of "&COUNT({gaps})&"  ("&COUNT({gaps})-{away[0]}-{home[0]}&" even)")', **middle)
     _bar(page, row + 2, MID, MID, '=IF(nbm_own,"Your own pick",IF(nbm_row=0,"",INDEX(Upcoming[kickoff],nbm_row)&IF(INDEX(Upcoming[gametime],nbm_row)="",""," ET")))', **middle)
     _bar(page, row + 3, MID, MID, "◄  biggest edge  ►", **middle)
+
+
+def _side(c: int) -> dict:
+    """The tint of the team that column c belongs to."""
+    return {"bg_color": AWAY_PALE} if c < MID else {"bg_color": HOME_PALE} if c < 14 and c > MID else {}
 
 
 def _group(page: Page, row: int, text: str, first: int, last: int) -> None:
@@ -274,7 +279,7 @@ def _edges(page: Page, top: int, detail: dict[str, int]) -> None:
         nonlocal row, i
         for c in range(1, 14):
             content, look = cells.get(c, (None, {}))
-            page.write(row, c, content, page.fmt(**{"align": "center", **band(i), **look}))
+            page.write(row, c, content, page.fmt(**{"align": "center", **band(i), **_side(c), **look}))
         row, i = row + 1, i + 1
 
     for group, keys in EDGES:
@@ -301,7 +306,7 @@ def _edges(page: Page, top: int, detail: dict[str, int]) -> None:
     end = row - 1
     for step, places in enumerate(STEPS):
         for c, test, color in ((4 - step, f">={places}", AWAY), (10 + step, f"<=-{places}", HOME)):
-            page.rule((top, c, end, c), f"=AND(ISNUMBER($R{top + 1}),$R{top + 1}{test})", bg_color=color, font_color="#FFFFFF", bold=True, bottom=1, bottom_color="#FFFFFF")
+            page.rule((top, c, end, c), f"=AND(ISNUMBER($R{top + 1}),$R{top + 1}{test})", bg_color=color, font_color=palette.on(color), bold=True, bottom=1, bottom_color=palette.CARD)
     for c in (4, 10):
         page.rule((top, c, end, c), f'={cell(top, c)}="even"', font_color=NOTE, italic=True)
     for c, n in ((5, "nbm_na"), (9, "nbm_nh")):
@@ -346,11 +351,11 @@ def _detail(page: Page, row: int, rows: dict[str, int], values: dict[str, Column
             page.write(r, MID, label, page.fmt(align="center", **band(i)))
             for side, columns, _, _ in SIDES:
                 n = f"nbm_{side}t"
-                page.write(r, columns["value"], f'=IF(nbm_ok,{values[key].pick(n)},"")', page.fmt(**look, bold=True))
-                page.write(r, columns["rank"], f'=IF(nbm_ok,{ranks[key].pick(n)},"")', page.fmt(**{**look, "num_format": "0"}))
+                page.write(r, columns["value"], f'=IF(nbm_ok,{values[key].pick(n)},"")', page.fmt(**{**look, **_side(columns["value"])}, bold=True))
+                page.write(r, columns["rank"], f'=IF(nbm_ok,{ranks[key].pick(n)},"")', page.fmt(**{**look, **_side(columns["rank"]), "num_format": "0"}))
                 for split in ("last5", "place"):
                     of = totals[side, split]
-                    page.write(r, columns[split], f'=IF({of[below]}=0,"",ROUND(({"+".join(of[x] for x in above)})/{of[below]},9))', page.fmt(**look))
+                    page.write(r, columns[split], f'=IF({of[below]}=0,"",ROUND(({"+".join(of[x] for x in above)})/{of[below]},9))', page.fmt(**{**look, **_side(columns[split])}))
             page.write(r, 12, f'=IF(nbm_ok,{values[key].at(3 + TEAMS)},"")', page.fmt(**look))
             i += 1
     for group, keys in DETAIL:                           # the style has no colors
@@ -389,10 +394,10 @@ def _positions(page: Page, row: int) -> None:
             get = lambda column, at: f'=IF({at}=0,"",INDEX(DefenseRanks[{column}],{at}))'
             for side, columns, _, _ in SIDES:
                 all_games = places[side, "value"].at(3 + n)
-                page.write(r, columns["value"], get(measure, all_games), page.fmt(**look, bold=True))
-                page.write(r, columns["rank"], get(measure + "_rank", all_games), page.fmt(**{**look, "num_format": "0"}))
+                page.write(r, columns["value"], get(measure, all_games), page.fmt(**{**look, **_side(columns["value"])}, bold=True))
+                page.write(r, columns["rank"], get(measure + "_rank", all_games), page.fmt(**{**look, **_side(columns["rank"]), "num_format": "0"}))
                 for split in ("last5", "place"):
-                    page.write(r, columns[split], get(measure, places[side, split].at(3 + n)), page.fmt(**look))
+                    page.write(r, columns[split], get(measure, places[side, split].at(3 + n)), page.fmt(**{**look, **_side(columns[split])}))
             either = f'MAX({places["a", "value"].at(3 + n)},{places["h", "value"].at(3 + n)})'
             page.write(r, 12, get(measure + "_league", either), page.fmt(**look))
             for c in (LEFT["rank"], RIGHT["rank"]):

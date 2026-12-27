@@ -12,7 +12,7 @@ every lineup and must agree.
 
 from __future__ import annotations
 
-from .. import tab_names
+from .. import palette, tab_names
 from .shared import (BAND, BLUE, FEW, GROUP, INPUT, INPUT_EDGE, LINE, NAVY, NOTE, NUMBER, PANEL, SHARED, TEAMS, TYPE_A_NAME, WARNING, Column, Page, Tab, area, band,
                      cell, number, span)
 
@@ -400,7 +400,7 @@ def _inputs(page: Page, s: Sheet) -> None:
     _bar(page, SCORING - 1, NAME, CHECK, "Scoring", BLUE)
     page.write(SCORING, NAME, f"All points follow {tab_names.SCORING}.", bold)
     text = f"Change the points in {tab_names.SCORING}  →"
-    page.write(SCORING + 1, NAME, text, page.fmt(font_color=BLUE, underline=True, bold=True))
+    page.write(SCORING + 1, NAME, text, page.fmt(font_color=palette.LINK, underline=True, bold=True))
     page.grid.link(cell(SCORING + 1, NAME), tab_names.SCORING, "B4", text)
 
     _header(page, GONE - 1, ["Not available", "taken by other teams", None, None], NAME, 1, (NAME, POS))
@@ -434,11 +434,11 @@ def _summary(page: Page, s: Sheet) -> None:
 
 
 def _week_heads(page: Page, row: int) -> None:
-    """The weeks looked at. Unused columns stay white."""
+    """The weeks looked at. Unused columns keep the color of the page."""
     for j in range(SHOWN):
         for i, content in enumerate(('"Week"', f"nbf_w{j + 1}")):
             page.write(row + i, D1 + j, f'=IF(nbf_w{j + 1}>0,{content},"")', page.fmt(bold=True, align="center"))
-    page.rule((row, D1, row + 1, LAST), f'={cell(row, D1, row_abs=True)}<>""', bg_color=BLUE, font_color="white")
+    page.rule((row, D1, row + 1, LAST), f'={cell(row, D1, row_abs=True)}<>""', bg_color=BLUE, font_color=palette.on(BLUE))
 
 
 def _bands(page: Page, top: int, rows: int, head: int) -> None:
@@ -448,7 +448,7 @@ def _bands(page: Page, top: int, rows: int, head: int) -> None:
         page.write(top + i, 0, i % 2)
     where = (top, D1, top + rows - 1, LAST)
     page.rule(where, f"=AND({used},{cell(top, 0, col_abs=True)}=1)", bg_color=BAND, bottom=1, bottom_color=LINE)
-    page.rule(where, f"={used}", bottom=1, bottom_color=LINE)
+    page.rule(where, f"={used}", bg_color=palette.CARD, bottom=1, bottom_color=LINE)
 
 
 def _grey(page: Page, top: int, rows: int, first: int, last: int, games) -> None:

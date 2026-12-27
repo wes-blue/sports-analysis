@@ -7,7 +7,7 @@ a new entry works out one row and the detail.
 
 from __future__ import annotations
 
-from .. import tab_names
+from .. import palette, tab_names
 from ..one_screens import BESIDE, CAREER, CODES, NUMBER, POSITIONS, STATS, STATS_OF, TEAMS as TEAM_LABELS
 from .charts import Chart, Series
 from .shared import (BLUE, EARLY, FEW, GREY, GROUP, LINE, NAVY, NOTE, TEAMS, TYPE_A_NAME, WARNING, Column, Page, Tab, area, band, cell, number, span)
@@ -252,7 +252,7 @@ def _of_card(row: dict, key: str) -> str:
 
 # ---------------------------------------------------------------- the list
 def _head(page: Page, row: int, c: int, text, last: int | None = None, color: str = BLUE, below: int = 0, **more) -> None:
-    look = {"bg_color": color, "font_color": "white", "bold": True, "align": "center", "valign": "vcenter", "text_wrap": True, **({"left": 1, "left_color": "#FFFFFF"} if c > 1 else {}), **more}
+    look = {"bg_color": color, "font_color": "white", "bold": True, "align": "center", "valign": "vcenter", "text_wrap": True, **({"left": 1, "left_color": "white"} if c > 1 else {}), **more}
     page.write(row, c, text, page.fmt(**look), last, below)
 
 
@@ -303,7 +303,7 @@ def _list_rows(page: Page, row: dict) -> None:
             page.write(r, c, formula)
 
     here = lambda c: "$" + cell(FIRST, c)
-    page.rule((FIRST, 1, LAST, 1), f"=$B{FIRST + 1}=nbp_row", bg_color=NAVY, font_color="#FFFFFF", bold=True)        # the row in detail
+    page.rule((FIRST, 1, LAST, 1), f"=$B{FIRST + 1}=nbp_row", bg_color=NAVY, font_color=palette.on(NAVY), bold=True)        # the row in detail
     page.rule((FIRST, NEXT, LAST, NEXT + 1), f"={here(FLAG)}=1", bold=True, font_color=WARNING)
     for word in ("Home", "Away", "Neutral"):             # first with grey: some programs use only the first rule that fits
         for less, grey in ((f",{here(N_PLACE)}<{FEW}", {"font_color": GREY, "italic": True}), ("", {})):
@@ -432,9 +432,9 @@ def _chart(page: Page, first: int, last: int) -> None:
     shown = f'[=0]"";[={zero}]"0";General'
     pixels = sum(int(w * 7 + 0.5) + 5 for w in WIDTHS[NEXT:REACHED])
     page.chart(first, NEXT + 1, Chart(f'={names["nbp_ctitle"]}', [
-        Series("bar", "Reached", label.area, high.area, BLUE, edge=BLUE, numbers=shown, numbers_color="FFFFFF"),
-        Series("bar", f'={names["nbp_cbelow"]}', label.area, low.area, "#B9CCE6", edge=BLUE, numbers=shown, numbers_color="000000"),
-        Series("line", "Your number", label.area, mine.area, "#C2570C")],
+        Series("bar", "Reached", label.area, high.area, palette.AWAY, edge=palette.AWAY, numbers=shown, numbers_color=palette.on(palette.AWAY)),
+        Series("bar", f'={names["nbp_cbelow"]}', label.area, low.area, palette.AWAY_TINT, edge=palette.AWAY, numbers=shown, numbers_color=palette.on(palette.AWAY_TINT)),
+        Series("line", "Your number", label.area, mine.area, palette.HOME)],
         (pixels - 20, 20 * (last - first + 1) + 12), "The latest games of the player as bars, and your number as a line", turned=True, overlap=100, offset=(10, 0)))
 
 

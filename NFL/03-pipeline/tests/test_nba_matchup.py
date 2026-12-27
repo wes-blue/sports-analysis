@@ -75,7 +75,7 @@ def plain(xml: str, strings: list[str], added: set[str]) -> str:
     """A sheet with its texts in place of their numbers, and without the links to the tabs ``added``: in row 1, and on Home."""
     xml = re.sub(r't="s"><v>(\d+)</v>', lambda m: f't="s"><v>{strings[int(m[1])]}</v>', xml)
     gone = {ref for ref, tab in re.findall(r'<hyperlink ref="([A-Z]+\d+)" location="\'([^\']+)\'![^>]*>', xml) if tab in added}
-    nav = {f"{a}1" for a in "CDEFGHIKLMNRSTU"}
+    nav = {f"{a}1" for a in "CDEFGHIJKLMNORSTUV"}
     rows = {ref[1:] for ref in gone - nav}                                   # on Home: the button in B, the question in C to I
     xml = re.sub(r'<hyperlink ref="([A-Z]+\d+)"[^>]*>', lambda m: "" if m[1] in gone else m[0], xml)
     xml = re.sub(r'<mergeCell ref="C(\d+):I(\d+)"/>', lambda m: "" if m[1] in rows else m[0], xml)
@@ -101,7 +101,7 @@ def test_every_present_part_is_the_same_with_and_without_the_new_tabs(files):
     # These numbers mean the same: old styles and formats come first, in the same order
     for tag in ("numFmts", "fonts", "fills", "borders", "cellXfs", "dxfs"):
         inside = [re.search(rf"<{tag}\b[^>]*>(.*)</{tag}>", text(parts, "xl/styles.xml"), re.S)[1] for parts in (old, new)]
-        assert inside[1].startswith(inside[0]) and (len(inside[1]) > len(inside[0]) or tag == "numFmts"), tag
+        assert inside[1].startswith(inside[0]) and (len(inside[1]) > len(inside[0]) or tag in ("numFmts", "fills")), tag             # all tabs share the fills of palette.py
     # Tabs: the present ones keep their order, all stand in the order of tab_names, the hidden ones last; no tab lost its hidden state
     tabs = [re.findall(r'<sheet name="([^"]+)" sheetId="(\d+)"( state="hidden")? r:id="rId(\d+)"/>', text(parts, "xl/workbook.xml")) for parts in (old, new)]
     assert [t for t in tabs[1] if t in tabs[0]] == tabs[0]

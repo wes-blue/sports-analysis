@@ -7,11 +7,12 @@ from dataclasses import dataclass
 from xml.sax.saxutils import escape, quoteattr
 
 from .. import one_workbook as book
+from .. import palette
 from ..export_xlsx import NS_REL, XML_DECL
 from ..one_screens import NA_IS_EMPTY, NS_A, NS_C, NS_XDR, shown
 
 EMU = 9525                                               # per pixel
-GRID, EDGE = "E5E7EB", "95B3D7"
+GRID, EDGE, INK = palette.GRID, palette.GRID, palette.TEXT
 
 
 @dataclass(frozen=True)
@@ -28,7 +29,7 @@ class Series:
     marker: str = "none"                                 # circle, square, triangle
     size: int = 6
     numbers: str = ""                                    # number format of the values written into a bar; empty: none
-    numbers_color: str = "FFFFFF"
+    numbers_color: str = palette.SECTION_TEXT
     second: bool = False                                 # on the axis at the right
 
 
@@ -50,7 +51,7 @@ class Chart:
     plot: tuple[float, float, float, float] | None = None                    # place of the drawing area: left, top, width, height, as parts of the chart
     x_step: float = 0                                    # for "points": distance of the vertical lines, which it also draws
     second_format: str = ""                              # number format of the axis at the right, if it differs
-    second_color: str = "000000"
+    second_color: str = palette.TEXT
     end: tuple[int, int] | None = None                   # row and column (from 0) before which the chart ends, so that it fits the cells in every program; replaces ``size``
 
 
@@ -58,11 +59,11 @@ def _color(c: str) -> str:
     return f'<a:solidFill><a:srgbClr val="{c.lstrip("#")}"/></a:solidFill>'
 
 
-def _text(size: float, bold: bool = False, color: str = "000000", tag: str = "a:defRPr", more: str = "") -> str:
+def _text(size: float, bold: bool = False, color: str = INK, tag: str = "a:defRPr", more: str = "") -> str:
     return f'<{tag}{more} sz="{int(size * 100)}" b="{int(bold)}">{_color(color)}<a:latin typeface="Calibri"/></{tag}>'
 
 
-def _look(size: float, bold: bool = False, color: str = "000000", turn: str = "") -> str:
+def _look(size: float, bold: bool = False, color: str = INK, turn: str = "") -> str:
     return f'<c:txPr><a:bodyPr{turn}/><a:lstStyle/><a:p><a:pPr>{_text(size, bold, color)}</a:pPr><a:endParaRPr lang="en-US"/></a:p></c:txPr>'
 
 
@@ -110,7 +111,7 @@ def chart_xml(chart: Chart, values: dict[str, dict[str, object]]) -> str:
     plots, axes = "", ""
     grid = f'<c:majorGridlines><c:spPr><a:ln w="9525">{_color(GRID)}</a:ln></c:spPr></c:majorGridlines>'
 
-    def axis(kind: str, own: int, other: int, side: str, lines: str, number: str, tail: str, delete: int = 0, scale: str = "", labels: str = "low", crosses: str = "autoZero", turn: str = "", line: str = "9AA5B4", color: str = "000000") -> str:
+    def axis(kind: str, own: int, other: int, side: str, lines: str, number: str, tail: str, delete: int = 0, scale: str = "", labels: str = "low", crosses: str = "autoZero", turn: str = "", line: str = palette.QUIET, color: str = INK) -> str:
         edge = f"<a:ln w=\"9525\">{_color(line)}</a:ln>" if line else "<a:ln><a:noFill/></a:ln>"
         return (f'<c:{kind}><c:axId val="{own}"/><c:scaling><c:orientation val="minMax"/>{scale}</c:scaling><c:delete val="{delete}"/><c:axPos val="{side}"/>{lines}<c:numFmt formatCode={quoteattr(number)} sourceLinked="0"/>'
                 f'<c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="{labels}"/><c:spPr>{edge}</c:spPr>{_look(9, color=color.lstrip("#"), turn=turn)}<c:crossAx val="{other}"/><c:crosses val="{crosses}"/>{tail}</c:{kind}>')
@@ -151,7 +152,7 @@ def chart_xml(chart: Chart, values: dict[str, dict[str, object]]) -> str:
     legend = "".join(f'<c:legendEntry><c:idx val="{i}"/><c:delete val="1"/></c:legendEntry>' for i in chart.hidden)
     return (f'{XML_DECL}<c:chartSpace xmlns:c="{NS_C}" xmlns:a="{NS_A}" xmlns:r="{NS_REL}"><c:date1904 val="0"/><c:roundedCorners val="0"/><c:chart>{title}<c:plotArea>{place}{plots}{axes}</c:plotArea>'
             + (f'<c:legend><c:legendPos val="b"/>{legend}<c:overlay val="0"/>{_look(10)}</c:legend>' if chart.legend else "")
-            + f'<c:plotVisOnly val="0"/><c:dispBlanksAs val="gap"/>{NA_IS_EMPTY}</c:chart><c:spPr>{_color("FFFFFF")}<a:ln w="9525">{_color(EDGE)}</a:ln></c:spPr></c:chartSpace>')
+            + f'<c:plotVisOnly val="0"/><c:dispBlanksAs val="gap"/>{NA_IS_EMPTY}</c:chart><c:spPr>{_color(palette.CARD)}<a:ln w="9525">{_color(EDGE)}</a:ln></c:spPr></c:chartSpace>')
 
 
 def drawing_xml(charts: list[tuple[int, int, Chart]]) -> str:

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from .. import tab_names
+from .. import palette, tab_names
 from ..one_screens import GAME_CELLS, NUMBER, POSITIONS, lit
 from .charts import Chart, Series
 from .player import ORDER, PLURALS
@@ -21,7 +21,7 @@ CHART, CHART_ROWS = MESSAGE + 1, 14                      # the last of these row
 TABLE = CHART + CHART_ROWS + 2                           # header of the seasons; the row above it is hidden and has them as numbers
 SEASONS, FIRST = 10, 3
 LAST = FIRST + SEASONS - 1
-LINES = (("●", BLUE, "circle"), ("■", "#C2570C", "square"), ("▲", "#1B8A5A", "triangle"))
+LINES = (("●", palette.AWAY, "circle"), ("■", palette.HOME, "square"), ("▲", palette.THIRD, "triangle"))
 SECOND, REFERENCE = len(LINES) + 1, len(LINES) + 2       # rows of the table, counted from its header
 PLAYED = REFERENCE + 1                                   # the first of the rows with the number of games
 END = REFERENCE + len(LINES)
@@ -30,7 +30,7 @@ GAME_CHART, GAME_CHART_ROWS = GAMES + 2, 14
 MONTH_TABLE = GAME_CHART + GAME_CHART_ROWS + 3
 MONTHS = ((9, "September"), (10, "October"), (11, "November"), (12, "December"), (1, "January"), (2, "February"))
 WIDTHS, SEASON_WIDTH, MARGIN = (3.5, 25), 12.4, 11       # the margin leaves room for the right-hand axis
-GREY_LINE, NUMBER_LINE = "#5B6675", "#C2570C"
+GREY_LINE, NUMBER_LINE = palette.QUIET, palette.HOME
 ROOM = 250                                               # games of one player, D/ST or team; the most so far are 185
 SHOWN = 50                                               # games in the second chart: about three seasons
 ROLLING = (3, 5, 10)
@@ -343,7 +343,7 @@ def _seasons(page: Page, games: dict) -> None:
         page.write(r, 1, f'=IF({known},"{symbol}","")', page.fmt(font_color=color, bold=True, align="center", **look))
         page.write(r, 2, f'=IF({known},{name},"{without}")', page.fmt(font_color=NOTE, **look))
         page.write(r, LAST + 1, None, page.fmt(**look))
-    page.rule((TABLE + 1, 2, TABLE + REFERENCE, 2), f'={cell(TABLE + 1, 1, col_abs=True)}<>""', bold=True, font_color="#000000")
+    page.rule((TABLE + 1, 2, TABLE + REFERENCE, 2), f'={cell(TABLE + 1, 1, col_abs=True)}<>""', bold=True, font_color=palette.TEXT)
 
     # Teams with a game: for the average total of a season. It does not depend on the yellow cells above
     teams = []
@@ -397,7 +397,7 @@ def _season_chart(page: Page) -> None:
     # A missing season must be #N/A, or the line would drop to zero
     line = lambda r, first="NA()": page.column(f"Chart: row {r}", [f'=IF({tab(TABLE + r, i)}="",{first if i == 0 else "NA()"},{tab(TABLE + r, i)})' for i in range(SEASONS)]).area
     name = lambda r: f"='{page.tab.name}'!{cell(TABLE + r, 2, True, True)}"
-    series = [Series("points", name(k), place.area, line(k), color, edge="#FFFFFF", width=2.5, marker=marker, size=8) for k, (_, color, marker) in enumerate(LINES, start=1)]
+    series = [Series("points", name(k), place.area, line(k), color, edge=palette.CARD, width=2.5, marker=marker, size=8) for k, (_, color, marker) in enumerate(LINES, start=1)]
     series.append(Series("points", name(REFERENCE), place.area, line(REFERENCE), GREY_LINE, width=2, dash="sysDot"))
     # Without a second statistic Excel would still draw the right-hand axis from 0 to 1. One point far away draws no line, and the
     # number format of the axis hides such large numbers
@@ -470,10 +470,10 @@ def _game_by_game(page: Page, games: dict, shown: dict) -> None:
         page.write(row, c, f"={text}", page.fmt(bg_color=PANEL, bold=True, font_color=color, **({} if c == 11 else {"indent": 1})), last=last if last > c else None)
     x = shown["place"].area
     page.chart(GAME_CHART, 1, Chart("", [
-        Series("points", "One game", x, values, "#8DB4E2", edge=BLUE, width=0, marker="circle", size=7),
+        Series("points", "One game", x, values, palette.SOFT, edge=palette.AWAY, width=0, marker="circle", size=7),
         Series("points", "Average of the season", shown["step"].area, shown["height"].area, GREY_LINE, width=2, dash="sysDot"),
         Series("points", "Your number", shown["edge"].area, shown["limit"].area, NUMBER_LINE, width=2, dash="dash"),
-        Series("points", "Rolling average", x, shown["rolling"].area, BLUE, width=3)],
+        Series("points", "Rolling average", x, shown["rolling"].area, palette.AWAY, width=3)],
         (sum(_pixels()), 20 * GAME_CHART_ROWS), "The latest games of the first pick: a dot for each, the rolling average, the average of each season and your number.", legend=False,
         plot=_plot(0.05, 0.9), end=(GAME_CHART + GAME_CHART_ROWS, LAST + 2), x_range=(0, 1), x_step=0.1, x_labels=False))
     dates = GAME_CHART + GAME_CHART_ROWS
