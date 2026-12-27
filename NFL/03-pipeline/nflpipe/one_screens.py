@@ -122,6 +122,7 @@ class Built(NamedTuple):
     drawings: dict[str, tuple[str, str]]                 # tab: drawing XML (with rId1 to the chart) and chart XML
     names: dict[str, str]                                # defined name: what it refers to
     values: dict[str, dict[str, object]]                 # tab: cell: value, for the tests
+    made: Screens | None = None                          # for the tabs that build on these (nba_tabs)
 
 
 # ---------------------------------------------------------------- pieces of formulas
@@ -2415,7 +2416,7 @@ def build(strings, st: book.Styles, looks: book.Looks, tabs: list[str], data: di
     out = {n: s.xml(selected=n == tabs[0], active=ACTIVE[n]) for n, s in w.sheets.items()}
     out["Lists"] = lists_xml(w.lists)
     drawings = {n: (drawing_xml(s.chart, f"Chart: {n}"), chart_xml(s.chart, values["Lists"])) for n, s in w.sheets.items() if s.chart}
-    return Built(out, drawings, w.names, values)
+    return Built(out, drawings, w.names, values, screens)
 
 
 def lists_xml(s: book.Sheet) -> str:

@@ -477,7 +477,7 @@ def package(files, tmp_path_factory):
     small = files._replace(games=games, schedule=schedule, about={**files.about, "player_rows": len(games), "game_rows": len(schedule)})
     path = tmp_path_factory.mktemp("screens") / "book.xlsx"
     config = load_config(NFL / "02-config")
-    book.rw.write_package(path, book.build_parts(config, small))
+    book.rw.write_package(path, book.build_parts(config, small, with_nba=False))       # test_nba_matchup.py: these tabs are the same with the new ones
     return path, tables.build(small, book.rules_in_use(book.rule_lines(config)))
 
 
@@ -527,7 +527,7 @@ def test_number_formats_leave_no_point_behind(package):
 def test_libreoffice_shows_no_error_before_the_first_refresh(tmp_path):
     openpyxl = pytest.importorskip("openpyxl")
     (tmp_path / "in").mkdir()
-    book.rw.write_package(tmp_path / "in" / "empty.xlsx", book.build_parts(load_config(NFL / "02-config"), None))
+    book.rw.write_package(tmp_path / "in" / "empty.xlsx", book.build_parts(load_config(NFL / "02-config"), None, with_nba=False))
     subprocess.run([shutil.which("soffice"), f"-env:UserInstallation={(tmp_path / 'profile').as_uri()}", "--headless", "--convert-to", "xlsx", "--outdir", str(tmp_path), str(tmp_path / "in" / "empty.xlsx")],
                    check=True, capture_output=True, timeout=600)
     wb = openpyxl.load_workbook(tmp_path / "empty.xlsx", data_only=True)

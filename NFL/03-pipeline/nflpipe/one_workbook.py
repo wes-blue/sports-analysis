@@ -789,10 +789,11 @@ def mashup(base: str, counts: dict[str, int]) -> bytes:
 
 
 # ---------------------------------------------------------------- the package
-def build_parts(config: Config, files: tables.Files | None, base: str = TEST_BASE, with_screens: bool = True) -> dict[str, bytes | str]:
+def build_parts(config: Config, files: tables.Files | None, base: str = TEST_BASE, with_screens: bool = True, with_nba: bool = True) -> dict[str, bytes | str]:
     """Every part of the file. ``files=None`` gives a workbook without data, whose bar asks for a refresh.
 
-    ``with_screens=False`` leaves out the tabs of ``one_screens.py``: a small file to test the refresh with.
+    ``with_screens=False`` leaves out the tabs of ``one_screens.py``: a small file to test the refresh with. ``with_nba=False``: without
+    the new tabs of ``nba_tabs/``; everything else is the same, apart from the links to them on Home.
     """
     lines = rule_lines(config)
     rules = rules_in_use(lines)
@@ -853,6 +854,33 @@ def build_parts(config: Config, files: tables.Files | None, base: str = TEST_BAS
         types.append((f"/xl/queryTables/queryTable{cid}.xml", main + "queryTable+xml"))
         names[f"ExternalData_{cid}"] = (f'<definedName name="ExternalData_{cid}" localSheetId="{tabs.index(q)}" hidden="1">'
                                         f"{q}!$A$1:${col_letter(len(columns))}${last_row}</definedName>")
+    hidden = ["Lists"]
+    if with_screens and with_nba:                                            # last, so that every part above is the same without them
+        from . import nba_tabs
+
+        new = nba_tabs.build(strings, st, screens.made.calc)
+        visible = [t for t in new.sheets if t not in new.hidden]
+        place = tabs.index(nba_tabs.AFTER) + 1
+        tabs[place:place] = visible
+        tabs += new.hidden
+        hidden += new.hidden
+        for tab, xml in new.sheets.items():
+            sheet_of[tab] = len(sheet_of) + 1
+            rels_path = add_sheet(tab, xml)
+            if tab in new.drawings:
+                drawing, charts = new.drawings[tab]
+                d, c = (sum(f"/{kind}/{kind[:-1]}" in p for p, _ in types) + 1 for kind in ("drawings", "charts"))
+                parts[rels_path] = rw.rels([("rId1", NS_REL + "/drawing", f"../drawings/drawing{d}.xml")])
+                parts[f"xl/drawings/drawing{d}.xml"] = drawing
+                parts[f"xl/drawings/_rels/drawing{d}.xml.rels"] = rw.rels([(f"rId{i + 1}", NS_REL + "/chart", f"../charts/chart{c + i}.xml") for i in range(len(charts))])
+                types.append((f"/xl/drawings/drawing{d}.xml", "application/vnd.openxmlformats-officedocument.drawing+xml"))
+                for i, chart in enumerate(charts):
+                    parts[f"xl/charts/chart{c + i}.xml"] = chart
+                    types.append((f"/xl/charts/chart{c + i}.xml", "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"))
+        names |= {n: f'<definedName name="{n}">{escape(ref)}</definedName>' for n, ref in new.names.items()}
+        names |= {n: re.sub(r'localSheetId="\d+"', f'localSheetId="{tabs.index(LOADED[int(n.rsplit("_", 1)[1]) - 1])}"', xml) for n, xml in names.items() if n.startswith("ExternalData_")}
+        home = f"xl/worksheets/sheet{sheet_of['Home']}.xml"
+        parts[home] = nba_tabs.link_from_home(parts[home], strings, looks, screens.made.shop.skin, nba_tabs.registered())
     if not files:                                                            # the stored values of the formulas would say "up to date"
         for t in ("My Scoring", "Checks"):
             path = f"xl/worksheets/sheet{sheet_of[t]}.xml"
@@ -860,7 +888,7 @@ def build_parts(config: Config, files: tables.Files | None, base: str = TEST_BAS
     parts["xl/connections.xml"] = f'{XML_DECL}<connections xmlns="{NS_MAIN}">{"".join(connections)}</connections>'
     parts["xl/styles.xml"], parts["xl/sharedStrings.xml"] = st.xml(), strings.xml()
     parts["xl/workbook.xml"] = (f'{XML_DECL}<workbook xmlns="{NS_MAIN}" xmlns:r="{NS_REL}"><workbookPr/><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="28800" windowHeight="15000" activeTab="0"/></bookViews><sheets>'
-                                + "".join(f'<sheet name="{t}" sheetId="{sheet_of[t]}"{" state=" + chr(34) + "hidden" + chr(34) if t == "Lists" else ""} r:id="rId{sheet_of[t]}"/>' for t in tabs) + "</sheets><definedNames>"
+                                + "".join(f'<sheet name="{t}" sheetId="{sheet_of[t]}"{" state=" + chr(34) + "hidden" + chr(34) if t in hidden else ""} r:id="rId{sheet_of[t]}"/>' for t in tabs) + "</sheets><definedNames>"
                                 + "".join(names[n] for n in sorted(names, key=str.lower)) + '</definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>')
     parts["xl/_rels/workbook.xml.rels"] = rw.rels([(f"rId{i}", NS_REL + "/worksheet", f"worksheets/sheet{i}.xml") for i in sheet_of.values()]
         + [("rId101", NS_REL + "/styles", "styles.xml"), ("rId102", NS_REL + "/sharedStrings", "sharedStrings.xml"),
@@ -875,9 +903,9 @@ def build_parts(config: Config, files: tables.Files | None, base: str = TEST_BAS
     return parts
 
 
-def build(out: Path, data_dir: Path | None, config_dir: Path, base: str = TEST_BASE, with_screens: bool = True) -> int:
+def build(out: Path, data_dir: Path | None, config_dir: Path, base: str = TEST_BASE, with_screens: bool = True, with_nba: bool = True) -> int:
     files = tables.read_files(data_dir) if data_dir else None
-    return rw.write_package(out, build_parts(load_config(config_dir), files, base, with_screens))
+    return rw.write_package(out, build_parts(load_config(config_dir), files, base, with_screens, with_nba))
 
 
 def main(argv: list[str]) -> int:
@@ -888,9 +916,10 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--base", default=TEST_BASE, help="web address of the folder that Excel reads")
     parser.add_argument("--empty", action="store_true", help="without data: the first refresh fills the file")
     parser.add_argument("--without-screens", action="store_true", help="only My Scoring, Checks and the data tabs, to test the refresh")
+    parser.add_argument("--without-nba-tabs", action="store_true", help="leave out the new tabs in NBA style")
     args = parser.parse_args(argv)
     try:
-        size = build(args.out, None if args.empty else args.data, args.config, args.base, not args.without_screens)
+        size = build(args.out, None if args.empty else args.data, args.config, args.base, not args.without_screens, not args.without_nba_tabs)
     except (ExportError, tables.DataError, OSError) as exc:
         print(f"nflpipe one_workbook: error: {exc}", file=sys.stderr)
         return 1
