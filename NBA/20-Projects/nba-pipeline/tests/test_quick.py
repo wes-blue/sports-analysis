@@ -140,6 +140,19 @@ def test_from_one_season_to_the_next(options, raw, update):  # noqa: F811
     assert why(options, date(2026, 10, 16)) == "upcoming_games.csv lacks games of the next days"
 
 
+def test_a_coming_season_with_only_exhibition_games(options, raw, update):  # noqa: F811
+    """Its rosters do not count yet, so they are no reason to start again and again."""
+    World(2025).write(raw)
+    coming = World(2027, days=0, scheduled_days=1)
+    for g in coming.games:
+        g["season_type"] = "1"
+    coming.write(raw)
+    day = date(2026, 9, 27)
+    update(day)
+    assert {r["season"] for r in table(options, "schedule")} == {"2026"}
+    assert why(options, day) == ""
+
+
 def test_the_tables_it_reads_do_not_depend_on_the_scoring():
     a, b = settings.table_columns([]), settings.table_columns(["X"])
     assert all(a[t] == b[t] for t in quick.TABLES)

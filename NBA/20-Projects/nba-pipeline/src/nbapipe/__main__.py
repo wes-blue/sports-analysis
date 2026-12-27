@@ -35,7 +35,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.if_new:
         why = quick.why_update(a.data, today)
         if not why:
-            print("Nothing new at the source since the last update, so nothing was downloaded.")
+            print("Nothing new at the source since the last update.")
             return NOTHING_NEW
         print(f"NOTE  Update needed: {why}")
     try:

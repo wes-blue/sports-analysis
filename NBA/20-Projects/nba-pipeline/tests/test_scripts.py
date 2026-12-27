@@ -212,6 +212,26 @@ def test_a_settings_mistake_is_named(alert):
     assert "A settings file has a mistake" in alert(4, "SETTINGS  fantasy_scoring.csv: 'x' is not a number\n")["body"]
 
 
+def test_a_start_that_stopped_early_closes_nothing(alert):
+    alert(4, HELD)
+    assert alert(3, "Nothing new at the source since the last update.\n")["open"]
+    assert not alert(3, "PASS  Sources\nNothing new since the last update.\n")["open"]
+
+
+@pytest.mark.parametrize("issues, runs, may", [
+    ("[]", '[{"conclusion": "success"}]', True), ('[{"number": 7}]', '[{"conclusion": "success"}]', False),
+    ("[]", '[{"conclusion": "failure"}]', False), ("[]", '[{"conclusion": "cancelled"}]', False), ("[]", "[]", False),
+    ("", '[{"conclusion": "success"}]', False), ("[]", "", False)])
+def test_when_a_start_may_stop_early(tmp_path, issues, runs, may):
+    """Only without an open alert and after a run that succeeded. An empty answer stands for a gh that fails."""
+    gh = tmp_path / "gh"
+    gh.write_text('#!/usr/bin/env bash\n[[ "$1" == issue ]] && answer="$ISSUES" || answer="$RUNS"\n'
+                  '[[ -n "$answer" ]] && jq -r "${@: -1}" <<< "$answer"\n')
+    gh.chmod(0o755)
+    out = sh("bash", SCRIPTS / "if_new.sh", ISSUES=issues, RUNS=runs, PATH=f"{tmp_path}:{os.environ['PATH']}")
+    assert out == f"if_new={str(may).lower()}"
+
+
 def test_a_second_problem_is_not_hidden_by_a_long_list(alert):
     alerts = "".join(f"ALERT number {i}\n" for i in range(200))
     s = alert(4, "FAIL  Sources\n      one\n" + alerts)

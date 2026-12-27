@@ -59,7 +59,7 @@ PYTHONPATH=src python3 -m nbapipe run --dry-run
 
 On these days it starts at 4:17 am, 8:17 am and 1:17 pm US Eastern, an hour later in summer time. The source publishes last night's games at about 7:30 am, and GitHub often starts hours late, so three starts make sure that one comes soon after.
 
-**Only new data counts.** A scheduled start first compares the files at the source with those of the last update. If none has changed, it stops within seconds. It still does a full update when an alert is open, when `upcoming_games.csv` runs short, when a game has had no result for two days, or when the games seem to have stopped.
+**Only new data counts.** A scheduled start first compares the files at the source with those of the last update. If none has changed, it stops within seconds. It still does a full update when an alert is open, when the last run did not succeed, when `upcoming_games.csv` runs short, when a game has had no result for two days, or when the games seem to have stopped.
 
 A change to `config/` or `src/` on `main` always starts a full update, and so does a start by hand.
 

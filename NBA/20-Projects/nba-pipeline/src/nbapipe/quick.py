@@ -27,7 +27,7 @@ def why_update(data_dir: Path, today: date) -> str:
     if status["pipeline_version"] != VERSION:
         return "the program has changed"
     return (_calendar(status, published["schedule"], published["upcoming_games"], today)
-            or _new_files(int(status["current_season"]), published["sources"], today))
+            or _new_files(int(status["current_season"]), published["sources"], published["schedule"], today))
 
 
 def _calendar(status: dict[str, str], schedule: list[dict[str, str]], upcoming: list[dict[str, str]],
@@ -48,11 +48,11 @@ def _calendar(status: dict[str, str], schedule: list[dict[str, str]], upcoming: 
     return ""
 
 
-def _new_files(current: int, sources: list[dict[str, str]], today: date) -> str:
+def _new_files(current: int, sources: list[dict[str, str]], schedule: list[dict[str, str]], today: date) -> str:
     known = {(r["kind"], int(r["season"])): r for r in sources}
     newest = settings.newest_possible_season(today)
     wanted = {*known, ("nba_schedule", newest)}
-    if newest == current or ("nba_schedule", newest) in known:
+    if newest == current or any(g["season"] == str(newest) for g in schedule):     # as in run.py, _find_roster
         wanted.add(("rosters", newest))
     with ThreadPoolExecutor(8) as pool:
         reasons = pool.map(lambda key: _changed(*key, known.get(key)), sorted(wanted))

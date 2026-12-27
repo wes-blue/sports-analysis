@@ -49,6 +49,7 @@ jobs:
     permissions:
       contents: write                    # commit the data files
       issues: write                      # the alert issue
+      actions: read                      # how the last run ended
     env:
       # Anything started from another branch only checks.
       DRY_RUN: ${{ inputs.dry_run == true || github.ref != 'refs/heads/main' }}
@@ -65,16 +66,13 @@ jobs:
         with:
           python-version: "3.12"
 
-      # While an alert is open every start is a full update, so that a failed one is repeated and the alert can close.
-      - name: Look for an open alert
-        id: alert
+      - name: See whether this start may stop early
+        id: early
         if: github.event_name == 'schedule'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: |
-          open="$(gh issue list --label nba-pipeline-alert --state open --author app/github-actions --json number --jq length)" || open=unknown
-          echo "open=$open" | tee -a "$GITHUB_OUTPUT"
+        run: scripts/if_new.sh | tee -a "$GITHUB_OUTPUT"
 
       - name: Update
         id: update
@@ -82,7 +80,7 @@ jobs:
         env:
           PYTHONPATH: src
           ALLOW_FEWER: ${{ inputs.allow_fewer == true }}
-          IF_NEW: ${{ github.event_name == 'schedule' && steps.alert.outputs.open == '0' }}
+          IF_NEW: ${{ steps.early.outputs.if_new == 'true' }}
         run: |
           set +e
           args=(run)
