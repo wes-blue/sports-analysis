@@ -47,6 +47,13 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.13"]
+        # The workbook tests are slow, so they run beside the others. "rest" is everything that no other group names.
+        tests:
+          - { group: rest, files: "--ignore-glob=*/test_one_*.py --ignore-glob=*/test_nba_*.py" }
+          - { group: workbook, files: "tests/test_one_*.py" }
+          - { group: nba a-m, files: "tests/test_nba_[a-m]*.py" }
+          - { group: nba n-z, files: "tests/test_nba_[n-z]*.py" }
+    name: pytest (${{ matrix.python-version }}, ${{ matrix.tests.group }})
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -65,7 +72,7 @@ jobs:
         run: python -m pip install -r requirements-dev.txt
 
       - name: Run tests
-        run: python -m pytest
+        run: python -m pytest ${{ matrix.tests.files }}
 
   config-check:
     if: github.event_name == 'pull_request'

@@ -267,7 +267,7 @@ def _adding(page: Page, s: Sheet) -> None:
     for key, head, source, none in (("av", "Score", "score", "0"), ("ap", "Position", "p", "1"), ("at", "Team", "t", str(TEAMS + 1))):
         s.add(key, head, ADDS, lambda i, r, source=source, none=none: f'=IF({s("arow", r)}=0,{none},INDEX({s[source].area},{s("arow", r)}))')
     s.add("agames", "Games to come", ADDS, lambda i, r: f'=COUNTIF({_across(s, "has", s("at", r))},1)')
-    s.add("fills", "Fills an empty slot", ADDS, lambda i, r: f'=COUNTIF({needs(f"6*({s("at", r)}-1)+{s("ap", r)}")},0)')
+    s.add("fills", "Fills an empty slot", ADDS, lambda i, r: "=COUNTIF(" + needs("6*(" + s("at", r) + "-1)+" + s("ap", r)) + ",0)")
 
 
 def _across(s: Sheet, key: str, n: str) -> str:
