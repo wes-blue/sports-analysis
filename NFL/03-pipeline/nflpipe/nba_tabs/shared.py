@@ -1,15 +1,15 @@
-"""What the tabs in NBA style share (D-070). HOW TO ADD A TAB:
+"""What the tabs that copy the way of working of the NBA workbook share (D-070, D-071). HOW TO ADD A TAB:
 
 1. Write ``props.py``, ``trends.py``, ``player.py`` or ``fantasy.py`` in this folder, with one line at the end:
-   ``TAB = Tab("NBA Props", "nbp", "What it shows, for Home", write)``. ``__init__.py`` finds the module by its file name and does
-   the rest: tab, order, link on Home, hidden sheet, stored values. No other file changes. Prefixes: nbp, nbt, nby, nbf.
+   ``TAB = Tab(tab_names.PROPS_LIST, "nbp", write)``. ``__init__.py`` finds the module by its file name and does the rest: hidden sheet,
+   stored values. ``tab_names.py`` has its name, group, color, order and question: so the links here and on Home. Prefixes: nbp, nbt, nby, nbf.
 2. ``write(page)`` has the calls of the NBA workbook, so its code can be carried over: rows and columns count from 0;
    ``page.title``, ``heading``, ``write(row, col, content, look, last=, below=)``, ``fmt(bg_color=..., bold=...)``, ``pick`` (yellow
    cell), ``rule`` and ``mark`` (conditional formats), ``mark_ranks``, ``set_column``, ``set_row``, ``freeze_panes``. A text that starts
    with "=" is a formula; its stored value is worked out here, so give none.
 3. Calculations go to the hidden sheet ``<tab> calc``, made on first use: ``page.value("nbp_row", "=...", "what it is")`` is one
    cell with a name, ``page.column("Head", [...], "nbp_list")`` a column; ``{r}`` in it is its own row, ``{column}`` its letter, ``{above}`` the cell above.
-   Every name starts with the prefix of the tab. Never write to ``Lists`` or ``NBA Lists``, but read their names freely:
+   Every name starts with the prefix of the tab. Never write to ``Lists`` or ``Player Lists``, but read their names freely:
    ``g_cur`` (season), ``g_next``, ``g_live``, ``has_data``; ``t_label``, ``t_code``, ``t_first``, ``t_games`` (32 teams, rows of TeamGames);
    ``nba_players`` (all players, A to Z, also D/ST: the source of a yellow cell), ``nba_first`` and ``nba_last`` (rows of each in
    PlayerGames, newest game first), ``nba_position``, ``nba_team``, ``nba_season`` (latest), ``nba_games`` (coming games).
@@ -36,21 +36,22 @@ from xml.sax.saxutils import escape, quoteattr
 
 from .. import one_screens as screens
 from .. import one_workbook as book
+from .. import tab_names
 from ..export_xlsx import NS_MAIN, NS_REL, XML_DECL, col_letter
 from .charts import Chart
 
 NAVY, BLUE, BAND, LINE, GROUP, PANEL = "#1D2B4F", "#2F5D9B", "#DCE6F1", "#95B3D7", "#B8CCE4", "#EEF2F8"
 INPUT, INPUT_EDGE = "#FFF6D6", "#C9B458"
 GOOD, BAD = ("#BCE4C6", "#0B4F24"), ("#F8C9C2", "#7A1410")               # fill, text
+LINK, LINK_FILL = "#0B5CAD", "#EEF3FA"
 NOTE, LEAGUE, WARNING, GREY = "#4F5B6B", "#5B6675", "#B42318", "#7A8494"
-STYLE = "NBA style, NFL data"
 NO_DATA = "No data yet. Click Data > Refresh All."
 # Formula of a note: early in a season the tabs in the other style still use the season before (g_base), these tabs do not
-EARLY = 'IF(g_base<>g_cur,"Until week 5 is in the data, Matchup, Player Props and Game Bets use the "&g_base&" season. This tab uses "&g_cur&" from week 1 on.","")'
+EARLY = f'IF(g_base<>g_cur,"Until week 5 is in the data, {tab_names.MATCHUP}, {tab_names.PROPS_ONE} and {tab_names.BETS} use the "&g_base&" season. This tab uses "&g_cur&" from week 1 on.","")'
 TYPE_A_NAME = "Pick a name from the list, or type the full name. Microsoft 365 shortens the list while you type."
 FEW = 5                                                                 # fewer games than this: grey and slanted
 TEAMS = len(screens.TEAMS)
-SHARED = "NBA Lists"
+SHARED = tab_names.PLAYER_LISTS
 PLAYERS = screens.PLAYERS                                               # as many as Lists keeps ready
 NUMBER = screens.NUMBER                                                 # a criterion that every number meets and an empty cell does not
 
@@ -89,7 +90,6 @@ def number(decimals: int = 1, percent: bool = False, mark: str = "", room: str =
 class Tab:
     name: str
     prefix: str                                          # of its defined names
-    about: str                                           # beside its link on Home
     write: Callable[[Page], None]
     functions: dict[str, Callable] = field(default_factory=dict)            # name in Excel: f(engine, *arguments), see one_screens.Calculator
 
@@ -120,7 +120,7 @@ class Calc:
         self.shop, self.name, self.prefix = shop, name, prefix
         self.grid = screens.Grid(shop.strings, [20, 58, 24], tab="FFD00000")
         self.plain, self.head = shop.look(), shop.look(bold=True)
-        self.grid.put("A1", "Helper sheet of the tabs in NBA style. Nothing to change here.", self.head)
+        self.grid.put("A1", "Helper sheet with the calculations of other tabs. Nothing to change here.", self.head)
         for ref, text in (("A2", "Name"), ("B2", "What it is"), ("C2", "Value")):
             self.grid.put(ref, text, self.head)
         self.row, self.next = 3, 5
@@ -257,10 +257,24 @@ class Page:
     def freeze_panes(self, row: int, col: int) -> None:
         self.freeze = row, col
 
-    def title(self, text: str, wide: int) -> None:
+    def title(self, wide: int, links_at: int = 1) -> None:
+        """Row 1: the name of the tab and what it answers. ``links_at``: the column where the links in row 2 begin."""
         self.set_row(0, 30)
+        self.links_at = links_at
+        about = tab_names.QUESTIONS.get(self.tab.name, ("",))[0]
         for c in range(1, wide + 1):
-            self.write(0, c, f"{text}  ·  {STYLE}" if c == 1 else None, self.fmt(bg_color=NAVY, font_color="white", bold=True, font_size=18, valign="vcenter"))
+            self.write(0, c, book.Title(self.tab.name, f"    {about}", ("FFFFFFFF", 11)) if c == 1 else None, self.fmt(bg_color=NAVY, font_color="white", bold=True, font_size=18, valign="vcenter"))
+
+    def navigation(self) -> None:
+        """The way back to Home and to the other tabs of the group, in row 2. Each link gets as many cells as its text needs."""
+        c, look = self.links_at, self.fmt(font_color=LINK, underline=True, bg_color=LINK_FILL, align="center", border=1, border_color="white")
+        for name in (tab_names.HOME, *tab_names.mates(self.tab.name)):
+            first, room = c, 0.0
+            while room < len(name) + 1:
+                room += 0 if self.columns.get(c, (8.43, False))[1] else self.columns.get(c, (8.43, False))[0]
+                c += 1
+            self.write(1, first, name, look, last=c - 1)
+            self.grid.link(cell(1, first), name, "B3", name)
 
     def heading(self, row: int, cells: list, first: int = 1, color: str = BLUE, align: str = "center", dividers=(), centered=(), **more) -> None:
         """The header row of a table. The first cell is on the left; ``dividers`` are columns with a white line before them,
@@ -366,7 +380,7 @@ class Page:
         conditions += "".join(f'<conditionalFormatting sqref="{ref}"><cfRule type="colorScale" priority="{n}"><colorScale><cfvo type="min"/><cfvo type="max"/><color rgb="{low}"/><color rgb="{high}"/></colorScale></cfRule></conditionalFormatting>'
                               for n, (ref, low, high) in enumerate(self.scales, len(self.rules) + 1))
         links = "".join(f'<hyperlink ref="{ref}" location={quoteattr(target)} display={quoteattr(text)}/>' for ref, target, text in g.links)
-        return (f'{XML_DECL}<worksheet xmlns="{NS_MAIN}" xmlns:r="{NS_REL}"><sheetPr><tabColor rgb="{argb(BLUE)}"/><pageSetUpPr fitToPage="1"/></sheetPr>'
+        return (f'{XML_DECL}<worksheet xmlns="{NS_MAIN}" xmlns:r="{NS_REL}"><sheetPr><tabColor rgb="{tab_names.color(self.tab.name)}"/><pageSetUpPr fitToPage="1"/></sheetPr>'
                 f'<sheetViews><sheetView showGridLines="0" workbookViewId="0">{view}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>'
                 + (f"<cols>{cols}</cols>" if cols else "") + f'<sheetData>{rows}</sheetData><sheetProtection sheet="1" objects="1" scenarios="1" formatColumns="0" formatRows="0"/>'
                 + (f'<mergeCells count="{len(g.merges)}">' + "".join(f'<mergeCell ref="{m}"/>' for m in g.merges) + "</mergeCells>" if g.merges else "")

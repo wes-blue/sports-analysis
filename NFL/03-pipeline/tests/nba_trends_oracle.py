@@ -1,4 +1,4 @@
-"""What ``NBA Trends`` must show, worked out from the tables without its formulas."""
+"""What ``Trend Charts`` must show, worked out from the tables without its formulas."""
 
 from __future__ import annotations
 

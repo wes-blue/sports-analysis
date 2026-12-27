@@ -1,4 +1,4 @@
-"""``NBA Fantasy``: which weeks leave lineup slots empty, whom to drop, whom to add.
+"""``My Fantasy Team``: which weeks leave lineup slots empty, whom to drop, whom to add.
 
 How the best lineup of a week is found: from the best player to the worst, each takes a slot of his own position while one is free,
 otherwise a FLEX slot (RB, WR or TE) while one is free, otherwise he sits. This is truly the best lineup, because every player has one
@@ -12,6 +12,7 @@ every lineup and must agree.
 
 from __future__ import annotations
 
+from .. import tab_names
 from .shared import (BAND, BLUE, FEW, GROUP, INPUT, INPUT_EDGE, LINE, NAVY, NOTE, NUMBER, PANEL, SHARED, TEAMS, TYPE_A_NAME, WARNING, Column, Page, Tab, area, band,
                      cell, number, span)
 
@@ -45,7 +46,7 @@ SUGGESTED = DROPS + 3 + MINE + 3
 
 
 def here(row: int, col: int) -> str:
-    return f"'NBA Fantasy'!{cell(row, col, True, True)}"
+    return f"{tab_names.at(tab_names.FANTASY)}{cell(row, col, True, True)}"
 
 
 class Sheet:
@@ -136,7 +137,7 @@ def _calendar(page: Page, s: Sheet) -> None:
 
 def _league(page: Page, s: Sheet) -> None:
     """Every player of this season and the last one, from A to Z, with his score. Nothing here follows the yellow cells either."""
-    size = len(page.shop.calcs[SHARED].grid.cells) - 2       # as many as NBA Lists has room for
+    size = len(page.shop.calcs[SHARED].grid.cells) - 2       # as many as Player Lists has room for
     s.add("recent", "Player of the last two seasons: place in nba_players", size, lambda i, r: f'=IF({i + 1}>nba_count,"",IF(INDEX(nba_season,{i + 1})>=g_cur-1,{i + 1},""))')
     page.value("nbf_pool", f"=COUNT({s['recent'].area})", f"Players of the last two seasons (room for {POOL} here, for {size} in all)")
     add = lambda key, head, formula: s.add(key, head, POOL, lambda i, r: f'=IF({s("id", r)}="","",{formula(r)})')
@@ -159,7 +160,7 @@ def _league(page: Page, s: Sheet) -> None:
         f'IF({s("n", r)}=0,{s("before", r)},ROUND({1 - WEIGHT:g}*IF({s("n0", r)}=0,{s("season", r)},({s("sum", r)}+{OLD_GAMES}*{s("before", r)})/({s("n", r)}+{OLD_GAMES}))+{WEIGHT:g}*{s("last5", r)},4))'))
 
     def missed(r: int) -> str:
-        """Games of his latest team with player statistics since his latest game, as on ``Player Props``."""
+        """Games of his latest team with player statistics since his latest game, as on ``Props 1 Player``."""
         first = f'INDEX(t_first,{s("t", r)})'
         of = lambda c: span(c, first, f'{first}+INDEX(t_games,{s("t", r)})-1', "TeamGames")
         latest = lambda c: f'INDEX(PlayerGames[{c}],{s("f", r)})'
@@ -285,7 +286,7 @@ def _across(s: Sheet, key: str, n: str) -> str:
 
 # ---------------------------------------------------------------- the tab
 def write(page: Page) -> None:
-    page.title("Fantasy", LAST)
+    page.title(LAST)
     page.set_column(0, 0, hidden=True)
     page.set_column(COUNTED, COUNTED, hidden=True)
     for first, last, width in ((NAME, NAME, 27), (POS, OUT, 9), (CHECK, CHECK, 23), (GAP, GAP, 1.5), (WHO, WHO, 25), (WHERE, WHERE, 11), (M1, D1 - 1, 8), (D1, LAST, 8)):
@@ -397,10 +398,10 @@ def _inputs(page: Page, s: Sheet) -> None:
     _whole(page, f"{cell(SLOT, POS)}:{cell(SLOT + len(SLOTS) - 1, POS)}", 0, MINE, f"Type a whole number from 0 to {MINE}.")
 
     _bar(page, SCORING - 1, NAME, CHECK, "Scoring", BLUE)
-    page.write(SCORING, NAME, "All points follow My Scoring.", bold)
-    text = "Change the points in My Scoring  →"
+    page.write(SCORING, NAME, f"All points follow {tab_names.SCORING}.", bold)
+    text = f"Change the points in {tab_names.SCORING}  →"
     page.write(SCORING + 1, NAME, text, page.fmt(font_color=BLUE, underline=True, bold=True))
-    page.grid.link(cell(SCORING + 1, NAME), "My Scoring", "A1", text)
+    page.grid.link(cell(SCORING + 1, NAME), tab_names.SCORING, "B4", text)
 
     _header(page, GONE - 1, ["Not available", "taken by other teams", None, None], NAME, 1, (NAME, POS))
     for i in range(TAKEN):
@@ -617,4 +618,4 @@ def _trim(engine, x) -> str:
     return " ".join(engine._text(x).split())
 
 
-TAB = Tab("NBA Fantasy", "nbf", "your team: slots, drops, adds", write, {"TRIM": _trim})
+TAB = Tab(tab_names.FANTASY, "nbf", write, {"TRIM": _trim})

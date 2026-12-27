@@ -1,4 +1,4 @@
-"""Charts of the tabs in NBA style: columns, lines and points, with a second axis if a series asks for it. Standard library only."""
+"""Charts of the tabs in this folder: columns, lines and points, with a second axis if a series asks for it. Standard library only."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ GRID, EDGE = "E5E7EB", "95B3D7"
 
 @dataclass(frozen=True)
 class Series:
-    """``values`` and ``labels`` are areas such as ``Column.area``. ``name`` is a text, or a cell with its sheet ("='NBA Trends'!$B$9")."""
+    """``values`` and ``labels`` are areas such as ``Column.area``. ``name`` is a text, or a cell with its sheet ("='Trend Charts'!$B$9")."""
     kind: str                                            # "bar", "line", or "points" (needs numbers as labels, also for x)
     name: str
     labels: str

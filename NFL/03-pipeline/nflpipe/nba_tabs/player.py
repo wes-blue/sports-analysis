@@ -1,9 +1,10 @@
-"""``NBA Player``: one player's form, what the next opponent allows to his position, his seasons and his latest games."""
+"""``Player Form``: one player's form, what the next opponent allows to his position, his seasons and his latest games."""
 
 from __future__ import annotations
 
 from itertools import product
 
+from .. import tab_names
 from ..one_screens import CODES, GAME_CELLS, KICKOFF, POSITIONS, ROUNDS, TEAMS as TEAM_LABELS, lit
 from .shared import EARLY, FEW, GREY, GROUP, LINE, TYPE_A_NAME, WARNING, Column, Page, Tab, band, cell, number, span
 
@@ -61,7 +62,7 @@ GAMES = REACH + 3
 
 
 def write(page: Page) -> None:
-    page.title("Player", LAST)
+    page.title(LAST)
     page.active = "C4"
     page.set_column(0, 0, hidden=True)
     page.set_column(1, 1, 30)
@@ -348,7 +349,7 @@ def _games(page: Page, stats: dict[str, Column], games: dict[str, Column]) -> No
     where = (row + 1, 2, row + SHOWN, 2)
     for letter, good in (("W", True), ("L", False)):
         page.mark(where, f'={cell(row + 1, 2)}="{letter}"', good)
-    page.write(row + SHOWN + 1, 1, "Newest first, across seasons, with the playoffs.  Games without a statistic of the player are not listed.  Fantasy points (FPTS) follow My Scoring.", page.note)
+    page.write(row + SHOWN + 1, 1, f"Newest first, across seasons, with the playoffs.  Games without a statistic of the player are not listed.  Fantasy points (FPTS) follow {tab_names.SCORING}.", page.note)
 
 
-TAB = Tab("NBA Player", "nby", "one player: form, next opponent, seasons, games", write)
+TAB = Tab(tab_names.FORM, "nby", write)

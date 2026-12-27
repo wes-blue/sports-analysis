@@ -1,4 +1,4 @@
-"""``NBA Props``: up to 12 players, each with a statistic and a number, compared with their games; then one row in detail.
+"""``Props 12 Players``: up to 12 players, each with a statistic and a number, compared with their games; then one row in detail.
 
 The hidden sheet has one line for each row of the list (``ROW``) and one column for each row with the statistic in every game of the
 player (``values``). All counts and averages read these few cells and the player's own rows of PlayerGames, never the whole table, so
@@ -7,6 +7,7 @@ a new entry works out one row and the detail.
 
 from __future__ import annotations
 
+from .. import tab_names
 from ..one_screens import BESIDE, CAREER, CODES, NUMBER, POSITIONS, STATS, STATS_OF, TEAMS as TEAM_LABELS
 from .charts import Chart, Series
 from .shared import (BLUE, EARLY, FEW, GREY, GROUP, LINE, NAVY, NOTE, TEAMS, TYPE_A_NAME, WARNING, Column, Page, Tab, area, band, cell, number, span)
@@ -17,7 +18,7 @@ CARD = LAST + 6                                          # the bar of the detail
 GAMES, MEETINGS = 10, 10                                 # in the chart, and in the list of games against the opponent
 ENOUGH = 8                                               # about half a season: from here on a percentage, an arrow and a color. Under FEW: grey
 OFTEN, SELDOM = 0.6, 0.4
-LONG = 3                                                 # games of his team without him, from which the tab says so; as on Player Props
+LONG = 3                                                 # games of his team without him, from which the tab says so; as on Props 1 Player
 TOP = {"QB": 32, "RB": 64, "WR": 64, "TE": 32, "K": 32, "DST": 32}      # players in the NFL average: the best by fantasy points
 PLURAL = {**{code: name.lower() for code, name, _ in POSITIONS}, "DST": "D/STs"}
 SINGLE = {**{code: name for code, _, name in POSITIONS}, "DST": "D/ST"}
@@ -50,7 +51,7 @@ def _safe(box: str) -> str:
 
 
 def write(page: Page) -> None:
-    page.title("Props", RANK)
+    page.title(RANK, links_at=9)             # the red line has the cells before
     page.active = "C6"
     page.set_column(0, 0, hidden=True)
     for c, width in enumerate(WIDTHS, start=1):
@@ -317,7 +318,7 @@ def _list_rows(page: Page, row: dict) -> None:
     for i, text in enumerate((
             f"Reached: your number or more.  Color and arrows start at {ENOUGH} games.  ▲ average at least 10% above your number, or reached in at least {OFTEN:.0%} of the games.  ▼ at least 10% below, or at most {SELDOM:.0%}.  "
             f"Grey and slanted: under {FEW} games.",
-            f'="Player Props counts only games over your number.  So a result exactly on the number is reached here, but not over there.  "&{EARLY}',
+            f'="{tab_names.PROPS_ONE} counts only games over your number.  So a result exactly on the number is reached here, but not over there.  "&{EARLY}',
             f"Last 5: his latest five games, early in a season also from the one before.  Missed: games of his team since his last one, from {LONG} on.  "
             "Chances per game: passes and runs (QB), runs and targets (RB, WR, TE), field goals tried (K).",
             f"Opponent allows: per game, all opposing players at the position together, regular season.  Rank 1 of {TEAMS} allows the most.  Green: the first 5.  Red: the last 5.")):
@@ -466,4 +467,4 @@ def _meetings(page: Page, row: int) -> None:
                page.fmt(font_color=NOTE, italic=True, text_wrap=True, valign="top"), RANK, 1)
 
 
-TAB = Tab("NBA Props", "nbp", "12 players against your numbers", write)
+TAB = Tab(tab_names.PROPS_LIST, "nbp", write)

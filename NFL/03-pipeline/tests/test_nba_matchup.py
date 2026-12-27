@@ -1,4 +1,4 @@
-"""The tabs in NBA style: the present tabs stay as they are, the shared lists are right, and every number of ``NBA Matchup`` agrees with
+"""The tabs of nba_tabs/: the present tabs stay as they are, the shared lists are right, and every number of ``Team Strengths`` agrees with
 ``nba_matchup_oracle``, which does not use the formulas."""
 
 from __future__ import annotations
@@ -13,13 +13,14 @@ from datetime import date
 import pytest
 
 from nba_matchup_oracle import EVEN, FEW, League, NAMES
+from nflpipe import tab_names
 from nflpipe import nba_tabs, one_screens as screens, one_tables as tables, one_workbook as book
 from nflpipe.config import load_config
 from nflpipe.export_xlsx import col_letter
 from nflpipe.nba_tabs import charts, shared
 from test_one_screens import NFL, OWN, constant, equal, files, odd_games, rules, until  # noqa: F401 (files and rules are fixtures)
 
-TAB = "NBA Matchup"
+TAB = tab_names.STRENGTHS
 full = lambda code: f"{code} {NAMES[code]}"
 
 
@@ -41,7 +42,7 @@ def worlds(files, rules):
 @pytest.fixture(scope="module")
 def present(worlds):
     styles = book.Styles()
-    return screens.Screens(book.rw.Strings(), styles, book.Looks(styles), [*book.FRONT_TABS, "My Scoring", "Glossary", "Checks"], worlds("today")[0])
+    return screens.Screens(book.rw.Strings(), styles, book.Looks(styles), [*book.FRONT_TABS, tab_names.SCORING, tab_names.GLOSSARY, tab_names.CHECKS], worlds("today")[0])
 
 
 @pytest.fixture(scope="module")
@@ -70,28 +71,44 @@ def close(got, want) -> bool:
 
 
 # ---------------------------------------------------------------- 1. nothing that exists changes
+def plain(xml: str, strings: list[str], added: set[str]) -> str:
+    """A sheet with its texts in place of their numbers, and without the links to the tabs ``added``: in row 1, and on Home."""
+    xml = re.sub(r't="s"><v>(\d+)</v>', lambda m: f't="s"><v>{strings[int(m[1])]}</v>', xml)
+    gone = {ref for ref, tab in re.findall(r'<hyperlink ref="([A-Z]+\d+)" location="\'([^\']+)\'![^>]*>', xml) if tab in added}
+    nav = {f"{a}1" for a in "CDEFGHIKLMNRSTU"}
+    rows = {ref[1:] for ref in gone - nav}                                   # on Home: the button in B, the question in C to I
+    xml = re.sub(r'<hyperlink ref="([A-Z]+\d+)"[^>]*>', lambda m: "" if m[1] in gone else m[0], xml)
+    xml = re.sub(r'<mergeCell ref="C(\d+):I(\d+)"/>', lambda m: "" if m[1] in rows else m[0], xml)
+    xml = re.sub(r'<mergeCells count="\d+">', "<mergeCells>", xml)
+    xml = re.sub(r'<c r="([A-Z]+)(\d+)"[^>]*?(?:/>|>.*?</c>)', lambda m: "" if m[1] + m[2] in nav or m[2] in rows and m[1] in "BCDEFGHI" else m[0], xml, flags=re.S)
+    return re.sub(r"<row [^>]*></row>", "", xml)
+
+
 def test_every_present_part_is_the_same_with_and_without_the_new_tabs(files):
     config = load_config(NFL / "02-config")
     old, new = (book.build_parts(config, files, with_nba=x) for x in (False, True))
     text = lambda parts, path: parts[path] if isinstance(parts[path], str) else parts[path].decode()
-    changed = {p for p in old if old[p] != new[p]}
     numbers = dict(re.findall(r'<sheet name="([^"]+)" sheetId="(\d+)"', text(old, "xl/workbook.xml")))
-    home = f"xl/worksheets/sheet{numbers['Home']}.xml"
-    # Every sheet, table, query, chart and drawing has the same bytes, so also the same numbers of styles, texts and formats
-    assert changed == {home, "xl/workbook.xml", "xl/_rels/workbook.xml.rels", "xl/styles.xml", "xl/sharedStrings.xml", "[Content_Types].xml"}
-    # These numbers mean the same: old styles, texts and formats come first, in the same order
-    for path, tags in (("xl/styles.xml", ("numFmts", "fonts", "fills", "borders", "cellXfs", "dxfs")), ("xl/sharedStrings.xml", ("sst",))):
-        for tag in tags:
-            inside = [re.search(rf"<{tag}\b[^>]*>(.*)</{tag}>", text(parts, path), re.S)[1] for parts in (old, new)]
-            assert inside[1].startswith(inside[0]) and (len(inside[1]) > len(inside[0]) or tag == "numFmts"), tag
-    # Tabs: the old ones in the old order, the new ones after Players, the hidden ones last; no tab lost its hidden state
+    strings = [re.findall(r"<si>(.*?)</si>", text(parts, "xl/sharedStrings.xml"), re.S) for parts in (old, new)]
+    added = {t.name for t in nba_tabs.registered()}
+    sheets = {f"xl/worksheets/sheet{n}.xml" for n in numbers.values()}
+    # Every table, query, chart and drawing has the same bytes; every sheet the same cells, looks and formulas, apart from the links
+    package = {"xl/workbook.xml", "xl/_rels/workbook.xml.rels", "xl/styles.xml", "xl/sharedStrings.xml", "[Content_Types].xml"}
+    assert {p for p in old if old[p] != new[p]} <= sheets | package
+    for path in sheets:
+        assert plain(text(old, path), strings[0], added) == plain(text(new, path), strings[1], added), path
+        assert not any(f"\'{t}\'!" in text(old, path) for t in added), "no link to a tab that is not there"
+    # These numbers mean the same: old styles and formats come first, in the same order
+    for tag in ("numFmts", "fonts", "fills", "borders", "cellXfs", "dxfs"):
+        inside = [re.search(rf"<{tag}\b[^>]*>(.*)</{tag}>", text(parts, "xl/styles.xml"), re.S)[1] for parts in (old, new)]
+        assert inside[1].startswith(inside[0]) and (len(inside[1]) > len(inside[0]) or tag == "numFmts"), tag
+    # Tabs: the present ones keep their order, all stand in the order of tab_names, the hidden ones last; no tab lost its hidden state
     tabs = [re.findall(r'<sheet name="([^"]+)" sheetId="(\d+)"( state="hidden")? r:id="rId(\d+)"/>', text(parts, "xl/workbook.xml")) for parts in (old, new)]
-    added = [t for t in tabs[1] if t not in tabs[0]]
     assert [t for t in tabs[1] if t in tabs[0]] == tabs[0]
     names = [t[0] for t in tabs[1]]
-    visible = [t.name for t in nba_tabs.registered()]
-    assert names[names.index("Players") + 1:][:len(visible)] == visible and names[names.index("Players") + 1 + len(visible)] == "My Scoring"
-    assert [t[0] for t in added if not t[2]] == visible and names[-len(added) + len(visible):] == [t[0] for t in added if t[2]]
+    more = [t for t in tabs[1] if t not in tabs[0]]
+    assert names[:len(tab_names.ORDER)] == list(tab_names.ORDER) and {t[0] for t in more if not t[2]} == added
+    assert names[-len(more) + len(added):] == [t[0] for t in more if t[2]]
     # Names: the same, on the same tabs
     defined = []
     for parts, order in zip((old, new), tabs):
@@ -104,13 +121,6 @@ def test_every_present_part_is_the_same_with_and_without_the_new_tabs(files):
     relations = [set(re.findall(r"<Relationship [^>]*>", text(parts, "xl/_rels/workbook.xml.rels"))) for parts in (old, new)]
     assert relations[0] < relations[1]
     assert set(re.findall(r"<Override [^>]*>", text(old, "[Content_Types].xml"))) < set(re.findall(r"<Override [^>]*>", text(new, "[Content_Types].xml")))
-    # Home: without the links it is the same
-    sheet, n = text(new, home), len(visible)
-    for pattern, count in ((r'<c r="[K-N](?:8|9|10|11|12)"[^>]*?(?:/>|>.*?</c>)', 4 * n), (r'<mergeCell ref="[KM](?:8|9|10|11|12):[LN]\d+"/>', 2 * n), (r'<hyperlink ref="K\d+"[^>]*>', n)):
-        assert len(re.findall(pattern, sheet)) == count
-        sheet = re.sub(pattern, "", sheet)
-    sheet = re.sub(r'<mergeCells count="(\d+)">', lambda m: f'<mergeCells count="{int(m[1]) - 2 * n}">', sheet)
-    assert sheet == text(old, home)
 
 
 def test_the_option_leaves_them_out(tmp_path, monkeypatch):
@@ -119,7 +129,7 @@ def test_the_option_leaves_them_out(tmp_path, monkeypatch):
     for more, want in (([], (True, True)), (["--without-nba-tabs"], (True, False)), (["--without-screens"], (False, True))):
         assert book.main(["--out", str(tmp_path / "x.xlsx"), *more]) == 0 and seen[-1] == want
     config = load_config(NFL / "02-config")
-    assert not any("NBA" in p for p in re.findall(r'<sheet name="([^"]+)"', book.build_parts(config, None, with_screens=False)["xl/workbook.xml"]))
+    assert re.findall(r'<sheet name="([^"]+)"', book.build_parts(config, None, with_screens=False)["xl/workbook.xml"]) == [tab_names.SCORING, tab_names.CHECKS, *book.DATA_TABS]
 
 
 def test_a_workbook_without_data_asks_for_a_refresh():
@@ -155,7 +165,7 @@ def test_other_times_of_the_year(made, worlds, world):
     if world == "week 1":                                # few games: said in words, and one team may not have played
         assert look(made, worlds, world)[TAB]["B5"].startswith("Few games: ")
     notes = [v for v in look(made, worlds, world)[TAB].values() if isinstance(v, str) and v.startswith("Until week 5 is in the data")]
-    assert notes == (["Until week 5 is in the data, Matchup, Player Props and Game Bets use the 2025 season. This tab uses 2026 from week 1 on."] if world in ("week 1", "week 3") else [])
+    assert notes == ([f"Until week 5 is in the data, {tab_names.MATCHUP}, {tab_names.PROPS_ONE} and {tab_names.BETS} use the 2025 season. This tab uses 2026 from week 1 on."] if world in ("week 1", "week 3") else [])
     if world == "no coming games":
         assert look(made, worlds, world)[TAB]["B5"] == "No coming games in this copy. Pick two teams."
 
@@ -194,7 +204,7 @@ def test_the_same_numbers_as_on_matchup(made, present, worlds):
     for a, h in (("KC", "BUF"), ("GB", "CHI"), ("SF", "NO"), ("JAX", "DAL"), ("TEN", "LV"), ("HOU", "PHI")):
         new = look(made, worlds, "today", away=full(a), home=full(h))[TAB]
         for show, columns in (("This season - all games", "GI"), ("Last 5 games", "EK"), ("Away games", "D"), ("Home games", "L")):
-            old = present.values({("Matchup", "B4"): OWN, ("Matchup", "C4"): full(a), ("Matchup", "E4"): full(h), ("Matchup", "G4"): "Home team's stadium", ("Matchup", "H29"): show})["Matchup"]
+            old = present.values({(tab_names.MATCHUP, "B4"): OWN, (tab_names.MATCHUP, "C4"): full(a), (tab_names.MATCHUP, "E4"): full(h), (tab_names.MATCHUP, "G4"): "Home team's stadium", (tab_names.MATCHUP, "H29"): show})[tab_names.MATCHUP]
             rows = {v: int(r[1:]) for r, v in old.items() if r[0] == "B" and isinstance(v, str) and int(r[1:]) < 40}
             detail = {v: int(r[1:]) for r, v in new.items() if r[0] == "H" and isinstance(v, str) and int(r[1:]) > 38}
             first = {}                                   # "Fantasy points" of each position: the row under its heading
@@ -316,7 +326,7 @@ def test_the_dst_rows_stand_together(worlds):
 
 def sample(page) -> None:
     """A tab with one of everything that ``matchup.py`` does not use."""
-    page.title("Sample", 8)
+    page.title(8)
     page.heading(2, ["Player", "A", "B"], align="right", dividers=(2,))
     page.pick("nbz_player", 3, 1, "Josh Allen", "=nba_players", shared.TYPE_A_NAME)
     page.pick("nbz_number", 3, 2, 20.5, None, "Type a number.")
@@ -339,13 +349,13 @@ def test_a_new_tab_with_charts_needs_only_its_module(present, files, monkeypatch
     """The way for the next builders, and through LibreOffice: the file opens with all charts and without an error."""
     if not __import__("shutil").which("soffice"):
         pytest.skip("LibreOffice is not installed")
-    rest = nba_tabs.registered()[:len(nba_tabs.MODULES) - 1]             # Home has a free row for each module, so the sample takes the place of the last one
-    tabs = [*rest, shared.Tab("NBA Sample", "nbz", "a test", sample)]
+    rest = nba_tabs.registered()
+    tabs = [*rest, shared.Tab("Sample", "nbz", sample)]
     monkeypatch.setattr(nba_tabs, "registered", lambda: rest)
     before = sum(p.startswith("xl/charts/chart") for p in book.build_parts(load_config(NFL / "02-config"), files))
     monkeypatch.setattr(nba_tabs, "registered", lambda: tabs)
     parts = book.build_parts(load_config(NFL / "02-config"), files)
-    assert sum(p.startswith("xl/charts/chart") for p in parts) == before + 2 and "NBA Sample calc" in parts["xl/workbook.xml"]
+    assert sum(p.startswith("xl/charts/chart") for p in parts) == before + 2 and "Sample calc" in parts["xl/workbook.xml"]
     path = tmp_path / "sample.xlsx"
     book.rw.write_package(path, parts)
     subprocess.run(["soffice", f"-env:UserInstallation=file://{tmp_path}/profile", "--headless", "--convert-to", "ods", "--outdir", str(tmp_path), str(path)], check=True, capture_output=True, timeout=170)

@@ -1,4 +1,4 @@
-"""The tabs people use in the one workbook (roadmap 4.0, stage 5): Home, Matchup, Player Props, Game Bets, Players, Glossary.
+"""The tabs people use in the one workbook (roadmap 4.0, stage 5): Home, Team Matchup, Game Bets, Props 1 Player, Player History, Glossary.
 
 ``build`` returns the sheets, their charts and the defined names; ``one_workbook.build_parts`` puts them into the package.
 The hidden tab ``Lists`` holds everything between the tables and the screens: drop-down lists, the state of every tab, and
@@ -31,6 +31,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 from . import one_tables as tables
 from . import one_workbook as book
+from . import tab_names
 from .export_xlsx import NS_MAIN, NS_REL, XML_DECL, col_letter
 from .matchup import FRANCHISES
 
@@ -44,14 +45,14 @@ TEAM_NAMES = {
 assert set(TEAM_NAMES) == FRANCHISES
 TEAMS = [f"{code} {name}" for code, name in sorted(TEAM_NAMES.items())]
 
-ANY_TWO, SAME_GAME, NEXT_OPPONENT = "Any two teams", "Same game as on Matchup", "Next opponent"
+ANY_TWO, SAME_GAME, NEXT_OPPONENT = "Any two teams", f"Same game as on {tab_names.MATCHUP}", "Next opponent"
 WHERE = ("Home team's stadium", "Neutral site")
 SHOW = (("This season - all games", "all"), ("Home games", "home"), ("Away games", "away"), ("Last 5 games", "last 5"), ("Last 3 games", "last 3"))
 POSITIONS = (("QB", "Quarterbacks", "quarterback"), ("RB", "Running backs", "running back"), ("WR", "Wide receivers", "wide receiver"),
              ("TE", "Tight ends", "tight end"), ("K", "Kickers", "kicker"))
 CODES = [p for p, _, _ in POSITIONS]
 ROUNDS = (("WC", "Wild card"), ("DIV", "Divisional"), ("CON", "Conf. final"), ("SB", "Super Bowl"))
-# What Player Props can count: (label, column, in a sentence)
+# What Props 1 Player can count: (label, column, in a sentence)
 STATS = (("Passing yards", "passing_yards", "passing yards"), ("Passing touchdowns", "passing_tds", "passing touchdowns"),
          ("Completions", "completions", "completions"), ("Pass attempts", "attempts", "pass attempts"),
          ("Interceptions", "passing_interceptions", "interceptions"), ("Rushing yards", "rushing_yards", "rushing yards"),
@@ -70,7 +71,7 @@ BESIDE = {"QB": (("Pass attempts", "attempts", ""), ("Completions", "completions
           "WR": (("Targets", "targets", ""), ("Catches", "receptions", ""), ("Touchdowns", "receiving_tds", "rushing_tds")),
           "TE": (("Targets", "targets", ""), ("Catches", "receptions", ""), ("Touchdowns", "receiving_tds", "rushing_tds")),
           "K": (("Field goals made", "fg_made", ""), ("Field goals missed", "fg_missed", ""), ("Extra points made", "pat_made", ""))}
-# The columns of Players: six of the season table (G H I, K L M), then column E and N of the week table
+# The columns of Player History: six of the season table (G H I, K L M), then column E and N of the week table
 _LOST = ("Fumbles lost", "fumbles_lost_total")
 COLUMNS_OF = {
     "QB": (("Passing yards", "passing_yards"), ("Passing touchdowns", "passing_tds"), ("Interceptions", "passing_interceptions"),
@@ -273,6 +274,7 @@ class Skin:
         self.foot = st(10, grey, italic=True, h="left", wrap=True)
         self.off_label = st(10, "FF404040", bold=True, h="left", indent=1)
         self.button = st(11.5, book.LINK, bold=True, underline=True, fill="FFDCE6F5", border=soft, h="center")
+        self.groups = {g.name: st(11, "FFFFFFFF", bold=True, fill=g.color, h="left", indent=1) for g in tab_names.GROUPS}
         self.sample_tick = st(11, "FF1E5B1E", bold=True, fill="FFE2EFDA", border=line, h="center")
         self.sample_easy = st(10, "FF1E5B1E", bold=True, fill="FFE2EFDA", border=line, h="center")
         self.sample_hard = st(10, "FF8A2F00", bold=True, fill="FFFBE3D6", border=line, h="center")
@@ -368,7 +370,7 @@ class Workshop:
     # -- the designed tabs
     def screen(self, name: str, line1: str, line2: str, asks: str) -> Screen:
         """A tab with its first two rows. A message about the rules comes before the second line."""
-        s = self.sheets[name] = Screen(self.strings, list(WIDTHS))
+        s = self.sheets[name] = Screen(self.strings, list(WIDTHS), tab=tab_names.color(name))
         book.frame(s, self.looks, name, self.tabs, "N")
         s.wide("B", "N", 2, f"IF(Rules_State=0,Rules_Line1,{line1})&CHAR(10)&IF(Rules_State=0,Rules_Line2,IF(Rules_State<4,Rules_Line1,{line2}))", self.looks.bar)
         s.conditions.append(("B2:N2", f"OR(Rules_State<4,{asks})" if asks else "Rules_State<4", book.BAR_ASKS))
@@ -459,7 +461,7 @@ def common(w: Workshop) -> None:
     for name, a in (("t_code", code), ("t_label", label), ("t_first", first), ("t_games", games), ("t_next", coming), ("t_record", record), ("t_bye", bye)):
         w.name(name, f"Lists!${a}$3:${a}${last}")
 
-    listed, bets = w.zone("Games on Matchup", "Games on Game Bets")
+    listed, bets = w.zone(f"Games on {tab_names.MATCHUP}", f"Games on {tab_names.BETS}")
     w.let("g_listed", "Games of the next two weeks", f'MIN(COUNTIF(Upcoming[week_no],"<=2"),{GAMES_LISTED - 1})')
     for r in range(3, 3 + GAMES_LISTED):
         w.cell(f"{listed}{r}", ANY_TWO if r == 3 else f'=IF({r - 3}<=g_listed,INDEX(Upcoming[game],{r - 3}),"")')
@@ -524,9 +526,12 @@ PASSED = "This game's date has passed. The result is not in this copy."
 
 
 # ---------------------------------------------------------------- Home
+NEXT = 8 + sum(1 + len(g.tabs) for g in tab_names.GROUPS) + 1             # the row "Next games"
+
+
 def home(w: Workshop) -> None:
     k, looks = w.skin, w.looks
-    s = w.screen("Home", '"Look up NFL teams and players, 2017 to now"',
+    s = w.screen(tab_names.HOME, '"Look up NFL teams and players, 2017 to now"',
                  f'IF(has_data,g_upto&" ("&{day_text("INDEX(About[last_gameday],1)")}&"). More than 10 days old? Ask for a new copy.",g_empty)', "NOT(has_data)")
     s.span("B", "I", 3, "Start here", looks.section)
     s.span("K", "N", 3, "What the signs mean", looks.section)
@@ -543,28 +548,30 @@ def home(w: Workshop) -> None:
         s.span("M", "N", r, text, looks.hint_wrap)
     s.span("B", "I", 7, "What do you want to know?", looks.section)
     s.heights[7] = 22.5
-    for r, tab, text in ((8, "Matchup", "Two teams: who scores more, who has it easy, what happened when they met?"),
-                         (9, "Player Props", "How often did he go over this line? Type any line and see."),
-                         (10, "Game Bets", "How often did these teams beat the spread, or go over the over/under?"),
-                         (11, "Players", "How did a player do, by season and by week?"),
-                         (12, "My Scoring", "How are the fantasy points counted? Can I use my own rules?")):
-        s.put(f"B{r}", f"{tab}  →", k.button)
-        s.link(f"B{r}", tab, "B4", f"{tab}  →")
-        s.span("C", "I", r, text, k.row)
-        s.heights[r] = 19.5
+    r = 8
+    for group in tab_names.GROUPS:                       # a tab that this file does not have leaves its row empty
+        s.span("B", "I", r, group.name, k.groups[group.name])
+        s.heights[r] = 16.5
+        for r, tab in enumerate(group.tabs, r + 1):
+            s.heights[r] = 18.75
+            if tab in w.tabs:
+                s.put(f"B{r}", f"{tab}  →", k.button)
+                s.link(f"B{r}", tab, "B4", f"{tab}  →")
+                s.span("C", "I", r, tab_names.QUESTIONS[tab][0], k.row)
+        r += 1
     week = "INDEX(Upcoming[week],1)"
     kind = "INDEX(Upcoming[game_type],1)"
     names = "".join(f'IF({kind}="{code}","{name}",' for code, name in ROUNDS) + f'"week "&{week}' + ")" * len(ROUNDS)
-    s.wide("B", "D", 13, f'IF(g_next=0,"No coming games in this copy","Next games: "&{names})', looks.section)
-    s.span("E", "I", 13, "games already played are not listed; lines of the last data update; times in ET", looks.section_note)
-    s.span("K", "N", 13, "Good to know", looks.section)
-    s.heights[13] = 22.5
+    s.wide("B", "D", NEXT, f'IF(g_next=0,"No coming games in this copy","Next games: "&{names})', looks.section)
+    s.span("E", "I", NEXT, "games already played are not listed; lines of the last data update; times in ET", looks.section_note)
+    s.span("K", "N", 9, "Good to know", looks.section)
+    s.heights[NEXT] = 22.5
     for a, text in zip("BCEFGHI", ("When", "Game", "Away team\nwon–lost", "Home team\nwon–lost", "Favorite", "Over/under", "Note")):
-        s.put(f"{a}14", text, k.head)
-    s.put("D14", None, k.head)
-    s.merges.append("C14:D14")
-    s.heights[14] = 28.5
-    first, last = 15, 14 + HOME_GAMES
+        s.put(f"{a}{NEXT + 1}", text, k.head)
+    s.put(f"D{NEXT + 1}", None, k.head)
+    s.merges.append(f"C{NEXT + 1}:D{NEXT + 1}")
+    s.heights[NEXT + 1] = 28.5
+    first, last = NEXT + 2, NEXT + 1 + HOME_GAMES
     for n, r in enumerate(range(first, last + 1), 1):
         s.heights[r] = 15.75
         there = f'COUNTIF(Upcoming[week_no],1)>={n}'
@@ -580,14 +587,14 @@ def home(w: Workshop) -> None:
     s.conditions.append((f"C{first}:D{last}", f'$B{first}<>""', k.BOLD))        # before the lines: some programs use only the first match
     w.drawn(s, first, last)
     s.conditions += [(f"I{first}:I{last}", "TRUE", k.FEW)]
-    s.area(f"K14:N{first + 11}", "Fantasy points here follow the rules of one ESPN league, so they can differ from your own app. See My Scoring.\n\n"
+    s.area("K10:N17", f"Fantasy points here follow the rules of one ESPN league, so they can differ from your own app. See {tab_names.SCORING}.\n\n"
            "This workbook shows history. It is not advice, and past results do not predict future ones. It knows nothing about injuries.\n\n"
-           f"A word you do not know? Open Glossary.\n\nData: {SOURCE}.", looks.note)
-    s.span("B", "I", last + 1, "Choose one of these games in the yellow box on Matchup. For any other game, choose Any two teams there.", k.foot)
+           f"A word you do not know? Open {tab_names.GLOSSARY}.\n\nData: {SOURCE}.", looks.note)
+    s.span("B", "I", last + 1, f"Choose one of these games in the yellow box on {tab_names.MATCHUP}. For any other game, choose Any two teams there.", k.foot)
     s.heights[last + 1] = 15.75
 
 
-# ---------------------------------------------------------------- Matchup
+# ---------------------------------------------------------------- Team Matchup
 class Group(NamedTuple):
     """One row of a table with groups of games: what it is called and which games count, left team and right team."""
 
@@ -599,7 +606,7 @@ class Group(NamedTuple):
 
 
 def groups(p: str, ago: str, bets: bool = False) -> list[Group]:
-    """The rows of the tables on Matchup (``p`` = "m") and Game Bets ("b"). ``ago``: the column that counts back."""
+    """The rows of the tables on Team Matchup (``p`` = "m") and Game Bets ("b"). ``ago``: the column that counts back."""
     cur, at = ("season", "g_cur"), lambda v: ("venue", f'"{v}"')
     lines = [("as the favorite", ("spread", '"<0"')), ("as the underdog", ("spread", '">0"'))] if bets else []
     same = lambda label, crit, look="row", mark=True: Group(label, tuple(crit), tuple(crit), look, mark)
@@ -693,9 +700,10 @@ def winner(p: str, suffix: str) -> tuple[str, str]:
 
 def matchup(w: Workshop) -> None:
     k, looks = w.skin, w.looks
-    box, away, where = "Matchup!$B$4", "Matchup!$C$4", "Matchup!$G$4"
-    w.let("m_own", "Matchup: any two teams", f'{box}="{ANY_TWO}"')
-    for name, a in (("m_tgame", box), ("m_taway", away), ("m_thome", "Matchup!$E$4"), ("m_twhere", where), ("m_tshow", "Matchup!$H$29")):
+    here = tab_names.at(tab_names.MATCHUP)
+    box, away, where = here + "$B$4", here + "$C$4", here + "$G$4"
+    w.let("m_own", f"{tab_names.MATCHUP}: any two teams", f'{box}="{ANY_TWO}"')
+    for name, a in (("m_tgame", box), ("m_taway", away), ("m_thome", here + "$E$4"), ("m_twhere", where), ("m_tshow", here + "$H$29")):
         w.typed(name, a)
     w.let("m_row", "The game: row in Upcoming (0 = not in the list)", "IFERROR(MATCH(m_tgame,Upcoming[game],0),0)")
     picked_game(w, "m", "m_tgame")
@@ -717,7 +725,7 @@ def matchup(w: Workshop) -> None:
              f'{pairing}&" · your own pairing"&{records(" this season")},{pairing}&" · no longer in the list of coming games"))')
     line2 = (f'IF(m_state=0,"It takes a minute or two.",IF(m_state<6,"Click the yellow box, then the small arrow.",IF(m_state=8,"It has been played, or it was moved. Choose another game in the yellow box.",'
              f'IF(AND(m_state=6,{passed("m_row")}),"{PASSED}",g_upto))))')
-    s = w.screen("Matchup", line1, line2, "m_state<6,m_state=8")
+    s = w.screen(tab_names.MATCHUP, line1, line2, "m_state<6,m_state=8")
 
     s.put("B3", "1  Choose a game", looks.box_label)
     for a, b, number, text, value, source, prompt in (("C", "D", 2, "Away team", w.picks.away, "t_label", "The team that travels."),
@@ -755,7 +763,7 @@ def matchup(w: Workshop) -> None:
         w.let(x, f"Meetings that the {'away' if res == 'W' else 'home'} team won", f'IF(m_ok,COUNTIFS({_criteria("m_a", met(("result", chr(34) + res + chr(34))))}),0)')
 
     # ---- 1 and 5: points and fantasy points
-    na, nb = w.zone("Games, away team (same rows as Matchup)", "Games, home team")
+    na, nb = w.zone(f"Games, away team (same rows as {tab_names.MATCHUP})", "Games, home team")
     points = groups("m", "games_ago")
     fantasy = groups("m", "fp_games_ago")
     mean = lambda column: lambda side, crit, n: average(side, crit, column)
@@ -786,7 +794,7 @@ def matchup(w: Workshop) -> None:
         look = (lambda a, split: getattr(k, a + ("_split" if split else ""))) if n < shown else (lambda a, split: k.item_real if a == "real" else k.item_cell)
         s.f(f"B{r}", f'IF(AND(m_ok,g_cur-{n}>=g_first),g_cur-{n},"")', k.row if n < shown else k.item)
         for a, side in ((na, "m_a"), (nb, "m_h")):
-            w.cell(f"{a}{r}", f'=IF(Matchup!$B{r}="",0,{n_games(side, (("season", f"Matchup!$B{r}"),), "fp_off")})')
+            w.cell(f"{a}{r}", f'=IF({here}$B{r}="",0,{n_games(side, (("season", f"{here}$B{r}"),), "fp_off")})')
         for letter, column in (("C", "fp_off"), ("E", "fpa_off"), ("G", "fp_dst")):
             for a, side, x, split in ((letter, "m_a", na, True), (col_letter(book._col(letter) + 1), "m_h", nb, False)):
                 s.f(f"{a}{r}", f'IF($B{r}="","",IF(Lists!${x}{r}=0,"–",{average(side, (("season", f"$B{r}"),), column)}))', look("real", split))
@@ -820,7 +828,7 @@ def matchup(w: Workshop) -> None:
               f'COUNTIFS({_criteria(f"m_{side}", (("season", "g_base"), ("season_type", chr(34) + "POST" + chr(34)), ("fp_games_ago", NUMBER)))}),0)')
         w.let(f"m_lim{side}", "Count back to this game", f'm_new{side}+IF(m_set="last 5",5,IF(m_set="last 3",3,99))')
         w.let(f"m_ven{side}", "Venue in that setting", 'IF(m_set="home","Home",IF(m_set="away","Away","*"))')
-    ra, rh = w.zone("Row of the home team's defense in DefenseRanks (same rows as Matchup)", "Row of the away team's defense")
+    ra, rh = w.zone(f"Row of the home team's defense in DefenseRanks (same rows as {tab_names.MATCHUP})", "Row of the away team's defense")
     places = [*((f"{name} ({p})", p, f"fp_{p.lower()}", "row") for p, name, _ in POSITIONS), ("All offense", "OFF", "fp_off", "row_bold"),
               ("Defense/special teams (D/ST)", "DST", "fp_dst", "row"), ("Offense + D/ST", "ALL", "fp_off+fp_dst", "row_bold")]
     for r, (text, position, columns, look) in enumerate(places, head + 2):
@@ -891,7 +899,7 @@ def matchup(w: Workshop) -> None:
     for name, a in (("x_first", pf), ("x_ga", ga), ("x_ta", ta), ("x_gh", gh), ("x_th", th)):
         w.name(name, f"Lists!${a}$3:${a}${end}")
     w.let("x_free", "Rows left in the list of players", f'{PLAYERS}-COUNT(x_first)')
-    # The list of positions that l_codes names; Player Props and Players use it too.
+    # The list of positions that l_codes names; Props 1 Player and Player History use it too.
     codes, = w.zone("Positions")
     for r, p in enumerate(CODES, 3):
         w.cell(f"{codes}{r}", p)
@@ -951,7 +959,7 @@ def matchup(w: Workshop) -> None:
     last = first + MEETINGS - 1
     s.conditions += [(f"{a}{first}:{a}{last}", f'$B{first}<>""', k.SPLIT) for a in "EGI"]
     w.drawn(s, first, last)
-    s.span("B", "I", last + 1, f"Data: {SOURCE}: scored with the rules on My Scoring.", k.foot)
+    s.span("B", "I", last + 1, f"Data: {SOURCE}: scored with the rules on {tab_names.SCORING}.", k.foot)
     s.heights[last + 1] = 15.75
     assert last + 1 == LAST + 1
 
@@ -1034,13 +1042,13 @@ def matchup(w: Workshop) -> None:
         r, back = 3 + i, 9 - i
         w.cell(f"{ys}{r}", f'=IF(m_ok,(g_cur-{back})&"","")')
         for a, c in ((ya, "C"), (yh, "D")):
-            w.cell(f"{a}{r}", f"=IF(ISNUMBER(Matchup!${c}${R6 + 3 + back}),Matchup!${c}${R6 + 3 + back},NA())")
+            w.cell(f"{a}{r}", f"=IF(ISNUMBER({here}${c}${R6 + 3 + back}),{here}${c}${R6 + 3 + back},NA())")
     s.chart = Chart("Offense: fantasy points per game", f"Lists!${ys}$3:${ys}$12",
                                       [Series("line", ya, "1F4E79"), Series("line", yh, "C55A11", dash=True, square=True)], (10, R6), (3200400, 2400300))
 
 
 
-# ---------------------------------------------------------------- players of a team, for Player Props and Players
+# ---------------------------------------------------------------- players of a team, for Props 1 Player and Player History
 SEASON_CELLS, GAME_CELLS = "PlayerSeasons[[season]:[built_utc]]", "PlayerGames[[season]:[built_utc]]"
 
 
@@ -1100,10 +1108,10 @@ def played(p: str) -> str:
     return f'"Last played: week "&{table_cell("week", f"{p}_xf", "PlayerGames")}&" of "&{table_cell("season", f"{p}_xf", "PlayerGames")}&{waiting(p)}'
 
 
-# ---------------------------------------------------------------- Player Props
+# ---------------------------------------------------------------- Props 1 Player
 def props(w: Workshop) -> None:
     k, looks = w.skin, w.looks
-    tab = "'Player Props'!"
+    tab = tab_names.at(tab_names.PROPS_ONE)
     team_box, player_box, stat_box, line_box, other_box = (f"{tab}${a}$4" for a in "BCEGH")
     labels, columns, nouns = w.zone("Statistic", "Column", "In a sentence")
     for r, x in enumerate(STATS, 3):
@@ -1125,7 +1133,7 @@ def props(w: Workshop) -> None:
 
     for name, a in (("p_tteam", team_box), ("p_tplayer", player_box), ("p_tstat", stat_box), ("p_tother", other_box)):
         w.typed(name, a)
-    w.let("p_tn", "Player Props: number of the team", "IF(has_data,IFERROR(MATCH(p_tteam,t_label,0),0),0)")
+    w.let("p_tn", f"{tab_names.PROPS_ONE}: number of the team", "IF(has_data,IFERROR(MATCH(p_tteam,t_label,0),0),0)")
     roster(w, "p", "p_tn", 'IF({season}<g_base,"",IFERROR(MATCH({position},l_codes,0)*100000+(g_cur-{season})*10000+{rank},""))', '{name}&" ("&{position}&")"', PROP_PLAYERS)
     w.let("p_row", "The player: row in PlayerSeasons (0 = not in the list)", f'IF(OR(p_count=0,{player_box}=""),0,IFERROR(INDEX(p_rows,MATCH(p_tplayer,p_all,0)),0))')
     c = lambda column: table_cell(column, "p_row", "PlayerSeasons")
@@ -1176,7 +1184,7 @@ def props(w: Workshop) -> None:
     line2 = (f'IF(p_state=0,"It takes a minute or two.",IF(p_state<4,"Click the yellow box, then the small arrow.",IF(p_ls=2,"His average is "&{one("p_avg")}&". Type the line from your betting app into box 4.",'
              f'IF(p_out,"Has not played since "&{latest}&" · ","")&IF(p_on=0,IF({other_box}="{NEXT_OPPONENT}","No coming game of "&p_team&" in this copy","Choose another opponent in box 5"),{game})'
              f'&IF(INDEX(t_bye,p_tn)>0," · Week off: week "&INDEX(t_bye,p_tn),"")&IF(p_out,""," · Last played: "&{latest}))))')
-    s = w.screen("Player Props", line1, line2, "p_state<4,p_ls=1,p_ls=2,p_out")
+    s = w.screen(tab_names.PROPS_ONE, line1, line2, "p_state<4,p_ls=1,p_ls=2,p_out")
     for a, b, text in (("B", "B", "1  Team"), ("C", "D", "2  Player"), ("E", "F", "3  What to count"), ("G", "G", "4  Your line"), ("H", "I", "5  Opponent")):
         s.span(a, b, 3, text, looks.box_label)
     for a, b, value in (("B", "B", w.picks.prop_team), ("C", "D", w.picks.prop_player), ("E", "F", w.picks.prop_stat), ("H", "I", w.picks.prop_opponent)):
@@ -1382,15 +1390,15 @@ def _player(p: str, crit) -> str:
 # ---------------------------------------------------------------- Game Bets
 def bets(w: Workshop) -> None:
     k, looks = w.skin, w.looks
-    box = "'Game Bets'!$B$4"
-    w.let("b_same", "Game Bets: same game as on Matchup", f'{box}="{SAME_GAME}"')
+    box = tab_names.at(tab_names.BETS) + "$B$4"
+    w.let("b_same", f"{tab_names.BETS}: same game as on {tab_names.MATCHUP}", f'{box}="{SAME_GAME}"')
     w.typed("b_tgame", box)
     w.let("b_row", "The game: row in Upcoming (0 = none)", "IF(b_same,IF(m_own,0,m_row),IFERROR(MATCH(b_tgame,Upcoming[game],0),0))")
     picked_game(w, "b", "b_tgame")
     for x, m, t, column in (("b_an", "m_an", "b_t1", "away"), ("b_hn", "m_hn", "b_t2", "home")):
         w.let(x, f"Number of the {column} team", f"IF(b_same,IF(m_ok,{m},0),IFERROR(MATCH(IF(b_row>0,INDEX(Upcoming[{column}],b_row),{t}),t_code,0),0))")
     w.let("b_neutral", "Neutral site", f'IF(b_same,m_neutral,IF(b_row>0,INDEX(Upcoming[neutral],b_row)=1,ISNUMBER(FIND(" v ",{box}))))')
-    w.let("b_state", "0 no data, 1 choose a game here, 2 choose on Matchup, 3 coming game, 4 own pairing, 5 game that has left the list",
+    w.let("b_state", "0 no data, 1 choose a game here, 2 choose on the other tab, 3 coming game, 4 own pairing, 5 game that has left the list",
           "IF(NOT(has_data),0,IF(OR(b_an=0,b_hn=0,b_an=b_hn),IF(b_same,2,1),IF(b_row>0,3,IF(AND(b_same,m_own),4,5))))")
     w.let("b_ok", "Two teams are chosen", "b_state>=3")
     team_block(w, "b_a", "b_an", "b_ok", "Away team")
@@ -1406,15 +1414,15 @@ def bets(w: Workshop) -> None:
     line_text = f'IF(b_sp="","no spread posted yet",IF(b_sp=0,"no favorite (spread 0)","spread "&{spreads}))&" · "&IF(b_tot="","no over/under posted yet","over/under "&b_tot)'
     pairing = 'b_a&IF(b_neutral," v "," at ")&b_h'
     short_time = f'{get("kickoff")}&IF(ISNUMBER(FIND(",",{get("kickoff")}))," ET","")'
-    line1 = (f'IF(b_state=0,g_empty,CHOOSE(b_state,"Choose a game in the yellow box","Choose a game on Matchup, or one here",{pairing}&" · "&{line_text}&" · "&{short_time},'
-             f'{pairing}&" · your own pairing on Matchup, so there is no line",{pairing}&" · no longer in the list of coming games"))')
+    line1 = (f'IF(b_state=0,g_empty,CHOOSE(b_state,"Choose a game in the yellow box","Choose a game on {tab_names.MATCHUP}, or one here",{pairing}&" · "&{line_text}&" · "&{short_time},'
+             f'{pairing}&" · your own pairing on {tab_names.MATCHUP}, so there is no line",{pairing}&" · no longer in the list of coming games"))')
     line2 = (f'IF(b_state=0,"It takes a minute or two.",IF(b_state<3,"Click the yellow box, then the small arrow.",IF(b_state=5,"It has been played, or it was moved. Choose another game.",'
              f'IF(AND(b_state=3,{passed("b_row")}),"{PASSED}",g_upto))))')
-    s = w.screen("Game Bets", line1, line2, "b_state<3,b_state=5")
+    s = w.screen(tab_names.BETS, line1, line2, "b_state<3,b_state=5")
     s.put("B3", "1  Choose a game", looks.box_label)
     s.put("B4", w.picks.bet_game, k.box)
-    s.choice("B4", "l_bets", "Choose a game", "The game chosen on Matchup, or another one.")
-    s.wide("C", "G", 4, f'IF(b_same,"It starts with the game you chose on Matchup.","To follow Matchup again, choose ""{SAME_GAME}"".")', looks.hint)
+    s.choice("B4", "l_bets", "Choose a game", f"The game chosen on {tab_names.MATCHUP}, or another one.")
+    s.wide("C", "G", 4, f'IF(b_same,"It starts with the game you chose on {tab_names.MATCHUP}.","To follow {tab_names.MATCHUP} again, choose ""{SAME_GAME}"".")', looks.hint)
     s.area("K3:N4", "Only this tab changes when you choose another game here.", looks.hint_wrap)
     s.heights.update({3: 15, 4: 18.75})
     R1, R2 = 15, 34
@@ -1422,7 +1430,7 @@ def bets(w: Workshop) -> None:
     w.jumps(s, (("Records", R1), ("Last 10 games", R2), ("Meetings", R3)))
 
     # ---- 1: records
-    na, nb = w.zone("Games with a spread, away team (same rows as Game Bets)", "Home team")
+    na, nb = w.zone(f"Games with a spread, away team (same rows as {tab_names.BETS})", "Home team")
     rows = groups("b", "games_ago", bets=True)
     part = lambda column, value: lambda side, crit, n: f'COUNTIFS({_criteria(side, (*crit, (column, value)))})&" of "&{n}'
     totals = (("total_points", NUMBER), ("total_line", NUMBER))
@@ -1465,7 +1473,7 @@ def bets(w: Workshop) -> None:
     for a, text in zip("BCDEFGHI", ('"Date"', '"Winner"', 'IF(b_ok,"Score"&CHAR(10)&b_a&"–"&b_h,"Score")', 'IF(b_ok,b_a&" spread","Spread")', '"Beat the spread"', '"Over/under line"', '"Total points"', '"Over or under"')):
         s.f(f"{a}{head}", text, k.head)
     s.heights[head] = 28.5
-    mr, = w.zone("Meetings on Game Bets: row in TeamGames")
+    mr, = w.zone(f"Meetings on {tab_names.BETS}: row in TeamGames")
     first = head + 1
     for n in range(MEETINGS):
         r, x = first + n, f"{mr}{3 + n}"
@@ -1541,14 +1549,14 @@ def bets(w: Workshop) -> None:
     s.area(f"K{R2 + 1}:N{R2 + 6}", '"-3.5, no": the team was the favorite by 3.5 points and did not beat the spread.\n"+11.5, yes": it was the underdog by 11.5 and did better.\n"over 40.5": more than 40.5 points were scored.', looks.note)
 
 
-# ---------------------------------------------------------------- Players
+# ---------------------------------------------------------------- Player History
 def players(w: Workshop) -> None:
     k, looks = w.skin, w.looks
-    team_box, position_box, player_box, season_box = (f"Players!${a}$4" for a in "BCEG")
+    team_box, position_box, player_box, season_box = (f"{tab_names.at(tab_names.HISTORY)}${a}$4" for a in "BCEG")
     w.let("g_srows", "Rows of PlayerSeasons", "COUNT(PlayerSeasons[season])")
     for name, a in (("y_tteam", team_box), ("y_tposition", position_box), ("y_tplayer", player_box), ("y_tseason", season_box)):
         w.typed(name, a)
-    w.let("y_tn", "Players: number of the team", "IF(has_data,IFERROR(MATCH(y_tteam,t_label,0),0),0)")
+    w.let("y_tn", f"{tab_names.HISTORY}: number of the team", "IF(has_data,IFERROR(MATCH(y_tteam,t_label,0),0),0)")
     w.let("y_pn", "Number of the position", "IFERROR(MATCH(y_tposition,l_codes,0),0)")
     roster(w, "y", "y_tn", f'IF(OR(y_pn=0,{{position}}<>{position_box}),"",(g_cur-{{season}})*10000+{{rank}})', "{name}", TEAM_PLAYERS)
     w.let("y_row", "The player: row in PlayerSeasons (0 = not in the list)", f'IF(OR(y_count=0,{player_box}=""),0,IFERROR(INDEX(y_rows,MATCH(y_tplayer,y_all,0)),0))')
@@ -1581,8 +1589,8 @@ def players(w: Workshop) -> None:
     absent(w, "y", "y_tn", "y_ok", "y_now")
     line1 = (f'IF(y_state=0,g_empty,CHOOSE(y_state,"Choose his latest team in box 1","Choose a position in box 2",IF({player_box}="","Choose a player in box 3",{player_box}&" is not in the list of "&INDEX(t_label,y_tn)&", "&{position_box}&": choose a player in box 3"),'
              f'IF({season_box}="","Choose a season in box 4",y_name&" has no regular season "&{season_box}&" in this workbook: choose another one in box 4"),y_name&", "&{position_box}&", "&INDEX(t_label,y_tn)&" · "&{played("y")}))')
-    line2 = f'IF(y_state=0,"It takes a minute or two.",IF(y_state<5,"Click the yellow box, then the small arrow.",IF(y_out,"Has not played since week "&{table_cell("week", "y_xf", "PlayerGames")}&" · ","")&"Fantasy points use the rules on My Scoring"))'
-    s = w.screen("Players", line1, line2, "y_state<5,y_out")
+    line2 = f'IF(y_state=0,"It takes a minute or two.",IF(y_state<5,"Click the yellow box, then the small arrow.",IF(y_out,"Has not played since week "&{table_cell("week", "y_xf", "PlayerGames")}&" · ","")&"Fantasy points use the rules on {tab_names.SCORING}"))'
+    s = w.screen(tab_names.HISTORY, line1, line2, "y_state<5,y_out")
     for a, b, text, value, source, prompt in (("B", "B", "1  Team (his latest)", w.picks.team, "t_label", "The last team he played for."), ("C", "D", "2  Position", w.picks.position, "l_codes", "QB, RB, WR, TE or K."),
                                               ("E", "F", "3  Player", w.picks.player, "y_list", "Players of this team and position, past players last."),
                                               ("G", "G", "4  Season", w.picks.season, "y_seasons", "One of his seasons.")):
@@ -1596,8 +1604,8 @@ def players(w: Workshop) -> None:
     w.jumps(s, (("By season", R1), ("By week", R2)))
     listed = "INDEX(y_syear,1)>=g_base"
     since = 'IF(g_base<>g_cur,"since "&g_base,IF(g_live,"this season","in "&g_cur))'
-    s.wide("K", "N", 6, f'IF(y_ok,IF({listed},"Go to Player Props →",""),"")', k.go)
-    s.link("K6", "Player Props", "B4", "Go to Player Props →")
+    s.wide("K", "N", 6, f'IF(y_ok,IF({listed},"Go to {tab_names.PROPS_ONE} →",""),"")', k.go)
+    s.link("K6", tab_names.PROPS_ONE, "B4", f"Go to {tab_names.PROPS_ONE} →")
 
     # ---- the short version
     w.title(s, 6, '"The short version"', '"regular season"')
@@ -1622,8 +1630,8 @@ def players(w: Workshop) -> None:
     when = lambda r: f'{table_cell("week", r, "PlayerGames")}&IF({table_cell("venue", r, "PlayerGames")}="Away"," at "," v ")&{table_cell("opponent", r, "PlayerGames")}'
     w.short(s, 10, 17.25, '"Best and worst week?"', show(f'{one(pts("y_hi"))}&" and "&{one(pts("y_lo"))}'), show(f'"Week "&{when("y_hi")}&", week "&{when("y_lo")}&"."'),
             show(f'IF(y_now,"this season","season "&y_s)&{few("y_rn")}'))
-    s.area("K7:N10", F(f'IF(y_ok,IF({listed},"How often did he go over a line? Open Player Props and choose him there.","He is not on Player Props. It lists only players with a game "&{since}&"."),'
-           f'"How often did a player go over a line? Open Player Props. It lists players with a game "&{since}&".")', None), looks.note)
+    s.area("K7:N10", F(f'IF(y_ok,IF({listed},"How often did he go over a line? Open {tab_names.PROPS_ONE} and choose him there.","He is not on {tab_names.PROPS_ONE}. It lists only players with a game "&{since}&"."),'
+           f'"How often did a player go over a line? Open {tab_names.PROPS_ONE}. It lists players with a game "&{since}&".")', None), looks.note)
 
     # ---- columns that follow the position
     heads, cols = w.zone("Columns by position: heading", "Column")
@@ -1718,7 +1726,7 @@ WORDS = (
     ("D/ST", "Team defense and special teams: sacks, tackles, interceptions, returns, points and yards allowed.", 18),
     ("EASY, HARD", "How much a defense gives up to a position. EASY: among the 8 teams that give up the most, and at least 10% above the average team. HARD: among the 8 that give up the least, and at least 10% below. "
                    "Everything else is average.", 44.25),
-    ("Fantasy points", "Points for a player's statistics, counted with the rules on My Scoring. Never the points on the scoreboard.", 18),
+    ("Fantasy points", f"Points for a player's statistics, counted with the rules on {tab_names.SCORING}. Never the points on the scoreboard.", 18),
     ("Favorite, underdog", "The team expected to win, and the other one. The favorite has the negative spread, for example HOU -7.", 18),
     ("(few)", "Fewer than 5 games, or fewer than 3 when two teams met. One game can change such a number a lot.", 18),
     ("Line", "The number a betting app offers, for example 99.5 receiving yards. You bet on over or under.", 18),
@@ -1736,7 +1744,7 @@ WORDS = (
 
 
 def glossary(w: Workshop) -> None:
-    s = w.screen("Glossary", '"What the words mean"', '"In alphabetical order"', "")
+    s = w.screen(tab_names.GLOSSARY, '"What the words mean"', '"In alphabetical order"', "")
     s.span("B", "I", 3, "Words", w.looks.section)
     s.heights[3] = 22.5
     for r, (word, text, height) in enumerate(WORDS, 4):
@@ -2358,8 +2366,8 @@ class _Lazy:
 
 
 # ---------------------------------------------------------------- everything together
-VIEWS = ("Home", "Matchup", "Player Props", "Game Bets", "Players", "Glossary")
-ACTIVE = {"Home": "B8", "Matchup": "B4", "Player Props": "B4", "Game Bets": "B4", "Players": "B4", "Glossary": "B4"}
+VIEWS = (tab_names.HOME, tab_names.MATCHUP, tab_names.BETS, tab_names.PROPS_ONE, tab_names.HISTORY, tab_names.GLOSSARY)
+ACTIVE = {tab_names.HOME: "B9"}                          # elsewhere B4
 UP_TO_DATE = {"Rules_State": 4, "Rules_Line1": "The league rules are in use, and all tabs are up to date", "Rules_Line2": ""}
 NO_NUMBERS = {"Rules_State": 0, "Rules_Line1": "There are no numbers in this workbook yet", "Rules_Line2": "Click Data > Refresh All. It takes a minute or two."}
 
@@ -2387,7 +2395,7 @@ class Screens:
         self.calc.load(data, rules or (UP_TO_DATE if data["PlayerGames"] else NO_NUMBERS), today or date.fromisoformat(built[:10]))
 
     def values(self, boxes: dict[tuple[str, str], object] | None = None) -> dict[str, dict[str, object]]:
-        """Tab: cell: value. ``boxes``: other entries for yellow boxes, for example {("Matchup", "B4"): "Any two teams"}."""
+        """Tab: cell: value. ``boxes``: other entries for yellow boxes, for example {("Team Matchup", "B4"): "Any two teams"}."""
         calc, changed = self.calc, {}
         for (n, ref), v in (boxes or {}).items():
             letters, r = re.fullmatch(r"([A-Z]+)(\d+)", ref).groups()
@@ -2413,7 +2421,7 @@ def build(strings, st: book.Styles, looks: book.Looks, tabs: list[str], data: di
                 if isinstance(v, F):
                     row[c] = (F(v.text, values[n][f"{col_letter(c)}{r}"]), style)
     values = {n: {ref: v.args[0] if isinstance(v, ExcelError) else v for ref, v in sheet.items()} for n, sheet in values.items()}
-    out = {n: s.xml(selected=n == tabs[0], active=ACTIVE[n]) for n, s in w.sheets.items()}
+    out = {n: s.xml(selected=n == tabs[0], active=ACTIVE.get(n, "B4")) for n, s in w.sheets.items()}
     out["Lists"] = lists_xml(w.lists)
     drawings = {n: (drawing_xml(s.chart, f"Chart: {n}"), chart_xml(s.chart, values["Lists"])) for n, s in w.sheets.items() if s.chart}
     return Built(out, drawings, w.names, values, screens)

@@ -12,6 +12,8 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from statistics import mean, median
 
+from nflpipe import tab_names                           # only the names of the tabs
+
 NAMES = dict(zip("ARI ATL BAL BUF CAR CHI CIN CLE DAL DEN DET GB HOU IND JAX KC LA LAC LV MIA MIN NE NO NYG NYJ PHI PIT SEA SF TB TEN WAS".split(),
                  "Cardinals Falcons Ravens Bills Panthers Bears Bengals Browns Cowboys Broncos Lions Packers Texans Colts Jaguars Chiefs Rams Chargers Raiders "
                  "Dolphins Vikings Patriots Saints Giants Jets Eagles Steelers Seahawks 49ers Buccaneers Titans Commanders".split()))
@@ -139,9 +141,9 @@ class World:
 
     def tabs(self, p) -> dict[str, dict[str, object]]:
         self.bets_game = None
-        out = {"Home": self.home(), "Matchup": self.matchup(p), "Player Props": self.props(p), "Game Bets": self.bets(p), "Players": self.players(p), "Glossary": {
+        out = {"Home": self.home(), tab_names.MATCHUP: self.matchup(p), tab_names.PROPS_ONE: self.props(p), tab_names.BETS: self.bets(p), tab_names.HISTORY: self.players(p), tab_names.GLOSSARY: {
             "B2": "What the words mean\nIn alphabetical order"}}
-        for tab, rows in (("Matchup", (*range(17, 29), *range(43, 47), *range(68, 80), *range(84, 95))), ("Game Bets", range(18, 34))):
+        for tab, rows in ((tab_names.MATCHUP, (*range(17, 29), *range(43, 47), *range(68, 80), *range(84, 95))), (tab_names.BETS, range(18, 34))):
             for r in rows:                               # hidden: numbers of games for the check marks and "(few)"
                 out[tab].setdefault(f"P{r}", 0)
                 out[tab].setdefault(f"Q{r}", 0)
@@ -153,10 +155,10 @@ class World:
         if self.upcoming:
             u = self.upcoming[0]
             rounds = {"WC": "Wild card", "DIV": "Divisional", "CON": "Conf. final", "SB": "Super Bowl"}
-            out["B13"] = "Next games: " + rounds.get(u["game_type"], f"week {u['week']}")
+            out["B26"] = "Next games: " + rounds.get(u["game_type"], f"week {u['week']}")
         else:
-            out["B13"] = "No coming games in this copy"
-        for r, u in enumerate([u for u in self.upcoming if u["week_no"] == 1], 15):
+            out["B26"] = "No coming games in this copy"
+        for r, u in enumerate([u for u in self.upcoming if u["week_no"] == 1], 28):
             s, t = u["away_spread"], u["total_line"]
             out.update({f"B{r}": u["kickoff"], f"C{r}": f"{u['away']} v {u['home']} (neutral)" if u["neutral"] else f"{u['away']} at {u['home']}",
                         f"E{r}": self.wins(u["away"]), f"F{r}": self.wins(u["home"]),
@@ -164,7 +166,7 @@ class World:
                         f"H{r}": "not posted" if t is None else t, f"I{r}": "date has passed" if self.past(u) else ""})
         return out
 
-    # -- Matchup
+    # -- Team Matchup
     def game(self, label) -> tuple[dict | None, str | None, str | None, bool]:
         """The coming game with this label, or the two teams that an old label names."""
         for u in self.upcoming:
@@ -176,7 +178,7 @@ class World:
         return None, None, None, " v " in str(label or "")
 
     def choice(self, p) -> tuple[int, dict | None, str | None, str | None, bool]:
-        """State of Matchup, game, away team, home team, neutral site."""
+        """State of Team Matchup, game, away team, home team, neutral site."""
         code = {f"{c} {n}".lower(): c for c, n in NAMES.items()}
         if str(p.game).lower() == "any two teams":
             a, h = (code.get(str(x or "").lower()) for x in (p.away, p.home))
@@ -397,17 +399,17 @@ class World:
 
     # -- Game Bets
     def bets(self, p) -> dict[str, object]:
-        same = str(p.bet_game or "").lower() == "same game as on matchup"
+        same = str(p.bet_game or "").lower() == f"Same game as on {tab_names.MATCHUP}".lower()
         if same:
             state, u, a, h, neutral = self.choice(p)
             state = 2 if state < 6 else {6: 3, 7: 4, 8: 5}[state]
         else:
             u, a, h, neutral = self.game(p.bet_game)
             state = 1 if not (a and h) or a == h else 3 if u else 5
-        out = {"G6": self.when + ", unless it says otherwise", "C4": "It starts with the game you chose on Matchup." if same else 'To follow Matchup again, choose "Same game as on Matchup".', "B7": "What does the spread mean?", "B8": "And the over/under?", "B9": "Rest and roof?",
+        out = {"G6": self.when + ", unless it says otherwise", "C4": f"It starts with the game you chose on {tab_names.MATCHUP}." if same else f'To follow {tab_names.MATCHUP} again, choose "Same game as on {tab_names.MATCHUP}".', "B7": "What does the spread mean?", "B8": "And the over/under?", "B9": "Rest and roof?",
                "B10": "How often did they beat the spread?", "B12": "Lately?", "G47": f"since {self.first}, newest first"}
         if state < 3:
-            out.update({"B2": ("Choose a game in the yellow box" if state == 1 else "Choose a game on Matchup, or one here") + "\n" + CLICK, "B11": "In this game's setting?", "B13": "How often did they win?",
+            out.update({"B2": ("Choose a game in the yellow box" if state == 1 else f"Choose a game on {tab_names.MATCHUP}, or one here") + "\n" + CLICK, "B11": "In this game's setting?", "B13": "How often did they win?",
                         "B14": "How many points in their games?", "B47": "3  When they met", "D49": "Score", "E49": "Spread"})
             return out
         name = f"{a} v {h}" if neutral else f"{a} at {h}"
@@ -418,7 +420,7 @@ class World:
             line += " · " + ("no over/under posted yet" if total is None else f"over/under {num(total)}")
             out["B2"] = f"{name} · {line} · {u['kickoff']}{' ET' if ',' in u['kickoff'] else ''}\n{PASSED if self.past(u) else self.upto}"
         elif state == 4:
-            out["B2"] = f"{name} · your own pairing on Matchup, so there is no line\n{self.upto}"
+            out["B2"] = f"{name} · your own pairing on {tab_names.MATCHUP}, so there is no line\n{self.upto}"
         else:
             out["B2"] = f"{name} · no longer in the list of coming games\nIt has been played, or it was moved. Choose another game."
         for c, t in zip("CDEFGH", (a, h) * 3):
@@ -512,7 +514,7 @@ class World:
                         "C14": ", ".join(f"{t} {sum(g['total_points'] > total for g in played[t])} of {len(played[t])}" for t in (a, h))})
         return out
 
-    # -- Player Props
+    # -- Props 1 Player
     def squad(self, team: str) -> list[tuple[str, dict]]:
         """(label, latest season) of the players whose latest team it is, with a game in the season of the short version or later."""
         rows = [s[0] for s in self.seasons.values() if s[0]["team"] == team and s[0]["season"] >= self.base and s[0]["position"] in PLURAL]
@@ -668,7 +670,7 @@ class World:
                             f"E{r}": DASH if not ok else f"over by {num(gap)}" if v > line else f"under by {num(gap)}" if v < line else "exactly", **{f"{c}{r}": x for c, x in zip("FGH", three)}})
         return out
 
-    # -- Players
+    # -- Player History
     def players(self, p) -> dict[str, object]:
         code = {f"{c} {n}".lower(): c for c, n in NAMES.items()}
         team, position = code.get(str(p.team or "").lower()), next((k for k in PLURAL if k.lower() == str(p.position or "").lower()), None)
@@ -690,9 +692,9 @@ class World:
             out[f"{c}23"] = out[f"{c}38"] = text
         since = f"since {self.base}" if self.base != self.cur else "this season" if self.live else f"in {self.cur}"
         listed = bool(seasons) and seasons[0]["season"] >= self.base
-        out["K6"] = "Go to Player Props →" if listed else ""
-        out["K7"] = (f"How often did a player go over a line? Open Player Props. It lists players with a game {since}." if not seasons else
-                     "How often did he go over a line? Open Player Props and choose him there." if listed else f"He is not on Player Props. It lists only players with a game {since}.")
+        out["K6"] = f"Go to {tab_names.PROPS_ONE} →" if listed else ""
+        out["K7"] = (f"How often did a player go over a line? Open {tab_names.PROPS_ONE}. It lists players with a game {since}." if not seasons else
+                     f"How often did he go over a line? Open {tab_names.PROPS_ONE} and choose him there." if listed else f"He is not on {tab_names.PROPS_ONE}. It lists only players with a game {since}.")
         out["E38"], out["N38"] = pair[0] if pair else "", "Carries" if last else ""
         plural = PLURAL[k].lower()
         out["B37"] = "2  Week by week"
@@ -719,7 +721,7 @@ class World:
         games = self.of_player[pid]
         out["B2"] = f"{name}, {position}, {team} {NAMES[team]} · Last played: week {games[0]['week']} of {games[0]['season']}{self.pending(team, games[0])}\n"
         now = year == self.cur and self.live
-        out["B2"] += (f"Has not played since week {games[0]['week']} · " if now and self.missed(team, games[0]) >= 3 else "") + "Fantasy points use the rules on My Scoring"
+        out["B2"] += (f"Has not played since week {games[0]['week']} · " if now and self.missed(team, games[0]) >= 3 else "") + f"Fantasy points use the rules on {tab_names.SCORING}"
 
         # 2
         weeks = [g for g in games if g["season"] == year]

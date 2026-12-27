@@ -1,4 +1,4 @@
-"""Every number of ``NBA Trends`` and of its two charts agrees with ``nba_trends_oracle``, which does not use the formulas."""
+"""Every number of ``Trend Charts`` and of its two charts agrees with ``nba_trends_oracle``, which does not use the formulas."""
 
 from __future__ import annotations
 
@@ -9,12 +9,13 @@ import pytest
 
 from nba_trends_oracle import COLUMNS, FEW, PLAYER, SHOWN, TEAM, Trends
 from nba_worlds import WORLDS, World, grey
+from nflpipe import tab_names
 from nflpipe import one_screens as screens
 from nflpipe.nba_tabs import charts, trends
 from screens_oracle import NAMES
 from test_one_screens import equal, files, rules  # noqa: F401 (fixtures)
 
-TAB = "NBA Trends"
+TAB = tab_names.TRENDS
 full = lambda code: f"{code} {NAMES[code]}"
 
 
@@ -129,12 +130,12 @@ def test_every_way_to_fill_the_yellow_cells(world):
 
 
 def test_the_same_numbers_as_on_the_other_tabs(world):
-    """Season averages of ``Players``, and of the regular season on ``Matchup``."""
+    """Season averages of ``Player History``, and of the regular season on ``Team Matchup``."""
     truth, compared = world.truth["today"], 0
     for name, position, stats in (("Josh Allen", "QB", {"G": "Passing yards", "H": "Passing touchdowns", "I": "Interceptions thrown", "K": "Rushing yards"}), ("Derrick Henry", "RB", {"G": "Rushing yards", "H": "Carries", "K": "Receiving yards"}),
                                   ("Justin Jefferson", "WR", {"G": "Receiving yards", "H": "Catches"}), ("Harrison Butker", "K", {"G": "Field goals made", "I": "Extra points made"})):
         team = truth.players[name][0]["team"]
-        old = world.present.values({("Players", "B4"): full(team), ("Players", "C4"): position, ("Players", "E4"): name})["Players"]
+        old = world.present.values({(tab_names.HISTORY, "B4"): full(team), (tab_names.HISTORY, "C4"): position, (tab_names.HISTORY, "E4"): name})[tab_names.HISTORY]
         for letter, stat in {**stats, "E": "Fantasy points"}.items():
             new = see(world, "today", pick1=name, stat=stat, per="Season")
             by_year = {str(new[f"{a}25"]): new[f"{a}26"] for a in COLUMNS}
@@ -143,7 +144,7 @@ def test_the_same_numbers_as_on_the_other_tabs(world):
                     assert equal(by_year[old[f"B{r}"][:4]], old[f"{letter}{r}"]), (name, stat, old[f"B{r}"])
                     compared += 1
     for a, h in (("KC", "BUF"), ("SF", "NO")):
-        old = world.present.values({("Matchup", "B4"): screens.ANY_TWO, ("Matchup", "C4"): full(a), ("Matchup", "E4"): full(h)})["Matchup"]
+        old = world.present.values({(tab_names.MATCHUP, "B4"): screens.ANY_TWO, (tab_names.MATCHUP, "C4"): full(a), (tab_names.MATCHUP, "E4"): full(h)})[tab_names.MATCHUP]
         for stat, columns in (("Points", "EF"), ("Points allowed", "GH")):
             new = see(world, "today", kind="Teams", stat=stat, pick1=full(a), pick2=full(h), pick3=None)
             assert equal(new["M26"], old[columns[0] + "18"]) and equal(new["M27"], old[columns[1] + "18"])

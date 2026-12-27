@@ -1,7 +1,7 @@
-"""New tabs that copy the look and the way of working of the NBA workbook, beside the tabs that exist (D-070).
+"""The tabs that copy the look and the way of working of the NBA workbook (D-070, D-071).
 
 ``shared.py`` begins with a guide for the next builder. A module of ``MODULES`` that is in this folder becomes a tab; one that is
-not is skipped. The tabs read the tables and the hidden tab ``Lists``; they change nothing there. On ``Home`` they get links.
+not is skipped. The tabs read the tables and the hidden tab ``Lists``; they change nothing there. Their names and order are in ``tab_names.py``.
 """
 
 from __future__ import annotations
@@ -18,9 +18,7 @@ from ..export_xlsx import col_letter
 from . import charts
 from .shared import SHARED, Engine, Page, Shop, Tab, lists
 
-MODULES = ("matchup", "props", "trends", "player", "fantasy")            # also the order of the tabs
-AFTER = "Players"                                        # the tab before them
-LINK_ROW = 8                                             # on Home: free cells K8 to N12
+MODULES = ("matchup", "props", "trends", "player", "fantasy")
 
 
 def registered() -> list[Tab]:
@@ -46,6 +44,7 @@ class Tabs:
         for tab in self.tabs:
             page = self.pages[tab.name] = Page(shop, tab)
             tab.write(page)
+            page.navigation()
         both = set(shop.names) & set(present.names)
         if both:
             raise ValueError(f"names that present tabs have: {sorted(both)}")
@@ -80,7 +79,7 @@ class Tabs:
             key = int(r), book._col(letters)
             changed[tab, key] = calc.cells[tab].get(key)
             calc.cells[tab][key] = v
-        moving = {n for n in self.grids if n != SHARED}                     # NBA Lists and Lists do not depend on the yellow cells
+        moving = {n for n in self.grids if n != SHARED}                     # Player Lists and Lists do not depend on the yellow cells
         calc.values = {k: v for k, v in calc.values.items() if k[0] not in moving}
         calc.sorted.clear()
         calc.busy.clear()
@@ -102,24 +101,3 @@ def build(strings, st: book.Styles, present: screens.Calculator, picks: dict[str
     sheets = {n: p.xml() for n, p in made.pages.items()} | {n: c.xml() for n, c in made.shop.calcs.items()}
     drawings = {n: (charts.drawing_xml(p.charts), [charts.chart_xml(c, values) for _, _, c in p.charts]) for n, p in made.pages.items() if p.charts}
     return Built(sheets, list(made.shop.calcs), drawings, made.shop.names)
-
-
-def link_from_home(xml: str, strings, looks: book.Looks, skin: screens.Skin, tabs: list[Tab]) -> str:
-    """The sheet Home with links to the new tabs in the free cells K8 to N12. Nothing else in it changes."""
-    s = book.Sheet(strings, [])
-    for r, tab in enumerate(tabs, LINK_ROW):
-        text = f"{tab.name}  →"
-        s.span("K", "L", r, text, skin.button)
-        s.link(f"K{r}", tab.name, "B3", text)
-        s.span("M", "N", r, tab.about, looks.hint_wrap)
-        row = re.search(rf'<row r="{r}"[^>]*>.*?</row>', xml, re.S)
-        if not row or re.search(r'<c r="[K-N]\d', row[0]):
-            raise ValueError(f"row {r} of Home is not free")
-        cells = "".join(s._cell(f"{col_letter(c)}{r}", *s.cells[r][c]) for c in sorted(s.cells[r]))
-        xml = xml.replace(row[0], row[0][:-6] + cells + "</row>", 1)
-    if not tabs:
-        return xml
-    merges = "".join(f'<mergeCell ref="{m}"/>' for m in s.merges)
-    xml = re.sub(r'<mergeCells count="(\d+)">(.*?)</mergeCells>', lambda m: f'<mergeCells count="{int(m[1]) + len(s.merges)}">{m[2]}{merges}</mergeCells>', xml, count=1, flags=re.S)
-    links = "".join(f'<hyperlink ref="{ref}" location="{target}" display="{text}"/>' for ref, target, text in s.links)
-    return xml.replace("</hyperlinks>", links + "</hyperlinks>", 1)

@@ -1,4 +1,4 @@
-"""What ``NBA Player`` must show, worked out from the tables without its formulas."""
+"""What ``Player Form`` must show, worked out from the tables without its formulas."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Every number of ``NBA Player`` agrees with ``nba_player_oracle``, which does not use the formulas, and with ``Players``."""
+"""Every number of ``Player Form`` agrees with ``nba_player_oracle``, which does not use the formulas, and with ``Player History``."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ import pytest
 
 from nba_player_oracle import FEW, LABELS, LETTERS, Players
 from nba_worlds import WORLDS, World, bad, good, grey
+from nflpipe import tab_names
 from nflpipe import one_screens as screens
 from nflpipe.nba_tabs import player, shared
 from screens_oracle import NAMES
@@ -83,9 +84,9 @@ def test_the_date_of_the_game_and_the_scoring(world):
     game = truth.next_game("Josh Allen")
     for days, late in ((0, False), (1, True)):
         world.load("today", today=game["gameday"] + timedelta(days=days))
-        assert ("The date has passed" in made.values()["NBA Player"]["H5"]) == late
+        assert ("The date has passed" in made.values()[tab_names.FORM]["H5"]) == late
     world.load("today", rules={"Rules_State": 3, "Rules_Line1": "Not applied yet", "Rules_Line2": "Click Data > Refresh All"})
-    assert made.values()["NBA Player"]["B6"] == "Not applied yet. Click Data > Refresh All"
+    assert made.values()[tab_names.FORM]["B6"] == "Not applied yet. Click Data > Refresh All"
 
 
 def test_the_same_numbers_as_on_players(world):
@@ -108,8 +109,8 @@ def test_the_same_numbers_as_on_players(world):
             if not any(g["season"] == season and g["season_type"] == "REG" for g in games):
                 continue
             new = world.see("today", player=name)
-            box = {("Players", "B4"): f"{games[0]['team']} {NAMES[games[0]['team']]}", ("Players", "C4"): position, ("Players", "E4"): name, ("Players", "G4"): season}
-            old = world.present.values(box)["Players"]
+            box = {(tab_names.HISTORY, "B4"): f"{games[0]['team']} {NAMES[games[0]['team']]}", (tab_names.HISTORY, "C4"): position, (tab_names.HISTORY, "E4"): name, (tab_names.HISTORY, "G4"): season}
+            old = world.present.values(box)[tab_names.HISTORY]
             assert old["B24"].startswith(f"{season} · "), (name, old["B4"], old["B24"])
             columns = dict(zip(LABELS[position].split(","), LETTERS))
             heads = {a: same[old[f"{a}23"]] for a in "GHIKLM" if old[f"{a}23"]}
@@ -143,7 +144,7 @@ def test_arrows_colors_and_few_games(world):
     for when, name in (("today", "Josh Allen"), ("today", "Harrison Butker"), ("today", "SEA D/ST"), ("today", "Justin Jefferson"), ("week 3", "Josh Allen"), ("week 1", "KC D/ST"), ("today", "Tom Brady")):
         world.see(when, player=name)
         values = world.all_values(when, player=name)
-        tab, looks = values["NBA Player"], world.looks(values, "nby_og", "nby_games", "nby_gs", "nba_ranked")
+        tab, looks = values[tab_names.FORM], world.looks(values, "nby_og", "nby_games", "nby_gs", "nba_ranked")
         labels = LABELS[world.truth[when].games[name][0]["position"]].split(",")
         less = {a for a, x in zip(LETTERS, labels) if x in ("Fum. lost", "FG missed", "XP missed", "Pts allow.", "Yds allow.") or x == "INT" and "Attempts" in labels}
         for r in (*range(9, 16), 20, *range(27, 37)):

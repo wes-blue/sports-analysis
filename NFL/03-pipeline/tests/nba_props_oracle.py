@@ -1,4 +1,4 @@
-"""What ``NBA Props`` must show, worked out from the games without its formulas, and without the tables DefenseRanks and PlayerSeasons."""
+"""What ``Props 12 Players`` must show, worked out from the games without its formulas, and without the tables DefenseRanks and PlayerSeasons."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from nba_matchup_oracle import early
 from screens_oracle import NAMES
+
+from nflpipe import tab_names
 
 FEW, ENOUGH, LONG = 5, 8, 3
 CATCHER = ["Receiving yards", "Catches", "Targets", "Receiving touchdowns", "Rushing yards", "Fantasy points", "Rush + rec yards", "Rush + rec touchdowns"]
@@ -164,7 +166,7 @@ class Truth:
         same = any(tuple(a[:3]) == tuple(b) for a, b in zip(listed, examples))
         out["B3"] = ("Rows 1 to 3 came with the workbook as examples: type over them or clear them.  " if same else "") + (
             "Type a player, a statistic and your number in a yellow row.  Opponent and Home/Away can stay empty: then the next game of his team counts.")
-        out["B19"] = "Player Props counts only games over your number.  So a result exactly on the number is reached here, but not over there.  " + self.early
+        out["B19"] = f"{tab_names.PROPS_ONE} counts only games over your number.  So a result exactly on the number is reached here, but not over there.  " + self.early
         for r, w in enumerate(lines, 6):
             s = self.sets(w)
             say = ""

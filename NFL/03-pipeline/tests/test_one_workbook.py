@@ -26,6 +26,7 @@ from xml.etree import ElementTree
 
 import pytest
 
+from nflpipe import tab_names
 from nflpipe import matchup, one_tables as tables, one_workbook as book, scoring
 from nflpipe.config import load_config, normalize_csv
 from nflpipe.export_xlsx import ExportError, col_letter
@@ -584,14 +585,14 @@ def test_tables_names_and_sheets_fit_together(package):
         assert not ws.protection.sheet and list(ws.tables) == [q]
         assert ws.tables[q].ref == f"A1:{col_letter(len(tables.COLUMNS[q]))}{max(2, ws.max_row)}"
         assert [c.value for c in ws[1]] == tables.COLUMNS[q]
-    ws = wb["My Scoring"]
+    ws = wb[tab_names.SCORING]
     first, last = re.fullmatch(r"B(\d+):P(\d+)", ws.tables["tblRules"].ref).groups()
     assert [c.value for c in ws[f"B{first}:P{first}"][0]] == book.RULE_COLUMNS
     assert not [m for m in ws.merged_cells.ranges if m.min_row <= int(last) and m.max_row >= int(first) and m.min_col <= 16], "no merged cell in the table"
     assert all(ws.column_dimensions["J"].hidden for _ in "J")
     for name in ("Rules_Choice", "Rules_Id", "Rules_LeagueId", "Rules_State", "Rules_Line1", "Rules_Line2", "Rules_Applied", "Rules_Intact", "Tables_Old", "Tables_OldNames"):
         assert name in wb.defined_names
-    for a in ("My Scoring", "Checks"):
+    for a in (tab_names.SCORING, tab_names.CHECKS):
         assert all(h.location.split("!")[0].strip("'") in wb.sheetnames for h in wb[a]._hyperlinks), "no link to a tab that is not there"
 
 
@@ -625,7 +626,7 @@ def variant(package: Path, out: Path, cells: dict[str, object]) -> Path:
 @pytest.mark.skipif(not shutil.which("soffice"), reason="LibreOffice (soffice) is not installed")
 def test_libreoffice_gives_the_stored_values_and_every_message_of_the_bar(package, lines, tmp_path):
     openpyxl = pytest.importorskip("openpyxl")
-    row = {c.value: c.row for c in openpyxl.load_workbook(package)["My Scoring"]["B"] if c.value}
+    row = {c.value: c.row for c in openpyxl.load_workbook(package)[tab_names.SCORING]["B"] if c.value}
     own, catch = "My own rules", f"D{row['Catch (reception)']}"
     cases = {"stored": ({}, 4, "The league rules are in use"), "own": ({"B4": own}, 4, "Your own rules are in use"),
              "not chosen": ({catch: 0.5}, 5, "The league rules are in use. Your own numbers are saved but not used: choose My own rules to use them."), "not applied": ({"B4": own, catch: 0.5}, 3, "Scoring changed, not applied yet"),
@@ -644,14 +645,14 @@ def test_libreoffice_gives_the_stored_values_and_every_message_of_the_bar(packag
         return {c.coordinate: c.value for r in wb[sheet].iter_rows() for c in r if c.value not in (None, "")}
 
     for i, (name, (cells, state, bar)) in enumerate(cases.items()):
-        got = values(tmp_path / f"{i}.xlsx", "My Scoring")
+        got = values(tmp_path / f"{i}.xlsx", tab_names.SCORING)
         assert (got["K8"], got["B2"][:len(bar)]) == (state, bar), name
         rules = book.rules_in_use(lines, {"Catch (reception)": 0.5} if name == "not applied" else {})
         assert got["K11"] is (name not in ("league number", "hidden number", "formula")), name
         if state != 1:
             assert got["K5"] == tables.rules_id(rules), "the formula and the query give the same check number"
-    assert values(tmp_path / "0.xlsx", "My Scoring") == values(package, "My Scoring")
-    stored, got = values(package, "Checks"), values(tmp_path / "0.xlsx", "Checks")
+    assert values(tmp_path / "0.xlsx", tab_names.SCORING) == values(package, tab_names.SCORING)
+    stored, got = values(package, tab_names.CHECKS), values(tmp_path / "0.xlsx", tab_names.CHECKS)
     old = next(int(k[1:]) for k, v in stored.items() if v == "Latest game in the data")       # depends on today's date
     assert {k: v for k, v in stored.items() if k not in ("B2", f"B{old}")} == {k: v for k, v in got.items() if k not in ("B2", f"B{old}")}
 
@@ -685,7 +686,7 @@ def test_checks_names_old_tables_and_missing_games(small, config, tmp_path, monk
     look = {}
     for name in ("old", "open"):
         for folder in (tmp_path, tmp_path / "out"):                          # the stored values and the calculated ones
-            ws = openpyxl.load_workbook(folder / f"{name}.xlsx", data_only=True)["Checks"]
+            ws = openpyxl.load_workbook(folder / f"{name}.xlsx", data_only=True)[tab_names.CHECKS]
             rows = {r[2].value: (r[1].value, r[5].value, r[7].value) for r in ws.iter_rows(min_row=5, max_row=17)}
             look[name, folder.name == "out"] = rows
     for calculated in (False, True):
@@ -701,7 +702,7 @@ def test_checks_names_old_tables_and_missing_games(small, config, tmp_path, monk
 def test_the_bar_says_when_a_table_was_not_refreshed(package, small, lines, tmp_path):
     """Every table in turn keeps its old rows: after new data (older time stamp) and after a changed rule (older check numbers)."""
     openpyxl = pytest.importorskip("openpyxl")
-    row = {c.value: c.row for c in openpyxl.load_workbook(package)["My Scoring"]["B"] if c.value}
+    row = {c.value: c.row for c in openpyxl.load_workbook(package)[tab_names.SCORING]["B"] if c.value}
     changed = tables.rules_id(book.rules_in_use(lines, {"Catch (reception)": 0.5}))
     own = {"B4": "My own rules", f"D{row['Catch (reception)']}": 0.5}
     scored = [t for t in book.LOADED if "rules_id" in tables.COLUMNS[t]]
@@ -735,7 +736,7 @@ def test_the_bar_says_when_a_table_was_not_refreshed(package, small, lines, tmp_
                     *(str(tmp_path / "in" / f"{i}.xlsx") for i in range(len(cases)))], check=True, capture_output=True, timeout=600)
     for i, (name, (_, _, bar, tables_old)) in enumerate(cases.items()):
         wb = openpyxl.load_workbook(tmp_path / f"{i}.xlsx", data_only=True, read_only=True)
-        got = {c.coordinate: c.value for r in wb["My Scoring"].iter_rows(max_row=11) for c in r if c.value is not None}
+        got = {c.coordinate: c.value for r in wb[tab_names.SCORING].iter_rows(max_row=11) for c in r if c.value is not None}
         assert got["B2"].startswith(bar), name
         assert (got["M4"], (got.get("M5") or "").split()) == (len(tables_old.split()), tables_old.split()), name
         assert got["K8"] == (4 if name == "all applied" else 3), name

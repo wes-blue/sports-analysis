@@ -1,4 +1,4 @@
-"""``NBA Props``: every number, text and mark against ``nba_props_oracle``, which does not use the formulas, in the calculator of the
+"""``Props 12 Players``: every number, text and mark against ``nba_props_oracle``, which does not use the formulas, in the calculator of the
 package and in LibreOffice."""
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from fractions import Fraction
 import pytest
 
 from nba_props_oracle import CHANCES, COLUMN, ENOUGH, FEW, OF, Truth
+from nflpipe import tab_names
 from nflpipe import nba_tabs, one_screens as screens, one_tables as tables, one_workbook as book
 from nflpipe.config import load_config
 from nflpipe.export_xlsx import col_letter
@@ -46,7 +47,7 @@ def worlds(files, rules):
 @pytest.fixture(scope="module")
 def present(worlds):
     styles = book.Styles()
-    return screens.Screens(book.rw.Strings(), styles, book.Looks(styles), [*book.FRONT_TABS, "My Scoring", "Glossary", "Checks"], worlds("today")[0])
+    return screens.Screens(book.rw.Strings(), styles, book.Looks(styles), [*book.FRONT_TABS, tab_names.SCORING, tab_names.GLOSSARY, tab_names.CHECKS], worlds("today")[0])
 
 
 @pytest.fixture(scope="module")
@@ -258,14 +259,14 @@ def test_the_same_numbers_as_on_player_props(made, present, worlds):
         stat = draw.choice([s for s in OF[position] if s in screens.STATS_OF[position]])
         mine = max(0, games[draw.randrange(min(6, len(games)))][COLUMN[stat][0]])
         opponent = full(draw.choice([g["opponent"] for g in games if g["opponent"] != team])) if i % 3 == 0 else None
-        old = present.values({("Player Props", "B4"): full(team), ("Player Props", "C4"): f"{name} ({position})", ("Player Props", "E4"): stat, ("Player Props", "G4"): mine,
-                              ("Player Props", "H4"): opponent or "Next opponent"})["Player Props"]
+        old = present.values({(tab_names.PROPS_ONE, "B4"): full(team), (tab_names.PROPS_ONE, "C4"): f"{name} ({position})", (tab_names.PROPS_ONE, "E4"): stat, (tab_names.PROPS_ONE, "G4"): mine,
+                              (tab_names.PROPS_ONE, "H4"): opponent or "Next opponent"})[tab_names.PROPS_ONE]
         used = "Is " not in old["B2"].split("\n")[0]     # a line that it finds odd is not counted there
         new = look(made, worlds, "today", [(name, stat, mine, opponent)])[TAB]
         w = truth.line(name, stat, mine, opponent)
         sets = truth.sets(w)
         dash = lambda v: None if v == "–" else v
-        # Rows of Player Props: 27 this place, 28 season, 29 home, 30 away, 31 neutral, 32 opponent, 34 last 3, 35 last 5, 36 last 10
+        # Rows of Props 1 Player: 27 this place, 28 season, 29 home, 30 away, 31 neutral, 32 opponent, 34 last 3, 35 last 5, 36 last 10
         pairs = [(new["J6"], old["G28"]), (new["L6"], old["G35"]), (new["M6"], old["G27"]), (new["R6"], old["H32"]), (new["E25"], old["G28"]), (new["E26"], old["G36"]),
                  (new["E27"], old["G35"]), (new["E28"], old["G34"]), (new["E29"], old["G29"]), (new["E30"], old["G30"]), (new["E31"], old["G31"]), (new["E33"], old["G32"]), (new["T6"], old["D40"]), (new["E41"], old["E40"])]
         for a, b in pairs:

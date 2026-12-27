@@ -1,7 +1,8 @@
-"""``NBA Matchup``: who has the edge in each statistic, then every number of both teams and what each defense allows by position."""
+"""``Team Strengths``: who has the edge in each statistic, then every number of both teams and what each defense allows by position."""
 
 from __future__ import annotations
 
+from .. import tab_names
 from ..one_screens import NUMBER, ordinal
 from .shared import (BLUE, EARLY, FEW, GREY, GROUP, LEAGUE, LINE, NAVY, NOTE, PANEL, TEAMS, Column, Page, Tab, area, band, cell, number, span)
 
@@ -80,7 +81,7 @@ SIDES = (("a", LEFT, "Away", '"Away"'), ("h", RIGHT, "Home", '"Home"'))
 
 
 def write(page: Page) -> None:
-    page.title("Matchup", LAST)
+    page.title(LAST)
     page.active = "D3"
     page.set_column(0, 0, hidden=True)
     for first, last, width in ((1, 6, 8.4), (MID, MID, 31), (8, 13, 8.4), (14, LAST, 9)):
@@ -398,7 +399,7 @@ def _positions(page: Page, row: int) -> None:
                 page.mark_ranks((r, c, r, c), swap="TRUE" if measure == GOOD_FOR_DEFENSE else "FALSE")
             r, i = r + 1, i + 1
     page.write(r, 3, "Rank 1 allows the most.  Green: among the 5 that allow the most.  Red: the 5 that allow the least.  Interceptions thrown: the other way round.", page.note)
-    page.write(r + 1, 3, "All numbers here: the regular season.  Fantasy points follow My Scoring.", page.note)
+    page.write(r + 1, 3, f"All numbers here: the regular season.  Fantasy points follow {tab_names.SCORING}.", page.note)
 
 
-TAB = Tab("NBA Matchup", "nbm", "two teams, edge by edge", write)
+TAB = Tab(tab_names.STRENGTHS, "nbm", write)

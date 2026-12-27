@@ -1,10 +1,11 @@
-"""For the tests of the tabs in NBA style: the tables at several times of the year, and one new tab with its formulas."""
+"""For the tests of the tabs of nba_tabs/: the tables at several times of the year, and one new tab with its formulas."""
 
 from __future__ import annotations
 
 import re
 from datetime import date
 
+from nflpipe import tab_names
 from nflpipe import nba_tabs, one_screens as screens, one_tables as tables, one_workbook as book
 from nflpipe.export_xlsx import col_letter
 from nflpipe.nba_tabs import shared
@@ -24,7 +25,7 @@ class World:
         self.data: dict[str, dict] = {}
         self.truth: dict[str, object] = {}
         styles = book.Styles()
-        self.present = screens.Screens(book.rw.Strings(), styles, book.Looks(styles), [*book.FRONT_TABS, "My Scoring", "Glossary", "Checks"], self.tables("today"))
+        self.present = screens.Screens(book.rw.Strings(), styles, book.Looks(styles), [*book.FRONT_TABS, tab_names.SCORING, tab_names.GLOSSARY, tab_names.CHECKS], self.tables("today"))
         self.made = nba_tabs.Tabs(self.present.shop.strings, book.Styles(), self.present.calc, tabs=[tab])
         self.loaded = "today"
         self.formulas = {f"{col_letter(c)}{r}" for r, row in self.made.grids[tab.name].cells.items() for c, (v, _) in row.items() if isinstance(v, book.F) and not constant(v.text)}

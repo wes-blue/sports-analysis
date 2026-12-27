@@ -1,4 +1,4 @@
-"""What ``NBA Fantasy`` must show, worked out from the published files without its formulas. The best lineup comes from trying out every way
+"""What ``My Fantasy Team`` must show, worked out from the published files without its formulas. The best lineup comes from trying out every way
 to fill the slots (over the numbers of slots in use), not from the rule that the formulas follow."""
 
 from __future__ import annotations

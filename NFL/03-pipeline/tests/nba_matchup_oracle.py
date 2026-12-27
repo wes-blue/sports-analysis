@@ -1,4 +1,4 @@
-"""What ``NBA Matchup`` must show, worked out from the tables without its formulas."""
+"""What ``Team Strengths`` must show, worked out from the tables without its formulas."""
 
 from __future__ import annotations
 
@@ -6,6 +6,8 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from screens_oracle import NAMES
+
+from nflpipe import tab_names
 
 FEW, EVEN = 5, 3
 NO_DATA = "No data yet. Click Data > Refresh All."
@@ -38,7 +40,7 @@ def early(season: int | None, week: int, teams: list[dict]) -> str:
     """Until week 5 is in the data the other tabs use the season before; the new tabs say so."""
     if not season or week >= 5 or all(g["season"] != season - 1 for g in teams):
         return ""
-    return f"Until week 5 is in the data, Matchup, Player Props and Game Bets use the {season - 1} season. This tab uses {season} from week 1 on."
+    return f"Until week 5 is in the data, {tab_names.MATCHUP}, {tab_names.PROPS_ONE} and {tab_names.BETS} use the {season - 1} season. This tab uses {season} from week 1 on."
 
 
 class League:

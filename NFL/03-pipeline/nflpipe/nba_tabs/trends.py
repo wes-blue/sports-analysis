@@ -1,4 +1,4 @@
-"""``NBA Trends``: up to three players or teams season by season, then the first of them game by game and month by month.
+"""``Trend Charts``: up to three players or teams season by season, then the first of them game by game and month by month.
 
 The games of each pick are copied to the hidden sheet, one per row and newest first. Every number above comes from there, so a
 filter needs nothing special. Only what a team's players did (passing yards, for example) is added up per season in PlayerGames:
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+from .. import tab_names
 from ..one_screens import GAME_CELLS, NUMBER, POSITIONS, lit
 from .charts import Chart, Series
 from .player import ORDER, PLURALS
@@ -81,7 +82,7 @@ CHOICES = {"where": ("Home", "Away"), "result": ("Won", "Lost")}
 
 
 def write(page: Page) -> None:
-    page.title("Trends", LAST + 1)
+    page.title(LAST + 1)
     page.active = "D5"
     page.set_column(0, 0, hidden=True)
     for c, width in enumerate((*WIDTHS, *[SEASON_WIDTH] * SEASONS, MARGIN), start=1):
@@ -511,4 +512,4 @@ def _months(page: Page, games: dict) -> None:
         '=IF(AND(nbt_row>0,NOT(nbt_single)),"Single games of a team do not have this statistic, so there are no months.","Darker is higher.  A month has only 3 to 5 games, so one big game moves it a lot.  Totals count that month only.")'), page.note)
 
 
-TAB = Tab("NBA Trends", "nbt", "three players or teams by season, one game by game", write)
+TAB = Tab(tab_names.TRENDS, "nbt", write)

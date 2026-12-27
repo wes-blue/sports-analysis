@@ -1,4 +1,4 @@
-"""``NBA Fantasy``: every cell agrees with ``nba_fantasy_oracle``, which reads the published files and tries out every lineup; and how good
+"""``My Fantasy Team``: every cell agrees with ``nba_fantasy_oracle``, which reads the published files and tries out every lineup; and how good
 the score is as a forecast."""
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from itertools import combinations
 import pytest
 
 import nba_fantasy_oracle as oracle
+from nflpipe import tab_names
 from nflpipe import nba_tabs, one_screens as screens, one_tables as tables, one_workbook as book
 from nflpipe.config import load_config
 from nflpipe.export_xlsx import col_letter
@@ -21,7 +22,7 @@ from nflpipe.nba_tabs import fantasy
 from test_nba_matchup import shown_looks
 from test_one_screens import NFL, constant, equal, files, rules, until  # noqa: F401 (files and rules are fixtures)
 
-TAB = "NBA Fantasy"
+TAB = tab_names.FANTASY
 YEARS = range(2023, 2027)
 
 
@@ -55,7 +56,7 @@ def worlds(files, rules):
 @pytest.fixture(scope="module")
 def made(worlds):
     styles = book.Styles()
-    present = screens.Screens(book.rw.Strings(), styles, book.Looks(styles), [*book.FRONT_TABS, "My Scoring", "Glossary", "Checks"], worlds("today")[0])
+    present = screens.Screens(book.rw.Strings(), styles, book.Looks(styles), [*book.FRONT_TABS, tab_names.SCORING, tab_names.GLOSSARY, tab_names.CHECKS], worlds("today")[0])
     out = nba_tabs.Tabs(present.shop.strings, styles, present.calc, tabs=[fantasy.TAB])
     out.world, out.kept = "today", {}
     return out
