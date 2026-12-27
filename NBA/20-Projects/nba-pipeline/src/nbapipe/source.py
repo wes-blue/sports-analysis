@@ -70,6 +70,18 @@ def fetch(kind: str, season: int, raw_dir: Path) -> SourceFile:
     raise SourceError(f"{target.name} could not be downloaded: {error}")
 
 
+def look(kind: str, season: int) -> tuple[str, int] | None:
+    """Last-Modified and size of a file, without downloading it. None: the source has no such file."""
+    request = urllib.request.Request(source_url(kind, season), headers={"User-Agent": "nba-pipeline"}, method="HEAD")
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+            return response.headers.get("Last-Modified", ""), int(response.headers.get("Content-Length") or 0)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+
+
 def describe(kind: str, season: int, path: Path, modified: str = "") -> SourceFile:
     digest = hashlib.sha256()
     with path.open("rb") as f:

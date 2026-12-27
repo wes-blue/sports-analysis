@@ -2,7 +2,7 @@
 
 AI: read AGENTS.md, then 00-Governance/HANDOFF.md, before you do anything.
 
-NBA statistics for ten seasons. They update daily on GitHub from October to June, twice a month in summer, and load into an Excel workbook.
+NBA statistics for ten seasons. They update daily on GitHub from October to June, less often in summer, and load into an Excel workbook.
 
 ## Status
 

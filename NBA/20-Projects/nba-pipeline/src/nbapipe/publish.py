@@ -59,11 +59,19 @@ def read_published(folder: Path, columns: dict[str, list[str]], tables: tuple[st
 
 
 def changed_files(staged: Path, folder: Path, names: list[str]) -> list[str]:
-    """Files that differ from the published ones, and published seasons that are no longer produced.
-    status.csv and sources.csv alone are not a change: they only hold times and fingerprints."""
-    changed = [n for n in names if n not in ("status.csv", "sources.csv")
-               and not ((folder / n).is_file() and (folder / n).read_bytes() == (staged / n).read_bytes())]
+    """Files that differ from the published ones, and published seasons that are no longer produced."""
+    changed = [n for n in names if not (folder / n).is_file() or _content(folder / n) != _content(staged / n)]
     return changed + _obsolete(folder, names)
+
+
+def _content(path: Path) -> bytes | list[list[str]]:
+    """What counts as a change. The times in status.csv and sources.csv do not; the program's version and the
+    fingerprints of the source files do, because the next start compares with them (quick.py)."""
+    counts = {"status.csv": ("pipeline_version",), "sources.csv": ("season", "kind", "sha256")}.get(path.name)
+    if not counts:
+        return path.read_bytes()
+    with path.open(encoding="utf-8", newline="") as f:
+        return [[r.get(c) or "" for c in counts] for r in csv.DictReader(f)]
 
 
 def _obsolete(folder: Path, names: list[str]) -> list[str]:

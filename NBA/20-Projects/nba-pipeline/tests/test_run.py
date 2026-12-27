@@ -66,6 +66,19 @@ def test_publish_then_nothing_new(options):
     assert snapshot(options.data_dir) == before
 
 
+def test_a_new_program_or_source_file_is_recorded_without_new_data(options, raw, monkeypatch):
+    run(options)
+    before = snapshot(options.data_dir)
+    path = raw / "team_box_2026.csv"
+    path.write_text("".join(f"{line},new column\n" for line in path.read_text().splitlines()))
+    assert run(options).changed == ["sources.csv"]
+    monkeypatch.setattr("nbapipe.run.VERSION", "9.0.0")
+    assert run(options).changed == ["status.csv"]
+    assert run(options).code == NOTHING_NEW
+    after = snapshot(options.data_dir)
+    assert {n for n in after if after[n] != before[n]} == {"sources.csv", "status.csv"}
+
+
 def test_dry_run_publishes_nothing(options):
     options.dry_run = True
     result = run(options)
@@ -226,7 +239,8 @@ def test_ids_with_decimals_and_rows_without_a_team_in_the_roster(options, raw):
                   w.roster_row("9", "100", "C")]                            # a second row of player 100
     w.write(raw)
     result = run(options)
-    assert (result.code, result.checks.alerts) == (NOTHING_NEW, []), result.checks.lines()
+    assert (result.code, result.checks.alerts) == (PUBLISHED, []), result.checks.lines()
+    assert result.changed == ["sources.csv"]
     assert snapshot(options.data_dir)["fantasy_players.csv"] == good
 
 

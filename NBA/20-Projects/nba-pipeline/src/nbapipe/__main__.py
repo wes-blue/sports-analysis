@@ -8,8 +8,8 @@ from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import VERSION, settings
-from .run import Options, run
+from . import VERSION, quick, settings
+from .run import NOTHING_NEW, Options, run
 
 PROJECT = Path(__file__).resolve().parents[2]
 
@@ -20,6 +20,7 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     p = commands.add_parser("run", help="download, calculate, check and publish")
     p.add_argument("--dry-run", action="store_true", help="do everything except publish")
+    p.add_argument("--if-new", action="store_true", help="stop at once when the source has nothing new")
     p.add_argument("--allow-fewer", action="store_true",
                    help="publish although games disappeared since the last update (skips No shrinking)")
     p.add_argument("--data", type=Path, default=PROJECT / "data", help="published folder")
@@ -31,6 +32,12 @@ def main(argv: list[str] | None = None) -> int:
     if a.offline and not a.raw:
         parser.error("--offline needs --raw")
     today = a.today or datetime.now(ZoneInfo("America/New_York")).date()
+    if a.if_new:
+        why = quick.why_update(a.data, today)
+        if not why:
+            print("Nothing new at the source since the last update, so nothing was downloaded.")
+            return NOTHING_NEW
+        print(f"NOTE  Update needed: {why}")
     try:
         result = run(Options(a.data, a.config, today, a.raw, a.offline, a.dry_run, a.allow_fewer))
     except settings.ConfigError as e:

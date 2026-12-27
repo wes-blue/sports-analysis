@@ -34,6 +34,7 @@ PYTHONPATH=src python3 -m nbapipe run --dry-run
 
 | Option | Effect |
 |---|---|
+| `--if-new` | Looks first whether the source has anything new, and stops within seconds if not |
 | `--allow-fewer` | Publishes although games disappeared since the last update. Use it only after checking that the source removed them on purpose. |
 | `--raw FOLDER` | Keeps the downloaded files. Never commit them. |
 | `--offline` | Uses the files already in the `--raw` folder |
@@ -50,9 +51,17 @@ PYTHONPATH=src python3 -m nbapipe run --dry-run
 
 [`nba-daily.yml`](../../../.github/workflows/nba-daily.yml) runs the pipeline on GitHub and commits the new files to `main`:
 
-- twice a day from October to June, about 9:17 am and 1:17 pm US Eastern (an hour later in summer time)
-- on the 1st and 16th from July to September
-- right after a change to `config/` or `src/` on `main`
+| Months | Days |
+|---|---|
+| October to June | Every day |
+| July | Monday, Wednesday and Friday |
+| August and September | Sunday |
+
+On these days it starts at 4:17 am, 8:17 am and 1:17 pm US Eastern, an hour later in summer time. The source publishes last night's games at about 7:30 am, and GitHub often starts hours late, so three starts make sure that one comes soon after.
+
+**Only new data counts.** A scheduled start first compares the files at the source with those of the last update. If none has changed, it stops within seconds. It still does a full update when an alert is open, when `upcoming_games.csv` runs short, when a game has had no result for two days, or when the games seem to have stopped.
+
+A change to `config/` or `src/` on `main` always starts a full update, and so does a start by hand.
 
 To start it by hand: **Actions**, **nba-daily**, **Run workflow**.
 
@@ -100,6 +109,7 @@ Look the game up. If only the source is wrong, [edit `config/known_source_errors
 | `checks.py` | The checks on the finished tables |
 | `second_method.py` | Recalculates everything a different way, written separately from the definitions. Keep it separate: it must not use code from the files above. |
 | `publish.py` | Compares with the published files and replaces them |
+| `quick.py` | Decides whether a scheduled start needs an update at all |
 | `run.py` | Puts the steps in order. Every update downloads about 200 MB and recalculates all 10 seasons, so no old result is carried over. It takes about 20 seconds without the download. |
 
 ## Tests

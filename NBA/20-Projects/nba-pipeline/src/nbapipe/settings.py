@@ -166,6 +166,16 @@ def newest_possible_season(today: date) -> int:
     return today.year + 1 if today.month >= 7 else today.year
 
 
+def silent_too_long(today: date, last_day: str) -> bool:
+    """In season, no game for longer than the longest normal break."""
+    in_season = (11, 1) <= (today.month, today.day) or (today.month, today.day) <= (6, 10)
+    return in_season and (today - date.fromisoformat(last_day)).days > MAX_DAYS_WITHOUT_GAMES
+
+
+def games_should_be_left(today: date) -> bool:
+    return (today.month, today.day) >= (11, 1) or (today.month, today.day) <= LAST_DAY_WITH_GAMES_LEFT
+
+
 def source_url(kind: str, season: int) -> str:
     release, name = SOURCES[kind]
     return f"{RELEASES}/{release}/{name.format(season=season)}"
