@@ -2,33 +2,32 @@
 
 Rewritten at the end of every session. One page at most.
 
-**Updated:** 2026-12-26
+**Updated:** 2026-12-27
 
 ## State
 
-- The data pipeline runs daily on `main`. Since 2026-12-26 it also publishes single games, the whole schedule and one row per fantasy player (7A).
-- Workbook 1.001.00 holds Stages 6 and 7. Two independent reviews are done and their findings are fixed. It has not been opened in Excel yet.
-- Workbook 1.000.00, which passed the owner's Excel test, is in `05-Archived`. Its queries still work.
+- The data pipeline runs daily on `main`, with 8 checks and a second calculation of every table.
+- Workbook 1.001.00 passed the owner's Excel test on 2026-12-26: everything works, Refresh All takes under a minute. It is in `05-Archived` now.
+- Workbook 1.002.00 adds the Matchup Props sheet (Stage 8). The other sheets are unchanged, as the owner asked. It has not been opened in Excel yet.
 
 ## Done in this session
 
-- Stage 5: compared 10 seasons with Basketball-Reference and corrected 16 game appearances and 4 dates. `TABLES.md` sections 1 and 4 say what still differs.
-- Stage 6: blue bands, tab colors, a Matchup that shows who has the edge, and more criteria on Trends.
-- Stage 7: the new data files, the Props and Fantasy sheets, and single games with filters on Trends.
+- Stage 8A: `player_history.csv`, every current player's totals this season and over the past 3, 5 and 9, at home, away and against each team.
+- Stage 8B: Matchup Props with three views. The owner chose from pictures: all three views, guards, forwards and centers as the source lists them, averages of the same position, and a cell for the past seasons.
+- Two independent reviews of 8A and 8B.
 
 ## Next
 
-1. The owner merges the pull request with workbook 1.001.00 and tests it once in Excel.
-2. After the test: change the status line in `NBA/README.md`, and fix what the test shows as 1.001.01.
+1. The owner merges the pull request with workbook 1.002.00 and tests it once in Excel. The owner then says which views stay.
+2. After the test: change the status line in `NBA/README.md`, and fix what the test shows as 1.002.01.
 3. Watch the daily runs until seven in a row have succeeded (5D).
-4. Stage 8, the Draft sheet, in September 2027.
+4. Stage 9, the Draft sheet, in September 2027.
 
 ## What only Excel can show
 
-- The file opens without a repair message, and Refresh All finishes. Target: under a minute. If it is too slow, load 3 seasons of single games instead of 5 on the Start sheet.
-- Props: the rank of the opponent equals the one on the Player sheet.
-- Fantasy: no `#VALUE!`, and no delay after changing a yellow cell. It calculates again on every edit because a blank first day means today.
-- Trends: the seasons stand evenly spaced, and a missing season is a gap.
+- The file opens without a repair message, and Refresh All still takes about a minute.
+- Matchup Props: the bars of view 1 are level with the rows, and rows without a player have no bar. The links to the views in the title work.
+- The NBA average on Matchup Props equals the one on Props.
 
 ## Still unproven
 
@@ -36,8 +35,10 @@ Rewritten at the end of every session. One page at most.
 
 ## Good to know
 
+- The source has listed only guard, forward and center since 2024-25. Point guard, shooting guard and so on would be guesses.
+- The pull request brings the first version of `player_history.csv` along, because the workbook's tests need it. The run after the merge replaces it.
 - GitHub started the first scheduled run four and a half hours late.
-- Player, Props and Fantasy take a player's team from the roster file, not from the latest game.
+- Player, Matchup Props, Props and Fantasy take a player's team from the roster file, not from the latest game.
 - When the workbook refreshes, it leaves out upcoming games of earlier days.
 - LibreOffice does not update chart titles that are linked to a cell, and draws a missing season as zero. Excel does neither.
 - Expect about 40 to 80 MB of git growth per season from daily commits.
