@@ -2980,10 +2980,10 @@
       "title": "Q-033: which design does the owner keep, and does the workbook with both work in Excel?",
       "detail": "TEST5 did not refresh in the owner's Excel, probably because of a kept copy of an earlier download; TEST6 asks for a new address every ten minutes. NFL-Workbook-TEST6.xlsx has the present tabs and five NBA-style tabs. A full recalculation takes longer than in TEST3 (LibreOffice 3 s against 0.4 s), and scatter charts and color scales are new, not yet seen in Excel.",
       "rating": "High",
-      "response": "Asked in BLOCKERS.csv Q-033. Tabs are removed or merged only after the answer.",
+      "response": "Outcome: both designs stay, tabs get clear names (D-071). TEST6 refreshes in the owner's Excel in under a minute without triangles.",
       "owner": "User",
       "target_version": "3.006",
-      "status": "Open"
+      "status": "Closed"
     }
   ],
   "controls": [
