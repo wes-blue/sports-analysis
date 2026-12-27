@@ -34,6 +34,13 @@ def half_up(x: float) -> float:
     return float(Decimal(repr(x)).quantize(Decimal("0.0001"), ROUND_HALF_UP))
 
 
+def early(season: int | None, week: int, teams: list[dict]) -> str:
+    """Until week 5 is in the data the other tabs use the season before; the new tabs say so."""
+    if not season or week >= 5 or all(g["season"] != season - 1 for g in teams):
+        return ""
+    return f"Until week 5 is in the data, Matchup, Player Props and Game Bets use the {season - 1} season. This tab uses {season} from week 1 on."
+
+
 class League:
     def __init__(self, data: dict[str, list[list]], columns: dict[str, list[str]], today: date) -> None:
         rows = {t: [dict(zip(columns[t], r)) for r in data[t]] for t in ("PlayerGames", "TeamGames", "DefenseRanks", "Upcoming", "About")}
@@ -48,6 +55,7 @@ class League:
         for p in near:
             self.own.setdefault((p["team"], p["season"], p["week"]), []).append(p)
             self.met.setdefault((p["opponent"], p["season"], p["week"]), []).append(p)
+        self.early = early(self.season, rows["About"][0]["data_week"] if rows["About"] else 0, rows["TeamGames"])
         self.table = {t: self.numbers(t, [g for g in self.games[t] if g["season"] == self.season and g["season_type"] == "REG"], season=True) for t in NAMES}
 
     def numbers(self, team: str, scored: list[dict], season: bool = False, with_statistics: list[dict] | None = None, fantasy: list[dict] | None = None) -> dict[str, tuple[float, float]]:
@@ -167,7 +175,8 @@ class League:
             if down:
                 best = min(down, key=lambda g: g[0])
                 out["I9"] = f"{best[1]}, {ending(best[3])} against {ending(best[2])}"
-        r += 2                                           # the note and an empty row
+        out[f"B{r + 1}"] = self.early                    # below the note
+        r += 2
         out |= {f"D{r + 1}": names[0], f"I{r + 1}": names[1], f"H{r + 2}": per_game}
         r += 3
         split = [self.splits(t, v) for t, v in zip(teams, ("Away", "Home"))] if teams else []

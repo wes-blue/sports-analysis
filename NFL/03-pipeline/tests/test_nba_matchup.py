@@ -154,6 +154,8 @@ def test_other_times_of_the_year(made, worlds, world):
         assert look(made, worlds, world, game=neutral["game"])[TAB]["H6"] == "at (neutral site)"
     if world == "week 1":                                # few games: said in words, and one team may not have played
         assert look(made, worlds, world)[TAB]["B5"].startswith("Few games: ")
+    notes = [v for v in look(made, worlds, world)[TAB].values() if isinstance(v, str) and v.startswith("Until week 5 is in the data")]
+    assert notes == (["Until week 5 is in the data, Matchup, Player Props and Game Bets use the 2025 season. This tab uses 2026 from week 1 on."] if world in ("week 1", "week 3") else [])
     if world == "no coming games":
         assert look(made, worlds, world)[TAB]["B5"] == "No coming games in this copy. Pick two teams."
 

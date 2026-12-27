@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from nba_matchup_oracle import early
 from screens_oracle import NAMES
 
 FEW, NO_DATA = 5, "No data yet. Click Data > Refresh All."
@@ -47,6 +48,9 @@ def total(g: dict, label: str, position: str) -> tuple[float, float | None]:
     raise ValueError(label)
 
 
+SINGLE = ("Comp.", "Attempts", "Pass yds", "Pass TD", "INT", "Carries", "Rush yds", "Rush TD", "Targets", "Catches", "Rec yds", "Rec TD", "FG made", "XP made", "FPTS")      # one column of the table
+
+
 def average(games: list[dict], label: str, position: str) -> float | None:
     if not label or not games:
         return None
@@ -60,6 +64,7 @@ class Players:
         rows = {t: [dict(zip(columns[t], r)) for r in data[t]] for t in ("PlayerGames", "TeamGames", "DefenseRanks", "Upcoming", "About")}
         self.today, self.upcoming = today, rows["Upcoming"]
         self.season = rows["About"][0]["data_season"] if rows["About"] else None
+        self.early = early(self.season, rows["About"][0]["data_week"] if rows["About"] else 0, rows["TeamGames"])
         self.first = min((g["season"] for g in rows["TeamGames"]), default=None)
         self.team_games = {(g["team"], g["season"], g["week"]): g for g in rows["TeamGames"]}
         opening: dict[tuple, int] = {}
@@ -129,6 +134,7 @@ class Players:
         for row, key in enumerate(("Season, all games", "Last 5", "Last 3", "Home", "Away", "Short", "Long"), 9):
             out[f"C{row}"] = len(counted[key]) if hit else ""
             put(row, [average(counted.get(key, []), x, position) for x in labels])
+        out["B18"] = self.early
         # The next opponent
         ranks = self.defense.get(position, {})
         out["B19"] = f"What {foe} allows to {POSITION[position][1]}" if coming else "Next opponent"
@@ -139,8 +145,14 @@ class Players:
             if row is None:
                 return [None] * 15
             values = []
+            sums = {k: round(v * row["games"]) if isinstance(v, (int, float)) else v for k, v in row.items()}       # whole numbers, so that equal is equal
             for x in labels:
                 try:
+                    if x and x not in SINGLE and not tail:
+                        a, b = total(sums, x, position)
+                        b = row["games"] if b is None else b
+                        values.append(a / b if b else None)
+                        continue
                     a, b = total({k: row[k + tail] for k in row if k + tail in row}, x, position) if x else (None, None)
                     values.append(None if a is None or b == 0 else a / (b or 1))
                 except KeyError:

@@ -45,6 +45,8 @@ GOOD, BAD = ("#BCE4C6", "#0B4F24"), ("#F8C9C2", "#7A1410")               # fill,
 NOTE, LEAGUE, WARNING, GREY = "#4F5B6B", "#5B6675", "#B42318", "#7A8494"
 STYLE = "NBA style, NFL data"
 NO_DATA = "No data yet. Click Data > Refresh All."
+# Formula of a note: early in a season the tabs in the other style still use the season before (g_base), these tabs do not
+EARLY = 'IF(g_base<>g_cur,"Until week 5 is in the data, Matchup, Player Props and Game Bets use the "&g_base&" season. This tab uses "&g_cur&" from week 1 on.","")'
 TYPE_A_NAME = "Pick a name from the list, or type the full name. Microsoft 365 shortens the list while you type."
 FEW = 5                                                                 # fewer games than this: grey and slanted
 TEAMS = len(screens.TEAMS)

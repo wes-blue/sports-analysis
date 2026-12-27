@@ -6,6 +6,7 @@ from collections import defaultdict
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
+from nba_matchup_oracle import early
 from screens_oracle import NAMES
 
 FEW, ENOUGH, LONG = 5, 8, 3
@@ -38,6 +39,7 @@ class Truth:
         self.base = self.season - 1 if week <= 4 and any(g["season"] == self.season - 1 for g in rows["TeamGames"]) else self.season
         self.live = bool(self.coming) and self.coming[0]["season"] == self.season
         self.since = min((g["season"] for g in rows["TeamGames"]), default=0)
+        self.early = early(self.season, week, rows["TeamGames"])
         self.team_games = defaultdict(list)
         for g in rows["TeamGames"]:
             self.team_games[g["team"]].append(g)
@@ -74,7 +76,8 @@ class Truth:
         if team not in self.met:
             return None
         n = sum(map(len, self.met.values()))
-        per = {t: round(sum(half_up(self.allowed[t, position, c] / len(w), 4) for c in COLUMN[stat]), 4) for t, w in self.met.items()}
+        every = lambda t: sum(self.allowed[t, position, c] for c in COLUMN[stat])
+        per = {t: half_up(every(t) / len(w), 4) if len(COLUMN[stat]) == 1 else round(every(t) / len(w), 9) for t, w in self.met.items()}
         return per[team], 1 + sum(v > per[team] for v in per.values()), sum(half_up(sum(self.allowed[t, position, c] for t in self.met) / n, 4) for c in COLUMN[stat])
 
     def average(self, position: str, stat: str) -> float | None:
@@ -161,6 +164,7 @@ class Truth:
         same = any(tuple(a[:3]) == tuple(b) for a, b in zip(listed, examples))
         out["B3"] = ("Rows 1 to 3 came with the workbook as examples: type over them or clear them.  " if same else "") + (
             "Type a player, a statistic and your number in a yellow row.  Opponent and Home/Away can stay empty: then the next game of his team counts.")
+        out["B19"] = "Player Props counts only games over your number.  So a result exactly on the number is reached here, but not over there.  " + self.early
         for r, w in enumerate(lines, 6):
             s = self.sets(w)
             say = ""
@@ -175,6 +179,9 @@ class Truth:
                 say = f"{w['game']['kickoff'].split(',')[0]} {at}" if w["game"] and w["where"] == w["plan"] else f"{at}, your pick"
                 say += f", missed {w['missed']}" if w["missed"] >= LONG else ""
             out |= {f"H{r}": say, f"V{r}": int(bool(w["wrong"])), f"X{r}": len(s["five"]), f"Y{r}": len(s["place"]) if w["where"] else 0, f"Z{r}": w["where"], f"AA{r}": w["number"]}
+            if w["wrong"] and not w["wrong"].startswith("Not played since"):       # a mistake in the row: the words, and no figures
+                out |= {f"X{r}": None, f"Y{r}": None}
+                continue
             if not w["known"]:
                 continue
             season, k5 = self.mean(s["now"], w), self.hits(s["five"], w)

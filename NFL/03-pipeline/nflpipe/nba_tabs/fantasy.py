@@ -17,7 +17,9 @@ from .shared import (BAND, BLUE, FEW, GROUP, INPUT, INPUT_EDGE, LINE, NAVY, NOTE
 
 MINE, TAKEN, POOL, ADDS = 18, 200, 1000, 15              # my players, taken players, players of the last two seasons, suggestions
 SHOWN, WEEKS, COMING = 10, 20, 300                       # weeks on the tab at most, weeks of a season at most, rows of Upcoming
+MOST = 3                                                 # D/STs, and kickers, among the suggestions for all positions
 LONG = 3                                                 # games missed in a row from which a player may be injured
+PLAYED = "Already played"
 NEVER = "1000000000"                                            # no score beats this
 # Score: the season average, with last season's average as so many more games; and the weight of the last 5 games. Chosen with the
 # games of 2023 to 2026, where it is close to the best of 28 such rules, as it is in 2019 to 2022. tests/test_nba_fantasy.py measures it
@@ -222,8 +224,11 @@ def _lineups(page: Page, s: Sheet) -> None:
     s.weekly("loss", "Points lost without the player", MINE, lambda j, i, r: (
         f'=IF(OR(${letter("in", j)}{r}=0,${letter("kg", j)}{r}=2),0,{s("kv", r)}-INDEX({s["next"][j].area},IF(COUNTIFS({s["kp"].area},{s("kp", r)},{s["in"][j].area},2)>0,7,{s("kp", r)})))'))
     s.add("lost", "Points lost, all weeks", MINE, lambda i, r: f'=ROUND(SUM({s.across("loss", r)}),4)')
+    # A game that has been played costs nothing any more. That is no reason to drop the player, so he comes after all others
+    s.add("done", "Has already played", MINE, lambda i, r: f'=IF(COUNTIF({s.across("kg", r)},2)>0,1,0)')
+    s.add("order", "Points lost, to sort by", MINE, lambda i, r: f'={s("lost", r)}+1000000*{s("done", r)}')
     s.add("cheap", "Place, cheapest to drop first", MINE, lambda i, r: (
-        f'=IF({s("k", r)}=0,0,1+COUNTIFS({s["k"].area},">0",{s["lost"].area},"<"&{s("lost", r)})+COUNTIFS({s("k", r + 1)}:{s("k", f"${MINE + 3}")},">0",{s("lost", r + 1)}:{s("lost", f"${MINE + 3}")},{s("lost", r)}))'))
+        f'=IF({s("k", r)}=0,0,1+COUNTIFS({s["k"].area},">0",{s["order"].area},"<"&{s("order", r)})+COUNTIFS({s("k", r + 1)}:{s("k", f"${MINE + 3}")},">0",{s("order", r + 1)}:{s("order", f"${MINE + 3}")},{s("order", r)}))'))
     s.add("games", "Games in these weeks", MINE, lambda i, r: f'=COUNTIF({s.across("kg", r)},">0")')
     s.add("starts", "In the lineup", MINE, lambda i, r: f'=COUNTIF({s.across("in", r)},">0")')
     page.value("nbf_dloss", f"=IF(nbf_d=0,0,IFERROR(INDEX({s['lost'].area},MATCH(nbf_d,{s['k'].area},0)),0))", "Points lost by the drop")
@@ -259,7 +264,11 @@ def _adding(page: Page, s: Sheet) -> None:
         f'=IF({s("id", r)}="",0,IF({s("score", r)}="",0,IF(OR({s("p", r)}=0,{s("score", r)}<=0,{s("score", r)}>nbf_limit,AND(nbf_p>0,nbf_p<>{s("p", r)}),{s("missed", r)}>=nbf_out,'
         f'COUNTIF({s["mine"].area},{s("id", r)})+COUNTIF({s["away"].area},{s("id", r)})>0),0,'
         f'ROUND({s("score", r)}*COUNTIF({needs(line(r))},"<"&{s("score", r)})-SUMIFS({needs(line(r))},{needs(line(r))},"<"&{s("score", r)}),4))))'))
-    s.add("sort", "Sort by", POOL, lambda i, r: f'=IF({s("added", r)}>0,{s("added", r)}+ROUND({s("score", r)},2)/1000000,"")')
+    s.add("value", "Points added, then score", POOL, lambda i, r: f'=IF({s("added", r)}>0,ROUND({s("added", r)}+ROUND({s("score", r)},2)/1000000,9),"")')
+    few = [n for n, (code, *_) in enumerate(POSITIONS, 1) if code in ("DST", "K")]
+    before = lambda r: f'COUNTIFS({s["p"].area},{s("p", r)},{s["value"].area},">"&{s("value", r)})+COUNTIFS({s("p", "$2")}:{s("p", r - 1)},{s("p", r)},{s("value", "$2")}:{s("value", r - 1)},{s("value", r)})'
+    s.add("sort", f"Sort by: for all positions only the best {MOST} D/STs and kickers", POOL, lambda i, r: (
+        f'=IF({s("value", r)}="","",IF(OR(nbf_p>0,{s("p", r)}<{min(few)}),{s("value", r)},IF({before(r)}<{MOST},{s("value", r)},"")))'))
     s.add("top", "Suggestions: sort by", ADDS, lambda i, r: f'=IF(nbf_ready,IFERROR(LARGE({s["sort"].area},{i + 1}),""),"")')
     # Equal ones from A to Z: the next one after the row above
     s.add("arow", "Row in the list of scores", ADDS, lambda i, r: (
@@ -415,8 +424,9 @@ def _summary(page: Page, s: Sheet) -> None:
     _tile(page, WHO, WHERE, "Empty lineup slots", f'=IF(nbf_show,SUM({empty})&" of "&nbf_slots*COUNT({empty}),"")',
           f'=IF(nbf_show,IF(SUM({empty})=0,"none in these weeks","most: "&MAX({empty})&" in week "&INDEX({weeks},MATCH(MAX({empty}),{empty},0))),IF(nbf_ready,"type your team",""))')
     drop, lost = cell(DROPS + 3, WHO), cell(DROPS + 3, WHERE)
+    played = f'LEFT({cell(DROPS + 3, D1)},{len(PLAYED)})="{PLAYED}"'      # these come last: all have played
     span_ = '&nbf_n&IF(nbf_n=1," week"," weeks")'
-    _tile(page, M1, D1 - 1, "Cheapest to drop", f'={drop}&""', f'=IF({drop}="","",IF({lost}=0,"costs nothing in ","costs "&FIXED({lost},1,TRUE)&" points in "){span_})')
+    _tile(page, M1, D1 - 1, "Cheapest to drop", f'=IF({played},"",{drop}&"")', f'=IF({drop}="","",IF({played},"all have already played",IF({lost}=0,"costs nothing in ","costs "&FIXED({lost},1,TRUE)&" points in "){span_}))')
     add, more, now = (cell(SUGGESTED + 5, c) for c in (WHO, M1, M1 + 4))
     _tile(page, D1, LAST, '="Best player to add"&IF(nbf_d=0,""," after the drop")', f'=IF(nbf_typed=0,"",{add}&"")',
           f'=IF(OR(nbf_typed=0,{add}=""),"","adds "&FIXED({more},1,TRUE)&" points, fills "&{now}&IF({now}=1," empty slot"," empty slots"))')
@@ -502,28 +512,28 @@ def _drops(page: Page, s: Sheet) -> None:
     there("Against the usual starters", "dagainst", lambda r: f'IF(INDEX({s["average"].area},{of("p", r)})="","",ROUND({of("score", r)}-INDEX({s["average"].area},{of("p", r)}),9))')
     there("Games", "dgames", lambda r: f'INDEX({s["games"].area},{s("dk", r)})')
     there("Starts", "dstarts", lambda r: f'INDEX({s["starts"].area},{s("dk", r)})')
-    kinds = lambda p: "".join(f'IF({p}={n},"{name}",' for n, (_, _, name, _) in enumerate(POSITIONS, 1)) + '""' + ")" * len(POSITIONS)
     fall = lambda r: f'ROUND({of("season", r)}-{of("last5", r)},0)'
     short = lambda r: f'ROUND(-{s("dagainst", r)},0)'
+    there("Why: played", "y0", lambda r: f'IF(INDEX({s["done"].area},{s("dk", r)})=1,"{PLAYED}","")')
     there("Why: team", "y1", lambda r: f'IF({of("t", r)}>{TEAMS},"On no NFL team",IF({of("missed", r)}>=2,"Missed "&{of("missed", r)}&" in a row",""))')
     there("Why: sits", "y2", lambda r: f'IF(AND({s("dgames", r)}-{s("dstarts", r)}>=2,{s("dgames", r)}>=1,2*{s("dstarts", r)}<={s("dgames", r)}),"Sits "&({s("dgames", r)}-{s("dstarts", r)})&" of "&{s("dgames", r)}&" games","")')
     # 3 points say little for a D/ST with 200 a game: 10% must be missing as well
     there("Why: form", "y3", lambda r: f'IF({of("n", r)}<={NEWEST},"",IF(AND({fall(r)}>=3,{of("last5", r)}<=0.9*{of("season", r)}),"Last 5 down "&{fall(r)},""))')
-    there("Why: position", "y4", lambda r: f'IF({s("dagainst", r)}="","",IF(AND({short(r)}>=3,-{s("dagainst", r)}>=0.1*INDEX({s["average"].area},{of("p", r)})),{short(r)}&" below the average "&{kinds(of("p", r))},""))')
+    there("Why: position", "y4", lambda r: f'IF({s("dagainst", r)}="","",IF(AND({short(r)}>=3,-{s("dagainst", r)}>=0.1*INDEX({s["average"].area},{of("p", r)})),{short(r)}&" below the usual starter",""))')
     there("Why: else", "y5", lambda r: f'IF({s("dgames", r)}=0,"No games in these weeks","Plays "&{s("dstarts", r)}&" of "&{s("dgames", r)}&IF({s("dgames", r)}=1," game"," games"))')
-    four = [f"y{n}" for n in range(1, 5)]
+    reasons = [f"y{n}" for n in range(5)]
     # Two reasons at most, the first ones
-    there("Reasons before", "z", lambda r: "&".join(f'IF({s(y, r)}="","",{s(y, r)}&". ")' for y in four))
-    there("Number of them", "zn", lambda r: "+".join(f'IF({s(y, r)}="",0,1)' for y in four))
+    there("Reasons before", "z", lambda r: "&".join(f'IF({s(y, r)}="","",{s(y, r)}&". ")' for y in reasons))
+    there("Number of them", "zn", lambda r: "+".join(f'IF({s(y, r)}="",0,1)' for y in reasons))
 
     def why(r: int) -> str:
-        first = s(four[-1], r)
-        for y in four[-2::-1]:
+        first = s(reasons[-1], r)
+        for y in reasons[-2::-1]:
             first = f'IF({s(y, r)}<>"",{s(y, r)},{first})'
         second = '""'
-        for n in range(len(four) - 1, 0, -1):            # the second reason is y(n+1) when exactly one before it counts
-            before = "+".join(f'IF({s(y, r)}="",0,1)' for y in four[:n])
-            second = f'IF(AND({before}=1,{s(four[n], r)}<>""),". "&{s(four[n], r)},{second})'
+        for n in range(len(reasons) - 1, 0, -1):            # the second reason is y(n+1) when exactly one before it counts
+            before = "+".join(f'IF({s(y, r)}="",0,1)' for y in reasons[:n])
+            second = f'IF(AND({before}=1,{s(reasons[n], r)}<>""),". "&{s(reasons[n], r)},{second})'
         return f'IF({s("zn", r)}=0,{s("y5", r)},{first}&{second})'
     there("Why", "why", why)
     for i in range(MINE):
@@ -559,7 +569,7 @@ def _adds(page: Page, s: Sheet) -> None:
         '"Your "&nbf_places&" places are full. Pick whom to drop."))))'), note)
     page.rule((row + 1, D1, row + 1, D1), '=OR(AND(nbf_dropped<>"",nbf_d=0),AND(nbf_d=0,nbf_used>=nbf_places))', font_color=WARNING)
     page.write(row + 2, D1, ('=IF(NOT(nbf_ready),"",IF(AND(nbf_most<>"",NOT(ISNUMBER(nbf_most))),"Score at most: not a number. No limit.",'
-                             f'IF({cell(top, WHO)}="","Nobody adds points in these weeks.",IF(nbf_p=0,"Only one position? Pick it at Position. Only stars? Type a number at Score at most.",""))))'), note)
+                             f'IF({cell(top, WHO)}="","Nobody adds points in these weeks.",IF(nbf_p=0,"At most {MOST} D/STs and {MOST} kickers: pick a position to see all. Only stars? Set Score at most.",""))))'), note)
     _header(page, row + 3, ["Player", "Position,|team", "Points|added", "Net|gain", "Score", "Games", "Fills|empty", "Missed|in a row"])
     _week_heads(page, row + 3)
     for i in range(ADDS):
@@ -591,6 +601,7 @@ def _notes(page: Page) -> None:
         ("", "That is only 1% to 4% closer than the plain season average, and most of the gain comes before week 7. So use it to compare players, not to predict a game."),
         ("Plays and sits", "Every week the best players that fit your slots play. Only players with a score above 0 do. The opponent does not change the score."),
         ("Points lost", "How much less your lineups score in these weeks without this player, when the others fill the gap as well as they can."),
+        ("", "Who has already played this week comes last under Whom to drop: that game costs nothing any more, but this is no reason to drop anybody."),
         ("Points added", "In every week the score of the new player, minus the player pushed out of the lineup. In an empty slot, as in a bye week, the score counts in full."),
         ("Net gain", "Points added, minus the points lost by the drop you picked."),
         ("Injuries", f"The data has no injury reports. From {LONG} games missed in a row, column E asks: put an x under Injured if the player takes no place, or the tab counts on them."),

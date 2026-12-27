@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..one_screens import NUMBER, ordinal
-from .shared import (BLUE, FEW, GREY, GROUP, LEAGUE, LINE, NAVY, NOTE, PANEL, TEAMS, Column, Page, Tab, area, band, cell, number, span)
+from .shared import (BLUE, EARLY, FEW, GREY, GROUP, LEAGUE, LINE, NAVY, NOTE, PANEL, TEAMS, Column, Page, Tab, area, band, cell, number, span)
 
 # Totals of one team, added up from the games of its players or of the players against it: (key, column of PlayerGames)
 OWN = [("yards_p", "passing_yards"), ("att", "attempts"), ("cmp", "completions"), ("td_p", "passing_tds"), ("int", "passing_interceptions"),
@@ -295,6 +295,7 @@ def _edges(page: Page, top: int, detail: dict[str, int]) -> None:
                 left = right = "style", style
             line({4: left, 5: (found[5], rank), 6: (found[6], value), MID: (label, {}), 8: (found[8], value), 9: (found[9], rank), 10: right})
     page.write(row, 1, f"Number in the bar: how many places better the team ranks among the {TEAMS}.  Under {EVEN}: even.  Passes and runs are style, not better or worse.", page.note)
+    page.write(row + 1, 1, "=" + EARLY, page.note)
 
     end = row - 1
     for step, places in enumerate(STEPS):
@@ -368,7 +369,7 @@ def _few(page: Page, top: int, end: int) -> None:
 
 def _positions(page: Page, row: int) -> None:
     """What each defense allows to quarterbacks, running backs, wide receivers, tight ends and kickers."""
-    _heads(page, row, "Detail: what each defense allows, by position (per game)", '=nbm_aname&" allow"', '=nbm_hname&" allow"', "All opponents at the position")
+    _heads(page, row, "Detail: what each defense allows, by position (per game, rank 1 = allows most)", '=nbm_aname&" allow"', '=nbm_hname&" allow"', "All opponents at the position")
     first = row + 3
     end = first + sum(1 + len(stats) for _, _, stats in ALLOWED) - 1
     _few(page, first, end)

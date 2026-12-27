@@ -5,7 +5,7 @@ from __future__ import annotations
 from itertools import product
 
 from ..one_screens import CODES, GAME_CELLS, KICKOFF, POSITIONS, ROUNDS, TEAMS as TEAM_LABELS, lit
-from .shared import FEW, GREY, GROUP, LINE, TYPE_A_NAME, WARNING, Column, Page, Tab, band, cell, number, span
+from .shared import EARLY, FEW, GREY, GROUP, LINE, TYPE_A_NAME, WARNING, Column, Page, Tab, band, cell, number, span
 
 # What a column shows: label, the column of PlayerGames that it adds up, one to add to it, how often the first counts, then for a
 # ratio one or two columns to divide by (else: per game) and a factor, and whether less is better.
@@ -228,6 +228,7 @@ def _form(page: Page, stats: dict[str, Column], games: dict[str, Column]) -> Non
     page.write(last + 1, 1, "▲ at least 10% above the season average.  ▼ at least 10% below.  Green is good, red is bad: fewer interceptions thrown, misses, lost fumbles and points or yards allowed are good.  "
                             f"Grey and slanted: fewer than {FEW} games.", page.note)
     page.write(last + 2, 1, f"Playoff games count here.  Last 5 and last 3 are the latest games, early in a season also from the one before.  A game after {SHORT + 1} to {LONG - 1} days is in neither of the two last rows.", page.note)
+    page.write(last + 3, 1, "=" + EARLY, page.note)
 
 
 def _opponent(page: Page, stats: dict[str, Column]) -> None:
@@ -248,9 +249,13 @@ def _opponent(page: Page, stats: dict[str, Column]) -> None:
 
         def allowed(where: str, more: int) -> str:
             get = lambda p: f"INDEX({cells},{where},MAX(1,{part(p)})+{more})"
+            if not more:                                 # the averages have four digits: added up as they are, equal teams would get different ranks
+                average, n = get, f"INDEX(DefenseRanks[games],{where})"
+                get = lambda p: f"ROUND({average(p)}*{n},0)"
             top = f"{stats['weight'].at(3 + j)}*{get('a')}+IF({part('b')}=0,0,{get('b')})"
             below = f"({get('d1')}+IF({part('d2')}=0,0,{get('d2')}))"
-            return (f'IF(OR({where}=0,{part("a")}<1,MIN({part("b")},{part("d1")},{part("d2")})<0),"",IF({part("d1")}=0,ROUND({top},9),'
+            per_game = f"ROUND({top},9)" if more else f"IF({part('b')}=0,ROUND({stats['weight'].at(3 + j)}*{average('a')},9),ROUND(({top})/{n},9))"
+            return (f'IF(OR({where}=0,{part("a")}<1,MIN({part("b")},{part("d1")},{part("d2")})<0),"",IF({part("d1")}=0,{per_game},'
                     f'IF({below}=0,"",ROUND({stats["factor"].at(3 + j)}*({top})/{below},9))))')
         v = page.column(f"Statistic {j + 1}: allowed per game", [f"={allowed(x, 0)}" for _ in teams])
         c = FIRST + j

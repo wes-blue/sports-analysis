@@ -189,6 +189,34 @@ def test_a_player_who_fills_a_week_off_comes_first(made, worlds):
     assert "BYE" in [seen[f"{c}13"] for c in "OPQR"] and seen["M62"] == 1 and any(seen[f"{c}62"].startswith("+ ") for c in "OPQR")
 
 
+def test_at_most_three_defenses_and_kickers(made, worlds):
+    """Without a team every D/ST adds more than any other player. Picking the position shows them all."""
+    for world in ("today", "week 8"):
+        kinds = lambda **picks: [v.split(",")[0] for r in range(62, 77) if (v := look(made, worlds, world, my1="Josh Allen", **picks)[TAB][f"H{r}"])]
+        every = kinds()
+        assert len(every) == 15 and every.count("D/ST") == 3 and every.count("K") <= 3
+        assert kinds(pos="D/ST") == ["D/ST"] * 15 and kinds(pos="K") == ["K"] * 15
+        only = kinds(**{f"slot_{k}": 0 for k in ("QB", "RB", "WR", "TE", "FLEX")})             # nobody else can add points
+        assert sorted(only) == ["D/ST"] * 3 + ["K"] * 3
+    assert look(made, worlds, "today", my1="Josh Allen")[TAB]["O59"].startswith("At most 3 D/STs and 3 kickers: pick a position to see all.")
+
+
+def test_who_has_already_played_is_not_the_cheapest(made, worlds):
+    """Week 16: the starter of the Thursday game costs nothing any more, and comes last all the same."""
+    truth = worlds("today")[1]
+    played = [p for p in truth.pool if p["score"] and p["score"] > 5 and truth.game(p, truth.next)[1] == 2]
+    others = [p for p in truth.pool if p["score"] and p["score"] > 5 and truth.game(p, truth.next)[1] == 1]
+    first = {c: next(p["label"] for p in played if p["position"] == c) for c in ("K", "WR")}
+    rest = {c: next(p["label"] for p in others if p["position"] == c) for c in ("QB", "RB")}
+    seen = look(made, worlds, "today", my1=first["K"], my2=rest["QB"], my3=first["WR"], my4=rest["RB"], weeks=1)[TAB]
+    assert {seen["G36"], seen["G37"]} == set(rest.values()) and seen["I4"] == seen["G36"] and seen["I5"].startswith("costs ") and seen["H36"] > 0
+    assert {seen["G38"], seen["G39"]} == set(first.values()) and seen["H38"] == seen["H39"] == 0 and all(seen[f"O{r}"].startswith("Already played") == (r > 37) for r in range(36, 40))
+    alone = look(made, worlds, "today", my1=first["K"], weeks=1)[TAB]
+    assert alone["I4"] == "" and alone["I5"] == "all have already played"
+    later = look(made, worlds, "today", my1=first["K"], first=truth.next + 1)[TAB]
+    assert later["I4"] == first["K"] and not later["O36"].startswith("Already")
+
+
 # ---------------------------------------------------------------- 3. the score as a forecast
 def test_the_score_is_a_better_forecast_than_the_season_average(files):
     """Before every regular-season game of 2023 to 2026: what the score and the plain season average (last season's, if there is none yet)

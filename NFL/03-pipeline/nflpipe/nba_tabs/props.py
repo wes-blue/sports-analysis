@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from ..one_screens import BESIDE, CAREER, CODES, NUMBER, POSITIONS, STATS, STATS_OF, TEAMS as TEAM_LABELS
 from .charts import Chart, Series
-from .shared import (BLUE, FEW, GREY, GROUP, LINE, NAVY, NOTE, TEAMS, TYPE_A_NAME, WARNING, Column, Page, Tab, area, band, cell, number, span)
+from .shared import (BLUE, EARLY, FEW, GREY, GROUP, LINE, NAVY, NOTE, TEAMS, TYPE_A_NAME, WARNING, Column, Page, Tab, area, band, cell, number, span)
 
 ROWS, FIRST = 12, 5                                      # of the list
 LAST = FIRST + ROWS - 1
@@ -35,7 +35,7 @@ EXAMPLES = [("Josh Allen", "Passing yards", 224.5), ("Bijan Robinson", "Rushing 
 NEXT, SEASON, DIFFERENCE, LAST5, PLACE, CHANCE, REACHED, REACHED5 = 7, 9, 10, 11, 12, 13, 14, 15
 MET_GAMES, MET_AVERAGE, MET_REACHED, ALLOWS, RANK = 16, 17, 18, 19, 20
 FLAG, N_SEASON, N_LAST, N_PLACE, WHERE, MINE, HITS = 21, 22, 23, 24, 25, 26, 27
-WIDTHS = (4.5, 23, 21, 9.5, 15, 11.5, 13, 16, 8.5, 9.5, 8.5, 11, 9.5, 16, 12, 8, 8.5, 16, 9.5, 8.5)
+WIDTHS = (4.5, 23, 21, 9.5, 15, 11.5, 13, 16, 8.5, 9.5, 8.5, 12, 9.5, 16, 12, 8, 8.5, 16, 9.5, 8.5)
 STARTS = {NEXT, SEASON, REACHED, MET_GAMES, ALLOWS}      # the first column of each group of the list
 PG, PS, DR = "PlayerGames[[season]:[built_utc]]", "PlayerSeasons[[season]:[built_utc]]", "DefenseRanks[[key]:[built_utc]]"
 HEADS = {"PG": "PlayerGames[[#Headers],[season]:[built_utc]]", "PS": "PlayerSeasons[[#Headers],[season]:[built_utc]]", "DR": "DefenseRanks[[#Headers],[key]:[built_utc]]"}
@@ -98,11 +98,12 @@ def _lists(page: Page) -> dict[str, Column]:
     teams = range(TEAMS)
     ranks = [page.column(f"Allowed to {p}: row in DefenseRanks", [f'=IFERROR(MATCH(g_cur&"|all|"&INDEX(t_code,{t + 1})&"|{p}",DefenseRanks[key],0),0)' for t in teams]) for p in CODES6]
     out["ranks"] = ranks[0], ranks[-1]
-    sums, leagues = [], []
-    for i, p in pairs:                                   # like DefenseRanks: rounded to four digits
+    total = lambda column, at: f"ROUND(INDEX(DefenseRanks[{column}],{at}{{r}})*INDEX(DefenseRanks[games],{at}{{r}}),0)"
+    sums = []
+    for i, p in pairs:                                   # from the totals: two averages of four digits, added up, would give equal teams different ranks
         _, one, two, _ = SUMS[i]
         at = ranks[CODES6.index(p)].letter
-        sums.append(page.column(f"{SUMS[i][0]} allowed to {p}", [f'=IF({at}{{r}}=0,"",ROUND(INDEX(DefenseRanks[{one}],{at}{{r}})+INDEX(DefenseRanks[{two}],{at}{{r}}),4))' for _ in teams]))
+        sums.append(page.column(f"{SUMS[i][0]} allowed to {p}", [f'=IF({at}{{r}}=0,"",ROUND(({total(one, at)}+{total(two, at)})/INDEX(DefenseRanks[games],{at}{{r}}),9))' for _ in teams]))
     out["sums"] = sums[0], sums[-1]
     return out
 
@@ -210,6 +211,7 @@ def _rows(page: Page, lists: dict) -> dict[str, Column]:
         f'IF({{s}}=0,"Not a statistic for "&{lists["single"].pick("MAX(1,{p})")}&".",IF({{mine}}="","Type a number.",IF({{num}}="","Type the number again.",'
         'IF(AND({against}<>"",{typed}=0),"Team not in the list.",IF(AND({against}<>"",{typed}={t}),"Same team as the player.",IF(AND({box}<>"",{where}=""),"Pick Home or Away.",'
         'IF(NOT({active}),"Not played since "&{latest}&".","")))))))))))'))
+    add("hide", "No figures: something in the row must be corrected", 'IF({wrong}="",FALSE,LEFT({wrong},16)<>"Not played since")')
     kick = "INDEX(Upcoming[kickoff],{g})"
     add("at", "Against whom and where", 'IF({where}="Home","vs ",IF({where}="Away","at ",IF({where}="Neutral","neutral, ","against ")))&{o}')
     add("game", "The game in words", f'IF({{i}}=0,"",IF({{on}}=0,"No coming game.",IF(AND({{g}}>0,{{where}}={{plan}}),LEFT({kick},FIND(",",{kick}&",")-1)&" "&{{at}},{{at}}&", your pick")&IF({{out}}<{LONG},"",", missed "&{{out}})))')
@@ -287,14 +289,16 @@ def _list_rows(page: Page, row: dict) -> None:
         of = {k: c.at(3 + i) for k, c in row.items() if k != "values"}
         start = f'IF(AND(has_data,COUNT({everything})=0,COUNTIF({everything},"?*")=0),"◄ Start with a player","")' if i == 0 else '""'
         games = f'IF({of["i"]}=0,"",{of["nn"]})'
+        shown = lambda formula: f'=IF({of["hide"]},"",{formula.removeprefix("=")})'
         cells = {NEXT: f'=IF({of["wrong"]}<>"",{of["wrong"]},IF({of["i"]}=0,{start},{of["game"]}))', SEASON: f'={of["a"]}', DIFFERENCE: _difference(of["a"], of["num"]), LAST5: f'={of["a5"]}', PLACE: f'={of["ap"]}',
                  CHANCE: f'={of["chance"]}', REACHED: _reached(of["h"], games), REACHED5: _reached(of["h5"], of["n5"], five=True), MET_GAMES: f'={of["nm"]}', MET_AVERAGE: f'={of["am"]}',
                  MET_REACHED: _reached(of["hm"], of["nm"]), ALLOWS: f'={of["dv"]}', RANK: f'={of["dr"]}'}
         forms = {DIFFERENCE: SIGNED, MET_GAMES: "0", RANK: "0"}
         for c, formula in cells.items():
+            formula = formula if c == NEXT else shown(formula)
             edge = {"left": 1, "left_color": LINE} if c in STARTS else {}
             page.write(r, c, formula, page.fmt(**{**look, **edge, "num_format": forms.get(c, "0.0"), "bold": c in (SEASON, REACHED)}), c + 1 if c == NEXT else None)
-        for c, formula in ((FLAG, f'=IF({of["wrong"]}="",0,1)'), (N_SEASON, "=" + games), (N_LAST, f'={of["n5"]}'), (N_PLACE, f'={of["np"]}'), (WHERE, f'={of["where"]}'), (MINE, f'={of["num"]}')):
+        for c, formula in ((FLAG, f'=IF({of["wrong"]}="",0,1)'), (N_SEASON, shown(games)), (N_LAST, shown(of["n5"])), (N_PLACE, shown(of["np"])), (WHERE, f'={of["where"]}'), (MINE, f'={of["num"]}')):
             page.write(r, c, formula)
 
     here = lambda c: "$" + cell(FIRST, c)
@@ -313,7 +317,7 @@ def _list_rows(page: Page, row: dict) -> None:
     for i, text in enumerate((
             f"Reached: your number or more.  Color and arrows start at {ENOUGH} games.  ▲ average at least 10% above your number, or reached in at least {OFTEN:.0%} of the games.  ▼ at least 10% below, or at most {SELDOM:.0%}.  "
             f"Grey and slanted: under {FEW} games.",
-            "Player Props counts only games over your number.  So a result exactly on the number is reached here, but not over there.",
+            f'="Player Props counts only games over your number.  So a result exactly on the number is reached here, but not over there.  "&{EARLY}',
             f"Last 5: his latest five games, early in a season also from the one before.  Missed: games of his team since his last one, from {LONG} on.  "
             "Chances per game: passes and runs (QB), runs and targets (RB, WR, TE), field goals tried (K).",
             f"Opponent allows: per game, all opposing players at the position together, regular season.  Rank 1 of {TEAMS} allows the most.  Green: the first 5.  Red: the last 5.")):

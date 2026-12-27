@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import time
 from datetime import date
+from fractions import Fraction
 
 import pytest
 
@@ -147,6 +148,7 @@ def test_other_times_of_the_year(made, worlds, world):
     for seed in range(200, 205):
         values = look(made, worlds, world, full_list(truth, seed), seed % 12 + 1)[TAB]
         seen |= {values[f"H{r}"].split()[0] for r in range(6, 18)}
+    assert ("Until week 5 is in the data" in values["B19"]) == (world in ("week 1", "week 3"))
     if world == "no coming games":
         assert not seen & {"Sun", "Thu", "Mon", "Sat"} and "No" in seen
 
@@ -195,6 +197,10 @@ def test_empty_lists_and_mistakes(made, worlds):
     words = [look(made, worlds, "today", MISTAKES)[TAB][f"H{r}"] for r in range(6, 18)]
     assert words == ["Name not in the list.", "Type the number again.", "Type a number.", "Pick a statistic.", "Team not in the list.", "Pick Home or Away.", "Pick a player.", "Type the number again.",
                      "Pick a statistic.", "Same team as the player.", "Not a statistic for a wide receiver.", "Name not in the list."]
+    values = look(made, worlds, "today", MISTAKES)[TAB]
+    assert all(values[f"{c}{r}"] in ("", None) for r in range(6, 18) for c in "JKLMNOPQRSTU"), "a row with a mistake shows no figures"
+    old = look(made, worlds, "today", [("Tom Brady", "Passing yards", 200, "KC Chiefs")])[TAB]
+    assert old["H6"] == "Not played since 2022." and old["Q6"] > 0 and old["R6"] > 0, "a player who has stopped keeps his figures"
     chase = look(made, worlds, "today", MISTAKES, 11)[TAB]
     assert all(chase[f"{c}16"] == "" for c in "JKLMPRT") and chase["E25"] == "", "a statistic that does not fit gives no zero"
     for card in (None, 0, 13, "x", "*", 1.5):
@@ -223,6 +229,22 @@ def test_the_date_and_no_data(made, worlds):
     made.load(nothing)
     values = made.values()[TAB]
     assert not wrong_cells(values, Truth(nothing, tables.COLUMNS, later).tab(props.EXAMPLES, 1, props.EXAMPLES), formulas_of(made))
+
+
+def test_equal_teams_have_equal_ranks(made, worlds):
+    """Sums of two statistics: the rank by the totals, as fractions, against every defense."""
+    truth, ties = worlds("today")[1], 0
+    for name, stat in (("Jordan Addison", "Rush + rec yards"), ("Jordan Addison", "Rush + rec touchdowns"), ("Josh Allen", "Pass + rush yards"), ("Bijan Robinson", "Rush + rec touchdowns"), ("Travis Kelce", "Rush + rec touchdowns")):
+        position = truth.players[name][0]["position"]
+        per = {t: Fraction(int(sum(truth.allowed[t, position, c] for c in COLUMN[stat])), len(w)) for t, w in truth.met.items()}
+        teams = [t for t in NAMES if t != truth.players[name][0]["team"]]
+        for i in range(0, len(teams), 12):
+            part = teams[i:i + 12]
+            seen = look(made, worlds, "today", [(name, stat, 5, full(t)) for t in part])[TAB]
+            for r, t in enumerate(part, 6):
+                assert seen[f"U{r}"] == 1 + sum(v > per[t] for v in per.values()), (name, stat, t)
+        ties += len(per) - len(set(per.values()))
+    assert ties > 5
 
 
 # ---------------------------------------------------------------- 3. the present tab shows the same
@@ -292,9 +314,10 @@ def test_marks_grey_and_the_row_in_detail(made, worlds):
             for a in "OS":
                 assert fill(f"{a}{r}") == {"▲": "good", "▼": "bad"}.get((v[f"{a}{r}"] or " ")[0])
             assert fill(f"U{r}") == (None if ranked < 32 or not isinstance(v[f"U{r}"], int) else "good" if v[f"U{r}"] <= 5 else "bad" if v[f"U{r}"] >= 28 else None)
+            bad_row = bool(w["wrong"]) and not w["wrong"].startswith("Not played since")
             for refs, size, on in (("JKO", n, w["known"]), ("LNP", len(s["five"]), True), ("QRS", len(s["met"]), bool(w["opponent"])), ("M", len(s["place"]), w["where"] is not None)):
                 for a in refs:
-                    assert grey(f"{a}{r}") == (on and size < FEW), (world, a, r)
+                    assert grey(f"{a}{r}") == (on and size < FEW and not bad_row), (world, a, r)
             if w["where"]:
                 assert f'"{w["where"].lower()}" 0.0' in first(f"M{r}"), "the word and the grey are in one rule"
             kinds |= {fill(f"{a}{r}") for a in "KOSU"}

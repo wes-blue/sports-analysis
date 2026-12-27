@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 import re
 from datetime import timedelta
+from fractions import Fraction
 
 import pytest
 
@@ -54,6 +55,7 @@ def test_other_times_of_the_year(world, when):
         world.see(when, player=name)
         world.see(when, player=name, type="Playoffs", stat="FPTS", number=10)
     seen = world.see(when, player="Josh Allen")
+    assert bool(seen["B18"]) == when.startswith("week") and (not seen["B18"] or "use the 2025 season. This tab uses 2026 from week 1 on." in seen["B18"])
     if when == "week 1":
         assert seen["B6"] == "Few games in 2026: 1. The averages say little yet." and seen["C10"] == 5
     if when == "no coming games":
@@ -170,6 +172,21 @@ def test_arrows_colors_and_few_games(world):
             on = looks.get(f"C{r}", [])
             assert [good(x) for x in on] == {"W": [True], "L": [False]}.get(tab[f"C{r}"], [])
     assert seen_few > 50 and marked > 50 and ranked > 5
+
+
+def test_equal_teams_have_equal_ranks(world):
+    """Sums of two statistics: the rank by the totals of all 32 defenses, as fractions."""
+    truth, ties = world.truth["today"], 0
+    of = lambda row, column: round(row[column] * row["games"])
+    for name in [n for p in ("QB", "RB", "WR") for n in [n for n, g in truth.games.items() if g[0]["position"] == p and truth.next_game(n)][:20]]:
+        position = truth.games[name][0]["position"]
+        seen, game, team = world.see("today", player=name), truth.next_game(name), truth.games[name][0]["team"]
+        foe = game["home"] if game["away"] == team else game["away"]
+        for label, one, two in (("TD", "rushing_tds", "passing_tds" if position == "QB" else "receiving_tds"), ("Yards", "rushing_yards", "passing_yards" if position == "QB" else "receiving_yards")):
+            per = {t: Fraction(of(r, one) + of(r, two), r["games"]) for t, r in truth.defense[position].items()}
+            assert seen[LETTERS[LABELS[position].split(",").index(label)] + "22"] == 1 + sum(v > per[foe] for v in per.values()), (name, label)
+            ties += sum(v == per[foe] for v in per.values()) > 1
+    assert ties > 5
 
 
 def test_room_for_every_player(world):

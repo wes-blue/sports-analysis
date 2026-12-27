@@ -10,7 +10,6 @@ from screens_oracle import NAMES
 
 CODES = ["QB", "RB", "WR", "TE", "DST", "K"]
 LABEL = {**{c: c for c in CODES}, "DST": "D/ST"}
-WORD = {"QB": "quarterback", "RB": "running back", "WR": "wide receiver", "TE": "tight end", "DST": "D/ST", "K": "kicker"}
 USUAL = {"QB": 12, "RB": 30, "WR": 30, "TE": 12, "DST": 12, "K": 12}
 SLOTS = {"QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1, "DST": 1, "K": 1, "BENCH": 7}
 MINE, TAKEN, SHOWN, ADDS = 18, 200, 10, 15
@@ -267,7 +266,8 @@ class League:
         # Whom to drop
         span = f"in week {start}" if len(weeks) == 1 else f"over weeks {start} to {start + len(weeks) - 1}"
         out["G33"] = "2   Whom to drop: the cheapest first" + (f", {span}" if weeks else "")
-        for n, k in enumerate(sorted(range(len(mine)), key=lambda k: (lost[k], -k))):
+        over = [any(w["state"][k] == 2 for w in plan) for k in range(len(mine))]             # has already played: that costs nothing, but is no reason
+        for n, k in enumerate(sorted(range(len(mine)), key=lambda k: (over[k], lost[k], -k))):
             p, r = mine[k], 36 + n
             out[f"Y{r}"] = p["n"]
             if not ready:
@@ -275,7 +275,7 @@ class League:
             games, starts = sum(w["state"][k] > 0 for w in plan), sum(k in w["starts"] for w in plan)
             usual = self.usual.get(p["position"])
             against = None if usual is None else p["score"] - usual
-            why = []
+            why = ["Already played"] if over[k] else []
             if p["team"] not in NAMES:
                 why.append("On no NFL team")
             elif p["missed"] >= 2:
@@ -285,10 +285,12 @@ class League:
             if p["n"] > 5 and (down := rounded(p["now"] - p["last5"])) >= 3 and p["last5"] <= 0.9 * p["now"]:
                 why.append(f"Last 5 down {down:.0f}")
             if against is not None and (below := rounded(-against)) >= 3 and -against >= 0.1 * usual:
-                why.append(f"{below:.0f} below the average {WORD[p['position']]}")
+                why.append(f"{below:.0f} below the usual starter")
             why = ". ".join(why[:2]) or (f"Plays {starts} of {games} game" + "s" * (games != 1) if games else "No games in these weeks")
             out |= {f"G{r}": p["label"], f"H{r}": lost[k], f"I{r}": p["score"], f"J{r}": p["now"], f"K{r}": p["last5"], f"L{r}": p["before"], f"M{r}": against, f"N{r}": p["missed"], f"O{r}": why}
-            if n == 0:
+            if n == 0 and over[k]:
+                out["I5"] = "all have already played"
+            elif n == 0:
                 out["I4"] = p["label"]
                 span_ = f"{len(weeks)} week" + "s" * (len(weeks) != 1)
                 out["I5"] = f"costs nothing in {span_}" if lost[k] == 0 else f"costs {text(lost[k])} points in {span_}"
@@ -314,6 +316,14 @@ class League:
             if (total := rounded(total, 4)) > 0:
                 found.append((total + rounded(score, 2) / 1e6, total, p, marks))
         found.sort(key=lambda x: -rounded(x[0], 9))
+        if position == "All":                              # at most three D/STs and three kickers
+            count = defaultdict(int)
+            kept = []
+            for x in found:
+                count[x[2]["position"]] += 1
+                if x[2]["position"] not in ("DST", "K") or count[x[2]["position"]] <= 3:
+                    kept.append(x)
+            found = kept
         for n, (_, total, p, marks) in enumerate(found[:ADDS]):
             r = 62 + n
             fills = sum(m.startswith("+") for m in marks)
@@ -330,7 +340,7 @@ class League:
             out["O58"] = ("That player is not on your team. Nobody is dropped." if clean(pick("drop")) and not dropped else f"The drop costs {text(cost)} points in these weeks." if dropped
                           else f"{places - used} of {places} places are free." if used < places else f"Your {places} places are full. Pick whom to drop.")
             out["O59"] = ("Score at most: not a number. No limit." if most not in (None, "") and not number(most) else "Nobody adds points in these weeks." if not found
-                          else "Only one position? Pick it at Position. Only stars? Type a number at Score at most." if position == "All" else "")
+                          else "At most 3 D/STs and 3 kickers: pick a position to see all. Only stars? Set Score at most." if position == "All" else "")
 
         # The red line
         marked = any(isinstance(v, str) and v.startswith("◄") for ref, v in out.items() if ref[0] == "E")

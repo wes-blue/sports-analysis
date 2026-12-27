@@ -2973,6 +2973,17 @@
       "owner": "User",
       "target_version": "3.006",
       "status": "Closed"
+    },
+    {
+      "id": "RAID-133",
+      "type": "Question",
+      "title": "Q-033: which design does the owner keep, and does the workbook with both work in Excel?",
+      "detail": "NFL-Workbook-TEST5.xlsx has the present tabs and five NBA-style tabs. A full recalculation takes longer than in TEST3 (LibreOffice 3 s against 0.4 s), and scatter charts and color scales are new, not yet seen in Excel.",
+      "rating": "High",
+      "response": "Asked in BLOCKERS.csv Q-033. Tabs are removed or merged only after the answer.",
+      "owner": "User",
+      "target_version": "3.006",
+      "status": "Open"
     }
   ],
   "controls": [
