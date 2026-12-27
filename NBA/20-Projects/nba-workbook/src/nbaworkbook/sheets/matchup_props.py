@@ -529,8 +529,11 @@ def _who(page: Page, row: int) -> None:
         games, minutes, missed = _at("MpNowGames", at), _at("MpMinutes", at), f'INDEX(FantasyPlayers[missed],{_at("MpRosterRows", at)})'
         _head(page, r, B, (f"=Mp{side}Name", f"{side} team"), C, color, align="left", indent=1)
         page.pick(pick, r + 1, B, "", f"=Mp{side}List", TYPE_A_NAME, last=C)
-        page.write(r + 2, B, (f'=IF({at}="","",IF({pick}="","Empty: the one expected to play most.",IF(ISNA(MATCH({pick},Mp{side}Names,0)),"Not on this team. Another one is shown.","")))', ""), note, last=C)
-        page.rule((r + 2, B, r + 2, C), f'=LEFT($B${r + 3},3)="Not"', bold=True, font_color=WARNING)
+        # Excel shows the arrow of a list only once the cell is clicked
+        page.write(r + 2, B, (f'=IF({at}="","",IF({pick}="","{HINT}",IF(ISNA(MATCH({pick},Mp{side}Names,0)),"Not on this team. Another one is shown.","{HINT}")))', ""),
+                   page.fmt(bold=True, font_color=color, indent=1), last=C)
+        page.rule((r + 2, B, r + 2, C), f'=LEFT($B${r + 3},3)="Not"', font_color=WARNING)
+        page.write(r + 5, B, (f'=IF({at}="","",IF({pick}="","Empty: the one expected to play most.",""))', ""), note, last=C)
         page.write(r + 3, B, (f'=IF({at}="","",INDEX({{"Guard","Forward","Center","Position unknown"}},INT(({_at("MpBlocks", at)}+1)/2))&IF({minutes}="","",",  "&TEXT({minutes},"0.0")&" minutes per game"))', ""),
                    page.fmt(indent=1), last=C)
         page.write(r + 4, B, (f'=IF({at}="","",IF({games}=0,"No games",{games}&IF({games}=1," game"," games"))&" this season"&IF(N({missed})=0,"",",  missed the last "&{missed}))', ""), page.fmt(indent=1), last=C)
@@ -554,6 +557,7 @@ def _face(side: str, sign: str, j: int) -> str:
 
 
 COLUMNS += tuple(Column(f"MpFace{side}", [_face(side, sign, j) for j in range(len(STATS))], f"MpFace{side}", 0) for side, sign in (("Away", "-"), ("Home", "")))
+HINT = "↑ Click here, then the arrow ▼"
 LESS = next(label for label, key in STATS if key == LESS_IS_BETTER)
 NOTE_MARKS = f"▲ ▼  at least 10% and 0.5 above or below the player's own season average ({LESS}: colors swapped).  Often the minutes have changed, not the player.  Grey: under {FEW} games, no mark.  Under {FEW} games this season: no marks at all."
 NOTE_GROUPS = f"Team: this season's games of everyone now on the roster at the position.  NBA: only players with {MINUTES}+ MIN, so it is usually higher than the team's."

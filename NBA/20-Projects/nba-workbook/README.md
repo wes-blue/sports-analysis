@@ -1,6 +1,6 @@
 # NBA workbook
 
-Builds [`NBA-Analysis-1.002.02.xlsx`](../../30-Deliverables/NBA-Analysis-1.002.02.xlsx). The workbook ships without data. **Data > Refresh All** loads the published files.
+Builds [`NBA-Analysis-1.002.03.xlsx`](../../30-Deliverables/NBA-Analysis-1.002.03.xlsx). The workbook ships without data. **Data > Refresh All** loads the published files.
 
 To use the workbook, see its Start sheet or [the project page](../../README.md#the-workbook).
 
