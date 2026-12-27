@@ -31,6 +31,7 @@ Rewritten at the end of every session. One page at most.
 - The file opens without a repair message.
 - Matchup Props: the right players in all three views. In 1.002.00 the look, the marks and the bars of view 1 were already right.
 - The NBA average on Matchup Props equals the one on Props.
+- Props: the Rank column shows different numbers. Only 1 and 31 would mean the same kind of mistake as in 1.002.00. A review found that unlikely.
 
 ## Still unproven
 
