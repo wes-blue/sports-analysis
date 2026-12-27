@@ -94,6 +94,13 @@ def test_formulas_name_only_columns_and_names_that_exist(parts):
         assert {w for w in re.findall(r"\b[A-Z][a-z]\w+\b", bare)} <= names, f
 
 
+def test_an_empty_result_is_a_text(parts):
+    """An empty number is not a valid cell."""
+    cells = [c for n, b in parts.items() if n.startswith("xl/worksheets/sheet") for c in re.findall(r"<c ([^>]*)><f[ >][^<]*</f><v></v>", b.decode())]
+    assert len(cells) > 5000 and all(' t="str"' in c for c in cells)
+    assert sum(b.count(b'<f t="array"') for b in parts.values()) == 120
+
+
 def test_no_data_and_no_personal_details_inside(file, parts):
     assert file.stat().st_size < 470_000
     for n, b in parts.items():
