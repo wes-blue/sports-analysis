@@ -18,12 +18,13 @@ FEW = 5                                     # under 5 games: grey, no mark
 STATS = [(label, key) for label, key in PLAYER_STATS if key not in ("", "min_pg") and not is_share(key)]
 BASE = [key.removesuffix("_pg") for _, key in STATS if key not in ("pra_pg", "pr_pg", "pa_pg", "ra_pg", "sb_pg")]
 PARTS = {"pra_pg": ("pts", "reb", "ast"), "pr_pg": ("pts", "reb"), "pa_pg": ("pts", "ast"), "ra_pg": ("reb", "ast"), "sb_pg": ("stl", "blk")}
-AVERAGES = ["This season", "Team, same position", "NBA, same position", "Past seasons", "Past seasons, home", "Past seasons, away",
+AVERAGES = ["This season", "Team, same position, everyone", "NBA, same position, 20+ MIN", "Past seasons", "Past seasons, home", "Past seasons, away",
             "Against the opponent, this season", "Against the opponent, past seasons"]
 SEASON, TEAM, LEAGUE, PAST, PAST_HOME, PAST_AWAY, MET, MET_PAST = range(1, 9)
+GROUPS = ("Team,\nposition,\neveryone", f"NBA,\nposition,\n{MINUTES}+ MIN")
 POSITIONS = ("G", "F", "C")
 TOP = (3, 3, 2)                             # most-used players per position in the chart of view 2
-AWAY_TINT, HOME_TINT = "#E9EFF8", "#FBEDE1"
+AWAY_TINT, HOME_TINT, ALERT = "#E9EFF8", "#FBEDE1", "#FFE08A"      # the last one on dark cells
 
 # The columns: position, player, then a grid that all views share, then the charts
 B, C, D, E, F, G = range(1, 7)
@@ -33,8 +34,8 @@ P1 = G + len(STATS)                         # view 1: the chart's two numbers, r
 FROZEN = 4
 HEIGHT = 21                                 # pixels of the rows next to a chart. Fixed, so that its bars stay level with them
 VIEW1 = FROZEN + 1                          # the bar of each view
-VIEW2 = VIEW1 + 2 + ROWS + 4
-VIEW3 = VIEW2 + 3 + ROWS + 4
+VIEW2 = VIEW1 + 2 + ROWS + 5
+VIEW3 = VIEW2 + 3 + ROWS + 5
 FIRST1, FIRST2, FIRST3 = VIEW1 + 2, VIEW2 + 3, VIEW3 + 3
 
 
@@ -77,12 +78,12 @@ PER_PLAYER = {
     "MpIDs": f'IF({_at("MpKeys")}="","",{_id(_at("MpKeys"))})',
     "MpRosterRows": f'IF({_at("MpIDs")}="","",MATCH({_at("MpIDs")},FantasyPlayers[player_id],0))',
     "MpAllRows": _history("ALL"), "MpHomeRows": _history("HOME"), "MpAwayRows": _history("AWAY"),
-    "MpMetRows": f'IFERROR(MATCH({_at("MpIDs")}&"|"&IF(MOD({_at("MpBlocks")},2)=0,MpAwayCode,MpHomeCode),PlayerHistory[key],0),"")',
+    "MpMetRows": f'IFERROR(MATCH({_at("MpIDs")}&"|"&IF(MOD({_at("MpBlocks")},2)=0,MpAwaySplit,MpHomeSplit),PlayerHistory[key],0),"")',
     "MpNowGames": _games("MpAllRows", "now"), "MpPastGames": _games("MpAllRows", "past"),
     "MpHomeGames": _games("MpHomeRows", "past"), "MpAwayGames": _games("MpAwayRows", "past"),
     "MpMetNow": _games("MpMetRows", "now"), "MpMetPast": _games("MpMetRows", "past"),
     "MpShownRows": f'CHOOSE(MpShown,{_at("MpAllRows")},"","",{_at("MpAllRows")},{_at("MpHomeRows")},{_at("MpAwayRows")},{_at("MpMetRows")},{_at("MpMetRows")})',
-    "MpShownGames": f'IF({_at("MpIDs")}="","",CHOOSE(MpShown,{_at("MpNowGames")},{_at("MpTeamGames", _at("MpBlocks"))},"",{_at("MpPastGames")},{_at("MpHomeGames")},'
+    "MpShownGames": f'IF({_at("MpIDs")}="","",CHOOSE(MpShown,{_at("MpNowGames")},"","",{_at("MpPastGames")},{_at("MpHomeGames")},'
                     f'{_at("MpAwayGames")},{_at("MpMetNow")},{_at("MpMetPast")}))',
     "MpMinutes": f'IF(N({_at("MpNowGames")})=0,"",INDEX(PlayerHistory[now_min],{_at("MpAllRows")})/{_at("MpNowGames")})',
     # Played this season, and has not missed the latest games
@@ -176,7 +177,9 @@ def _picked(side: str) -> tuple[Value, ...]:
 _label = 'INDEX(Seasons[season_label],MATCH(CurrentSeason-{},Seasons[season],0))'
 VALUES = (
     *game_values("Mp"), _count("Away"), _count("Home"),
-    Value("MpCount", f'=IF(MpAwayID="",0,MIN({MOST},COUNTIFS(FantasyPlayers[team_id],MpAwayID)+COUNTIFS(FantasyPlayers[team_id],MpHomeID)))', 0),
+    *(Value(f"Mp{side}Split", f'=IFERROR(INDEX(Teams[team],MATCH(Mp{side}ID,Teams[team_id],0)),"-")', "-") for side in ("Away", "Home")),
+    Value("MpEveryone", '=IF(MpAwayID="",0,COUNTIFS(FantasyPlayers[team_id],MpAwayID)+COUNTIFS(FantasyPlayers[team_id],MpHomeID))', 0),
+    Value("MpCount", f"=MIN({MOST},MpEveryone)", 0),
     Value("MpPast", "=IFERROR(INDEX({3,5,9},MATCH(VALUE(MpPastPick),{3,5,9},0)),5)", 5),
     Value("MpPastText", f'=IFERROR({_label.format("MpPast")}&" to "&{_label.format("1")},"the last "&MpPast&" seasons")', "the last 5 seasons"),
     Value("MpShown", _pick_or("MpAveragePick", "MpAverageList", MET_PAST), MET_PAST),
@@ -185,7 +188,7 @@ VALUES = (
     *(Value(f"Mp{part}{which}", f'=IF(INDEX(MpPart{which},MpProp)=0,0,INDEX(Mp{part}Columns,INDEX(MpPart{which},MpProp)))', shown)
       for part, column in (("Now", 7), ("Past", 25)) for which, shown in (("One", column), ("Two", 0), ("Three", 0))),
     *_picked("Away"), *_picked("Home"),
-    Value("MpTopTitle", '=INDEX(MpStatList,MpProp)&" this season: the most-used players who are not out"', "PTS this season: the most-used players who are not out"),
+    Value("MpTopTitle", '=INDEX(MpStatList,MpProp)&" this season: the players expected to play most"', "PTS this season: the players expected to play most"),
 )
 
 
@@ -198,6 +201,7 @@ def write(page: Page) -> None:
     page.book.wb.define_name("MpAwayList", _filled(page, "Away"))
     page.book.wb.define_name("MpHomeList", _filled(page, "Home"))
     ws.freeze_panes(FROZEN, C + 1)
+    ws.set_zoom(85)                         # so that a laptop shows the charts, too
     _picks(page)
     _view1(page)
     _view2(page)
@@ -233,7 +237,7 @@ def _picks(page: Page) -> None:
     page.pick("MpHomePick", 2, D + 4, "", "=TeamList", team, last=D + 7)
     page.pick("MpPastPick", 2, D + 8, 5, [3, 5, 9], "Pick 3, 5 or 9.", last=D + 9)
     page.write(1, D + 10, "Empty shows the next game. Two teams replace the game.", note)
-    page.write(2, D + 10, (f'=IF({game_problem("Mp")}<>"",{game_problem("Mp")},IF(IFERROR(VALUE(MpPastPick),0)=MpPast,"","Past seasons: pick 3, 5 or 9. Shown: 5."))', NO_DATA),
+    page.write(2, D + 10, (f'=IF({game_problem("Mp")}<>"",{game_problem("Mp")},IF(AND(NOT(MpOwnPick),MpAwayPick&MpHomePick<>""),"Pick both teams from the list. Until then, the upcoming game is shown.",IF(IFERROR(VALUE(MpPastPick),0)=MpPast,"","Past seasons: pick 3, 5 or 9. Shown: 5.")))', NO_DATA),
                page.fmt(bold=True, font_color=WARNING))
     ws.set_row(3, 22)
     _head(page, 3, B, ("=" + game_time("Mp"), ""), C, NAVY)
@@ -303,8 +307,19 @@ def _grey(page: Page, area: tuple[int, int, int, int], games: str) -> None:
     page.rule(area, f"=AND(ISNUMBER({games}),{games}<{FEW})", font_color=NOTE, italic=True)
 
 
-def _left_out(page: Page, row: int) -> None:
-    page.write(row, C, (f'=IF(MpCount>{ROWS},MpCount-{ROWS}&" more players are not shown.","")', ""), page.fmt(bold=True, font_color=WARNING, indent=1))
+def _foot(page: Page, row: int, texts: list) -> None:
+    """The headings again, for whoever has scrolled past them, and how many players are left out."""
+    for c, text in enumerate((None, (f'=IF(MpEveryone>{ROWS},MpEveryone-{ROWS}&" more players are not shown.","Player")', "Player"), "Team", "MIN", "Games", *texts), start=B):
+        if c > D:
+            _number_head(page, row, c, text)
+        else:
+            _head(page, row, c, text, **({"align": "left", "indent": 1} if c == C else {}))
+    page.rule((row, C, row, C), f"=MpCount>{ROWS}", font_color=ALERT)
+
+
+def _notes(page: Page, row: int) -> None:
+    for r, text in enumerate((NOTE_MARKS, NOTE_GROUPS, (NOTE_PAST, NOTE_PAST_TEXT)), start=row):
+        page.write(r, B, text, page.note)
 
 
 def _view1(page: Page) -> None:
@@ -313,7 +328,8 @@ def _view1(page: Page) -> None:
     _choice(page, row, "Average shown", G, "MpAveragePick", AVERAGES[-1], "=MpAverageList", "Pick an average from the list.", G + 4)
     _choice(page, row, "Prop in the chart", G + 8, "MpBarPick", STATS[0][0], "=MpStatList", "Pick a prop from the list.", G + 8)
     page.write(row, G + 9, (f'=IF(ISNA(MATCH(MpAveragePick,MpAverageList,0)),"Average not in the list: the last one is shown.",IF(ISNA(MATCH(MpBarPick,MpStatList,0)),"Prop not in the list: {STATS[0][0]} is shown.",""))', ""),
-               page.fmt(bg_color=NAVY, font_color="#FFE08A", bold=True, valign="vcenter", indent=1))
+               page.fmt(bg_color=NAVY, font_color=ALERT, bold=True, valign="vcenter", indent=1))
+    _head(page, row, CHART, "▲ ▼ against the player's own season.  Grey: under 5 games.", LAST, NAVY)
     ws.set_row(row + 1, 34)
     for c, text in enumerate((None, "Player", "Team", "MIN", "Games", *(label for label, _ in STATS)), start=B):
         if c > D:
@@ -351,9 +367,8 @@ def _view1(page: Page) -> None:
     _grey(page, (first, P1 + 1, last, P1 + 1), f"$F{top}")
     _grey(page, (first, P1, last, P1), _at("MpNowGames", f"$A{top}"))
     _tints(page, first, P1 + 1, (P1,))
-    _left_out(page, last + 1)
-    page.write(last + 2, B, NOTE_MARKS, page.note)
-    page.write(last + 3, B, (NOTE_PAST, NOTE_PAST_TEXT), page.note)
+    _foot(page, last + 1, [label for label, _ in STATS])
+    _notes(page, last + 2)
     _bars(page, first)
 
 
@@ -395,12 +410,12 @@ def _view2(page: Page) -> None:
     ws, row = page.ws, VIEW2
     _view_bar(page, row, "View 2:  one prop, every average")
     _choice(page, row, "Prop", G, "MpPropPick", STATS[0][0], "=MpStatList", "Pick a prop from the list.", G)
-    page.write(row, G + 1, (f'=IF(ISNA(MATCH(MpPropPick,MpStatList,0)),"Not in the list: {STATS[0][0]} is shown.","")', ""), page.fmt(bg_color=NAVY, font_color="#FFE08A", bold=True, valign="vcenter", indent=1))
+    page.write(row, G + 1, (f'=IF(ISNA(MATCH(MpPropPick,MpStatList,0)),"Not in the list: {STATS[0][0]} is shown.","")', ""), page.fmt(bg_color=NAVY, font_color=ALERT, bold=True, valign="vcenter", indent=1))
     edge = {"left": 1, "left_color": "#FFFFFF"}
     for c, text, last in ((B, None, F), (G, "This season", G + 2), (G + 3, ('="Past seasons: "&MpPast', "Past seasons: 5"), G + 5), (G + 6, "Against the opponent", G + 9)):
         _head(page, row + 1, c, text, last, **edge)
-    ws.set_row(row + 2, 34)
-    heads = (None, "Player", "Team", "MIN", "Games", "Player", "Team, position", "NBA, position", "All", "Home", "Away", "This season", "Games", "Past seasons", "Games")
+    ws.set_row(row + 2, 50)
+    heads = (None, "Player", "Team", "MIN", "Games", "Player", *GROUPS, "All", "Home", "Away", "This season", "Games", "Past seasons", "Games")
     for c, text in enumerate(heads, start=B):
         if c > D:
             _number_head(page, row + 2, c, text, **(edge if c in (G, G + 3, G + 6) else {}))
@@ -434,16 +449,15 @@ def _view2(page: Page) -> None:
         _grey(page, area if c < G + 6 else (first, c, last, c + 1), games)
     _grey(page, (first, F, last, G), own_games)
     _tints(page, first, G + 9, (G, G + 3, G + 6))
-    _left_out(page, last + 1)
-    page.write(last + 2, B, NOTE_MARKS, page.note)
-    page.write(last + 3, B, (NOTE_PAST, NOTE_PAST_TEXT), page.note)
+    _foot(page, last + 1, ["Season", "Team", "NBA", "Past", "Home", "Away", "vs. now", "Games", "vs. past", "Games"])
+    _notes(page, last + 2)
     _top_chart(page, row + 1)
 
 
 def _top_chart(page: Page, row: int) -> None:
     """The most-used players of both teams, position by position."""
     book, left = page.book, G + 11
-    _head(page, row, left, ("=MpTopTitle", "PTS this season: the most-used players who are not out"), LAST)
+    _head(page, row, left, ("=MpTopTitle", "PTS this season: the players expected to play most"), LAST)
     label = {"value": True, "position": "outside_end", "num_format": '[=0]"";0.0', "font": {"size": 10, "bold": True}}
     area = book.areas["MpTopPositions"]
     names = ["Lists", area[0], book.areas["MpTopNames"][1], area[2], book.areas["MpTopNames"][1]]
@@ -460,8 +474,8 @@ def _view3(page: Page) -> None:
         _head(page, row + 1, first, (f'=Mp{side}Shown&IF(Mp{side}Shown="",""," ("&Mp{side}Code&")")', ""), first + 7, color, font_size=12)
     _head(page, row + 1, middle, None, color=NAVY)
     _head(page, row + 2, middle, "Prop", color=NAVY)
-    ws.set_row(row + 2, 34)
-    heads = ("This season", "Team, position", "NBA, position", "Past, all", "Past, home", "Past, away", "vs opp. now", "vs opp. past")
+    ws.set_row(row + 2, 50)
+    heads = ("This season", *GROUPS, "Past, all", "Past, home", "Past, away", "vs opp. now", "vs opp. past")
     first = FIRST3                          # the games, then the props
     for i, label in enumerate(("Games", *(label for label, _ in STATS))):
         _head(page, first + i, middle, label, color=NAVY)
@@ -514,7 +528,7 @@ def _who(page: Page, row: int) -> None:
         games, minutes, missed = _at("MpNowGames", at), _at("MpMinutes", at), f'INDEX(FantasyPlayers[missed],{_at("MpRosterRows", at)})'
         _head(page, r, B, (f"=Mp{side}Name", f"{side} team"), C, color, align="left", indent=1)
         page.pick(pick, r + 1, B, "", f"=Mp{side}List", TYPE_A_NAME, last=C)
-        page.write(r + 2, B, (f'=IF({at}="","",IF({pick}="","Empty: the most-used player who is not out.",IF(ISNA(MATCH({pick},Mp{side}Names,0)),"Not on this team. Shown: the most-used one.","")))', ""), note, last=C)
+        page.write(r + 2, B, (f'=IF({at}="","",IF({pick}="","Empty: the one expected to play most.",IF(ISNA(MATCH({pick},Mp{side}Names,0)),"Not on this team. Another one is shown.","")))', ""), note, last=C)
         page.rule((r + 2, B, r + 2, C), f'=LEFT($B${r + 3},3)="Not"', bold=True, font_color=WARNING)
         page.write(r + 3, B, (f'=IF({at}="","",INDEX({{"Guard","Forward","Center","Position unknown"}},INT(({_at("MpBlocks", at)}+1)/2))&IF({minutes}="","",",  "&TEXT({minutes},"0.0")&" minutes per game"))', ""),
                    page.fmt(indent=1), last=C)
@@ -524,7 +538,7 @@ def _who(page: Page, row: int) -> None:
 def _faces(page: Page, first: int, middle: int) -> None:
     """This season's averages of both players, back to back, level with the rows of the props."""
     _head(page, first - 3, CHART + 1, "This season", LAST)
-    label = {"value": True, "position": "outside_end", "font": {"size": 10, "bold": True}, "num_format": '[=0]"";0.0;0.0'}
+    label = {"value": True, "position": "outside_end", "font": {"size": 10, "bold": True}, "num_format": '0.0;0.0;""'}
     ws, last = page.ws.get_name(), first + len(STATS) - 1
     _bar_chart(page, [{"name": name, "categories": [ws, first, middle, last, middle], "values": page.book.area(values), "fill": {"color": color}, "border": {"none": True}, "data_labels": label}
                       for name, values, color in (("Away player", "MpFaceAway", AWAY), ("Home player", "MpFaceHome", HOME))],
@@ -540,8 +554,9 @@ def _face(side: str, sign: str, j: int) -> str:
 
 COLUMNS += tuple(Column(f"MpFace{side}", [_face(side, sign, j) for j in range(len(STATS))], f"MpFace{side}", 0) for side, sign in (("Away", "-"), ("Home", "")))
 LESS = next(label for label, key in STATS if key == LESS_IS_BETTER)
-NOTE_MARKS = f"▲ ▼  at least 10% and 0.5 above or below the player's own season average ({LESS}: colors swapped).  Grey, without a mark: under {FEW} games.  NBA: players with {MINUTES}+ MIN."
-NOTE_FACES = "vs opp.: games against the other player's team of today, this season (now) and in the past seasons.  Marks, grey and NBA: as under view 2."
+NOTE_MARKS = f"▲ ▼  at least 10% and 0.5 above or below the player's own season average ({LESS}: colors swapped).  Often the minutes have changed, not the player.  Grey: under {FEW} games, no mark.  Under {FEW} games this season: no marks at all."
+NOTE_GROUPS = f"Team: this season's games of everyone now on the roster at the position.  NBA: only players with {MINUTES}+ MIN, so it is usually higher than the team's."
+NOTE_FACES = "vs opp.: games against the other player's team of today, this season (now) and in the past seasons.  Marks, grey, team and NBA: as under view 2."
 NOTE_PAST = '="Past seasons: "&MpPastText&", for any team the player was on.  All games count, playoffs too.  Order: position, team, expected minutes."'
 NOTE_PAST_TEXT = "Past seasons: the last 5 seasons, for any team the player was on.  All games count, playoffs too.  Order: position, team, expected minutes."
 

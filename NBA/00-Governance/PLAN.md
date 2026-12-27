@@ -12,7 +12,7 @@ Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026
 | 5 | Review and launch | Done, except watching the daily runs (5D) |
 | 6 | Easier to read, better Matchup and Trends | Done |
 | 7 | New Props and Fantasy sheets: workbook 1.001.00 holds 6 and 7 | Done, passed the owner's Excel test on 2026-12-26 |
-| 8 | New Matchup Props sheet: workbook 1.002.00 | Being built |
+| 8 | New Matchup Props sheet: workbook 1.002.00 | Built and reviewed. Waits for the owner's Excel test |
 | 9 | Draft sheet, for September 2027 | Approved |
 
 ## Stage 1. Foundation: done

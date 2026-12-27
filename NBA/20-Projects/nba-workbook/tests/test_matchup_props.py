@@ -18,7 +18,7 @@ NAME = "Matchup Props"
 PROPS = {"PTS": ("pts",), "REB": ("reb",), "AST": ("ast",), "3PM": ("fg3m",), "P+R+A": ("pts", "reb", "ast"), "P+R": ("pts", "reb"), "P+A": ("pts", "ast"),
          "R+A": ("reb", "ast"), "STL": ("stl",), "BLK": ("blk",), "S+B": ("stl", "blk"), "TOV": ("tov",)}
 PG = {"3PM": "fg3m_pg", "P+R+A": "pra_pg", "P+R": "pr_pg", "P+A": "pa_pg", "R+A": "ra_pg", "S+B": "sb_pg"}
-AVERAGES = ["This season", "Team, same position", "NBA, same position", "Past seasons", "Past seasons, home", "Past seasons, away",
+AVERAGES = ["This season", "Team, same position, everyone", "NBA, same position, 20+ MIN", "Past seasons", "Past seasons, home", "Past seasons, away",
             "Against the opponent, this season", "Against the opponent, past seasons"]
 AWAY_TINT, HOME_TINT, NAVY = "E9EFF8", "FBEDE1", "1D2B4F"
 TEAMS = {i: n for n, i in TEAM_IDS.items()}
@@ -63,8 +63,8 @@ def settings() -> dict[str, tuple[dict, dict]]:
         "broken": ({"MpGamePick": "2001-01-01 A at B", "MpAwayPick": a, "MpHomePick": "Nobody", "MpPastPick": 4, "MpAveragePick": "Median", "MpBarPick": "Dunks", "MpPropPick": 7,
                     "MpAwayPlayer": "Nobody Atall", "MpHomePlayer": 12} if coming else {"MpAwayPick": a, "MpHomePick": h}, {}),
         # Everyone of one team is out
-        "season": (any_game | {"MpAveragePick": AVERAGES[0], "MpBarPick": "3PM"}, {"FantasyPlayers": roster(lambda p: {"missed": 9} if p["team_id"] == first["home_team_id"] else {})}),
-        "nba": (any_game | {"MpAveragePick": AVERAGES[2], "MpBarPick": "R+A", "MpPropPick": "BLK"}, {}),
+        "season": (any_game | ({"MpHomePick": "Nobody"} if coming else {}) | {"MpAveragePick": AVERAGES[0], "MpBarPick": "3PM"}, {"FantasyPlayers": roster(lambda p: {"missed": 9} if p["team_id"] == first["home_team_id"] else {})}),
+        "nba": (any_game | ({"MpAwayPick": a} if coming else {}) | {"MpAveragePick": AVERAGES[2], "MpBarPick": "R+A", "MpPropPick": "BLK"}, {}),
     }
 
 
@@ -137,7 +137,7 @@ class Case:
         assert look.get("fill") == (color or tint), (cell.coordinate, p["player"], AVERAGES[which], prop)
         assert look.get("format") == (f'"{arrow}" 0.0_)' if arrow else None), cell.coordinate
         few = games is not None and games < 5
-        assert (cell.coordinate in self.grey) == (few and which != 1 or few and which == 1 and cell.row < self.top2), cell.coordinate
+        assert (cell.coordinate in self.grey) == (few and which != 1), cell.coordinate
 
 
 def _calculate(name, how, folder, rules):
@@ -176,7 +176,8 @@ def test_the_game(case):
     assert (ws["D4"].value, ws["N4"].value) == (TEAMS[case.teams["Away"]], TEAMS[case.teams["Home"]])
     assert ws["L4"].value == ("at (neutral)" if game and game["neutral_site"] else "at")
     assert ws["B4"].value == (f"{game['game_date']:%a, %b} {game['game_date'].day}" + (f", {game['tipoff_et']} ET" if game["tipoff_et"] else "") if game else "Your own pick")
-    assert (ws["N3"].value or "") == ("The game you picked is no longer listed. This is the next one." if case.name == "broken" else "")
+    assert (ws["N3"].value or "") == ("The game you picked is no longer listed. This is the next one." if case.name == "broken" else
+                                      "Pick both teams from the list. Until then, the upcoming game is shown." if case.name in ("season", "nba") and game else "")
     notes = [str(ws.cell(r, 2).value) for r in range(1, ws.max_row + 1)]
     first, last = SEASONS[NOW - int(case.past[4:])], SEASONS[NOW - 1]
     assert sum(n.startswith(f"Past seasons: {first} to {last}, ") for n in notes) == 2
@@ -199,8 +200,11 @@ def test_the_players_of_both_views(case):
             assert (ws.cell(r, 3).coordinate in case.lines) == starts, r
         letters = {i: ws.cell(top + i, 2).value for i in range(ROWS) if ws.cell(top + i, 2).value}
         assert letters == {(2 * order.index(q) + order.count(q) - 1) // 2: q or "?" for q in set(order)}
-        left_out = f"{len(listed) - ROWS} more players are not shown." if len(listed) > ROWS else ""
-        assert (ws.cell(top + ROWS, 3).value or "") == left_out
+        left_out = f"{len(listed) - ROWS} more players are not shown." if len(listed) > ROWS else "Player"
+        assert ws.cell(top + ROWS, 3).value == left_out
+    # The headings again below the rows
+    for top, heads in ((case.top1 + 2, PROPS), (case.top2 + 3, "Season Team NBA Past Home Away vs.now Games vs.past Games".replace("vs.", "vs.~").split())):
+        assert [ws.cell(top + ROWS, c).value for c in range(4, 7 + len(heads))] == ["Team", "MIN", "Games", *(h.replace("~", " ") for h in heads)]
 
 
 def test_view_1_has_every_prop(case):
@@ -215,7 +219,7 @@ def test_view_1_has_every_prop(case):
         tint = AWAY_TINT if p["team_id"] == case.teams["Away"] else HOME_TINT
         for c, prop in enumerate(PROPS, start=7):
             case.check(ws.cell(top + i, c), p, case.shown, prop, tint)
-        same(ws.cell(top + i, 6), case.average(p, case.shown, "PTS")[1])
+        same(ws.cell(top + i, 6), None if case.shown == 1 else case.average(p, case.shown, "PTS")[1])
         same(ws.cell(top + i, 19), case.average(p, 0, case.bar)[0])
         same(ws.cell(top + i, 20), case.average(p, case.shown, case.bar)[0])
 
@@ -242,7 +246,7 @@ def test_view_3_faces_the_two_players(case):
         assert column(case, f"Mp{side}Names")[:len(listed)] == [q["player"] for q in by_minutes]
         assert ws.cell(case.top3 + 1, first).value == f"{p['player']} ({ABBR[case.teams[side]]})"
         assert ws.cell(name_row, 2).value == TEAMS[case.teams[side]]
-        hint = "" if wanted else "Not on this team. Shown: the most-used one." if typed else "Empty: the most-used player who is not out."
+        hint = "" if wanted else "Not on this team. Another one is shown." if typed else "Empty: the one expected to play most."
         assert (ws.cell(name_row + 2, 2).value or "") == hint
         minutes, games = case.minutes(p), case.average(p, 0, "PTS")[1]
         place = {"G": "Guard", "F": "Forward", "C": "Center"}.get(p["position"], "Position unknown")
@@ -286,7 +290,7 @@ def test_the_charts(case):
     assert column(case, "MpTopNames") == names[:-1]
     assert column(case, "MpTopAway") == pytest.approx(away[:-1]) and column(case, "MpTopHome") == pytest.approx(home[:-1])
     head = case.ws.cell(case.top2 + 1, 18).value
-    assert head == f"{case.prop} this season: the most-used players who are not out"
+    assert head == f"{case.prop} this season: the players expected to play most"
 
 
 def test_nothing_shows_an_error(case):
@@ -314,6 +318,16 @@ def test_no_upcoming_games(tmp_path):
         ws = fill.read_analysis(tmp_path / "calculated" / f"{name}.xlsx")[NAME]
         assert ws["N3"].value == message
         assert_blank(ws)
+
+
+def test_without_the_list_of_teams(tmp_path):
+    """The home team is then called "Home", which is not the players' games at home."""
+    if not T["UpcomingGames"]:
+        pytest.skip("needs an upcoming game")
+    fill.write(tmp_path / "teamless.xlsx", {t: T[t] for t in ("UpcomingGames", "Seasons", "Status", "FantasyPlayers", "PlayerHistory")})
+    ws = fill.read_analysis(fill.calculate(tmp_path / "teamless.xlsx", tmp_path))[NAME]
+    rows = [r for r in range(8, 8 + ROWS) if ws.cell(r, 3).value]
+    assert len(rows) > 20 and {ws.cell(r, 6).value for r in rows} == {0} and not [r for r in rows if ws.cell(r, 7).value not in (None, "")]
 
 
 def assert_blank(ws):

@@ -14,7 +14,7 @@ Rewritten at the end of every session. One page at most.
 
 - Stage 8A: `player_history.csv`, every current player's totals this season and over the past 3, 5 and 9, at home, away and against each team.
 - Stage 8B: Matchup Props with three views. The owner chose from pictures: all three views, guards, forwards and centers as the source lists them, averages of the same position, and a cell for the past seasons.
-- Two independent reviews of 8A and 8B.
+- Two independent reviews of 8A and 8B. One recalculated the whole data file and about 72,000 cells of the sheet and found no wrong number in normal use. Both led to clearer headings, notes and messages.
 
 ## Next
 
@@ -35,6 +35,7 @@ Rewritten at the end of every session. One page at most.
 
 ## Good to know
 
+- On Matchup Props the team average holds everyone at the position, the NBA average only players with 20+ minutes. So the NBA average is usually higher. The notes on the sheet say so.
 - The source has listed only guard, forward and center since 2024-25. Point guard, shooting guard and so on would be guesses.
 - The pull request brings the first version of `player_history.csv` along, because the workbook's tests need it. The run after the merge replaces it.
 - GitHub started the first scheduled run four and a half hours late.
