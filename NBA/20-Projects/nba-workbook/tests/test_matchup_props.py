@@ -200,11 +200,12 @@ def test_the_players_of_both_views(case):
             assert (ws.cell(r, 3).coordinate in case.lines) == starts, r
         letters = {i: ws.cell(top + i, 2).value for i in range(ROWS) if ws.cell(top + i, 2).value}
         assert letters == {(2 * order.index(q) + order.count(q) - 1) // 2: q or "?" for q in set(order)}
-        left_out = f"{len(listed) - ROWS} more players are not shown." if len(listed) > ROWS else "Player"
-        assert ws.cell(top + ROWS, 3).value == left_out
-    # The headings again below the rows
-    for top, heads in ((case.top1 + 2, PROPS), (case.top2 + 3, "Season Team NBA Past Home Away vs.now Games vs.past Games".replace("vs.", "vs.~").split())):
-        assert [ws.cell(top + ROWS, c).value for c in range(4, 7 + len(heads))] == ["Team", "MIN", "Games", *(h.replace("~", " ") for h in heads)]
+        left_out = f"{len(listed) - ROWS} more players are not shown." if len(listed) > ROWS else ""
+        assert (ws.cell(top + ROWS, 3).value or "") == left_out
+    # Nothing between the views looks like the headings of the next one: a message, three notes, then space
+    for top, following in ((case.top1 + 2 + ROWS, case.top2), (case.top2 + 3 + ROWS, case.top3)):
+        between = {(r - top, c): v for r in range(top, following) for c in range(2, 28) if (v := ws.cell(r, c).value) not in (None, "")}
+        assert set(between) == {(1, 2), (2, 2), (3, 2)} | ({(0, 3)} if len(listed) > ROWS else set()) and following - top == 7
 
 
 def test_view_1_has_every_prop(case):

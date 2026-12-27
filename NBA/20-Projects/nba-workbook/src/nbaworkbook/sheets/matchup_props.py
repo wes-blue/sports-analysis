@@ -34,8 +34,9 @@ P1 = G + len(STATS)                         # view 1: the chart's two numbers, r
 FROZEN = 4
 HEIGHT = 21                                 # pixels of the rows next to a chart. Fixed, so that its bars stay level with them
 VIEW1 = FROZEN + 1                          # the bar of each view
-VIEW2 = VIEW1 + 2 + ROWS + 5
-VIEW3 = VIEW2 + 3 + ROWS + 5
+GAP = 7                                     # rows between a view and the next: a message, three notes, and space
+VIEW2 = VIEW1 + 2 + ROWS + GAP
+VIEW3 = VIEW2 + 3 + ROWS + GAP
 FIRST1, FIRST2, FIRST3 = VIEW1 + 2, VIEW2 + 3, VIEW3 + 3
 
 
@@ -313,14 +314,8 @@ def _grey(page: Page, area: tuple[int, int, int, int], games: str) -> None:
     page.rule(area, f"=AND(ISNUMBER({games}),{games}<{FEW})", font_color=NOTE, italic=True)
 
 
-def _foot(page: Page, row: int, texts: list) -> None:
-    """The headings again, for whoever has scrolled past them, and how many players are left out."""
-    for c, text in enumerate((None, (f'=IF(MpEveryone>{ROWS},MpEveryone-{ROWS}&" more players are not shown.","Player")', "Player"), "Team", "MIN", "Games", *texts), start=B):
-        if c > D:
-            _number_head(page, row, c, text)
-        else:
-            _head(page, row, c, text, **({"align": "left", "indent": 1} if c == C else {}))
-    page.rule((row, C, row, C), f"=MpCount>{ROWS}", font_color=ALERT)
+def _left_out(page: Page, row: int) -> None:
+    page.write(row, C, (f'=IF(MpEveryone>{ROWS},MpEveryone-{ROWS}&" more players are not shown.","")', ""), page.fmt(bold=True, font_color=WARNING, indent=1))
 
 
 def _notes(page: Page, row: int) -> None:
@@ -373,7 +368,7 @@ def _view1(page: Page) -> None:
     _grey(page, (first, P1 + 1, last, P1 + 1), f"$F{top}")
     _grey(page, (first, P1, last, P1), _at("MpNowGames", f"$A{top}"))
     _tints(page, first, P1 + 1, (P1,))
-    _foot(page, last + 1, [label for label, _ in STATS])
+    _left_out(page, last + 1)
     _notes(page, last + 2)
     _bars(page, first)
 
@@ -455,7 +450,7 @@ def _view2(page: Page) -> None:
         _grey(page, area if c < G + 6 else (first, c, last, c + 1), games)
     _grey(page, (first, F, last, G), own_games)
     _tints(page, first, G + 9, (G, G + 3, G + 6))
-    _foot(page, last + 1, ["Season", "Team", "NBA", "Past", "Home", "Away", "vs. now", "Games", "vs. past", "Games"])
+    _left_out(page, last + 1)
     _notes(page, last + 2)
     _top_chart(page, row + 1)
 

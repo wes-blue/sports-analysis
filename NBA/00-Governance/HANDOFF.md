@@ -9,27 +9,25 @@ Rewritten at the end of every session. One page at most.
 - The data pipeline runs daily on `main`, with 8 checks and a second calculation of every table.
 - Workbook 1.001.00 passed the owner's Excel test on 2026-12-26: everything works, Refresh All takes under a minute. It is in `05-Archived` now.
 - Workbook 1.002.00 added the Matchup Props sheet (Stage 8). In the owner's Excel it opened and refreshed, but the new sheet listed wrong players. Do not use it.
-- Workbook 1.002.01 fixes that. The other sheets are unchanged. It has not been opened in Excel yet.
+- Workbook 1.002.01 fixed that. The owner's pictures show the right players in views 2 and 3, with the same numbers as our own calculation. The owner keeps all three views.
+- Workbook 1.002.02 takes away the repeated headings under views 1 and 2, which looked like the headings of the next view, and leaves more space between the views. The other sheets are unchanged.
 
 ## Done in this session
 
 - Stage 8A: `player_history.csv`, every current player's totals this season and over the past 3, 5 and 9, at home, away and against each team.
 - Stage 8B: Matchup Props with three views. The owner chose from pictures: all three views, guards, forwards and centers as the source lists them, averages of the same position, and a cell for the past seasons.
 - Two independent reviews of 8A and 8B. One recalculated the whole data file and about 72,000 cells of the sheet and found no wrong number in normal use. Both led to clearer headings, notes and messages.
-
 - The fix of 1.002.01. Excel gives a function like ROUND a whole column only directly in SUMPRODUCT or in an array formula; in SUMPRODUCT(SMALL(ROUND(column))) it takes the row of the cell. LibreOffice, which runs the tests, does not. `test_excel_columns.py` now refuses the pattern in every formula. Only the 120 sort keys of the new sheet had it.
 
 ## Next
 
-1. The owner merges the pull request with workbook 1.002.01 and tests Matchup Props in Excel: are all players on the right team, in all three views? The owner then says which views stay.
-2. After the test: change the status line in `NBA/README.md`, and fix what the test shows as 1.002.02.
+1. The owner merges the pull request with workbook 1.002.02.
+2. Ask the owner whether the Rank column on Props shows different numbers.
 3. Watch the daily runs until seven in a row have succeeded (5D).
 4. Stage 9, the Draft sheet, in September 2027.
 
 ## What only Excel can show
 
-- The file opens without a repair message.
-- Matchup Props: the right players in all three views. In 1.002.00 the look, the marks and the bars of view 1 were already right.
 - The NBA average on Matchup Props equals the one on Props.
 - Props: the Rank column shows different numbers. Only 1 and 31 would mean the same kind of mistake as in 1.002.00. A review found that unlikely.
 
