@@ -12,7 +12,7 @@ Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026
 | 5 | Review and launch | Done, except watching the daily runs (5D) |
 | 6 | Easier to read, better Matchup and Trends | Done |
 | 7 | New Props and Fantasy sheets: workbook 1.001.00 holds 6 and 7 | Done, passed the owner's Excel test on 2026-12-26 |
-| 8 | New Matchup Props sheet: workbook 1.002.01 | 1.002.00 failed the owner's Excel test: wrong players. 1.002.01 fixes it and waits for the next test |
+| 8 | New Matchup Props sheet: workbook 1.002.02 | Done. 1.002.00 listed wrong players in Excel, 1.002.01 the right ones, 1.002.02 is tidier |
 | 9 | Draft sheet, for September 2027 | Approved |
 
 ## Stage 1. Foundation: done
@@ -157,7 +157,7 @@ Uses the data that is already published. All sheets stay.
 - One workbook, independent review, then the owner's Excel test of Stages 6 and 7 together. Refresh All takes under a minute.
 - *Done when: the owner can read the sheets at a glance and Refresh All works.*
 
-## Stage 8. Matchup Props (workbook 1.002.01)
+## Stage 8. Matchup Props (workbook 1.002.02)
 
 All other sheets stay as they are. The owner chose by form: all three views, positions as the source lists them (guard, forward, center), team and league averages of the same position, and a cell for 3, 5 or 9 past seasons.
 
@@ -171,7 +171,7 @@ All other sheets stay as they are. The owner chose by form: all three views, pos
 - View 1: every prop in columns, one average at a time. View 2: one prop, all averages in columns. View 3: two players head to head. Each has a chart at its right.
 
 **8C. Review and test**
-- Independent review of numbers and of Excel safety, then the owner's Excel test. The owner decides which views stay.
+- Independent review of numbers and of Excel safety, then the owner's Excel test. The owner decides which views stay: all three.
 - *Done when: the owner can compare both teams' players at a glance and Refresh All works.*
 
 ## Stage 9. Draft and new season (September and October 2027)
