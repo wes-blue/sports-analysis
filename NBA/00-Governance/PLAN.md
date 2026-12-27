@@ -183,7 +183,9 @@ All other sheets stay as they are. The owner chose by form: all three views, pos
 **9B. New season**
 - Watch the change to 2027-28 in October.
 
-**Later, if the owner asks:** category leagues.
+**Later, if the owner asks**
+- Category leagues.
+- Player efficiency, an idea of the owner's from 2026-12-27, not decided yet. Player and Trends already show true shooting %, and Matchup has the teams' ratings. Missing: one figure for a player's whole game, and any efficiency on Matchup Props, Props and Fantasy. Averages over past seasons would need shots added to `player_history`.
 
 ## Who does the work
 
