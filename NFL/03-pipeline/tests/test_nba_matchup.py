@@ -230,9 +230,9 @@ def shown_looks(page, values) -> dict[str, set[int]]:
         (a, first), (b, last) = (re.fullmatch(r"([A-Z]+)(\d+)", x).groups() for x in f"{area}:{area}".split(":")[:2])
         for r in range(int(first), int(last) + 1):
             for c in range(book._col(a), book._col(b) + 1):
-                move = lambda m: m[0] if m[1] else (f"${m[3]}" if m[2] else col_letter(book._col(m[3]) + c - book._col(a))) + str(int(m[4]) + r - int(first))
-                text = re.sub(r'("[^"]*"|\bnb\w+)|(\$?)\b([A-Z]{1,2})(\d+)\b', move, formula)
-                calc.cells["x"] = {(int(m[1]), book._col(m[0])): values[page.tab.name].get(m[0] + m[1]) for m in re.findall(r"\$?\b([A-Z]{1,2})(\d+)\b", re.sub(r'"[^"]*"', "", text))}
+                move = lambda m: m[0] if m[1] else (f"${m[3]}" if m[2] else col_letter(book._col(m[3]) + c - book._col(a))) + (f"${m[5]}" if m[4] else str(int(m[5]) + r - int(first)))
+                text = re.sub(r'("[^"]*"|\bnb\w+)|(\$?)\b([A-Z]{1,2})(\$?)(\d+)\b', move, formula)
+                calc.cells["x"] = {(int(m[1]), book._col(m[0])): values[page.tab.name].get(m[0] + m[1]) for m in re.findall(r"\$?\b([A-Z]{1,2})\$?(\d+)\b", re.sub(r'"[^"]*"', "", text))}
                 calc.names, calc.given = {}, {}
                 for name in re.findall(r"\bnb\w+", text):
                     text = re.sub(rf"\b{name}\b", str(values["names"][name]), text)
@@ -337,10 +337,13 @@ def test_a_new_tab_with_charts_needs_only_its_module(present, files, monkeypatch
     """The way for the next builders, and through LibreOffice: the file opens with all charts and without an error."""
     if not __import__("shutil").which("soffice"):
         pytest.skip("LibreOffice is not installed")
-    tabs = [*nba_tabs.registered(), shared.Tab("NBA Sample", "nbz", "a test", sample)]
+    rest = nba_tabs.registered()[:len(nba_tabs.MODULES) - 1]             # Home has a free row for each module, so the sample takes the place of the last one
+    tabs = [*rest, shared.Tab("NBA Sample", "nbz", "a test", sample)]
+    monkeypatch.setattr(nba_tabs, "registered", lambda: rest)
+    before = sum(p.startswith("xl/charts/chart") for p in book.build_parts(load_config(NFL / "02-config"), files))
     monkeypatch.setattr(nba_tabs, "registered", lambda: tabs)
     parts = book.build_parts(load_config(NFL / "02-config"), files)
-    assert sum(p.startswith("xl/charts/chart") for p in parts) == 5 and "NBA Sample calc" in parts["xl/workbook.xml"]
+    assert sum(p.startswith("xl/charts/chart") for p in parts) == before + 2 and "NBA Sample calc" in parts["xl/workbook.xml"]
     path = tmp_path / "sample.xlsx"
     book.rw.write_package(path, parts)
     subprocess.run(["soffice", f"-env:UserInstallation=file://{tmp_path}/profile", "--headless", "--convert-to", "ods", "--outdir", str(tmp_path), str(path)], check=True, capture_output=True, timeout=170)

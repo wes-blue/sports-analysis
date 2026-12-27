@@ -226,6 +226,7 @@ class Page:
         self.rows: dict[int, tuple[float | None, bool]] = {}
         self.freeze, self.active = (0, 0), "A1"
         self.rules: list[tuple[str, str, int]] = []
+        self.scales: list[tuple[str, str, str]] = []
         self.charts: list[tuple[int, int, Chart]] = []
 
     # -- cells
@@ -336,6 +337,10 @@ class Page:
         """Grey and slanted: too few games. Call it before other marks, which it goes before."""
         self.rule(where, criteria, font_color=GREY, italic=True, bold=False)
 
+    def scale(self, where: tuple[int, int, int, int], low: str = "#FFFFFF", high: str = "#8DB4E2") -> None:
+        """The higher the number, the darker the cell. It counts after all rules."""
+        self.scales.append((f"{cell(where[0], where[1])}:{cell(where[2], where[3])}", argb(low), argb(high)))
+
     # -- charts
     def chart(self, row: int, col: int, chart: Chart) -> None:
         self.charts.append((row, col, chart))
@@ -356,6 +361,8 @@ class Page:
                     f'<selection pane="{pane}" activeCell="{self.active}" sqref="{self.active}"/>')
         conditions = "".join(f'<conditionalFormatting sqref="{ref}"><cfRule type="expression" dxfId="{dxf}" priority="{n}"><formula>{escape(f)}</formula></cfRule></conditionalFormatting>'
                              for n, (ref, f, dxf) in enumerate(self.rules, 1))
+        conditions += "".join(f'<conditionalFormatting sqref="{ref}"><cfRule type="colorScale" priority="{n}"><colorScale><cfvo type="min"/><cfvo type="max"/><color rgb="{low}"/><color rgb="{high}"/></colorScale></cfRule></conditionalFormatting>'
+                              for n, (ref, low, high) in enumerate(self.scales, len(self.rules) + 1))
         links = "".join(f'<hyperlink ref="{ref}" location={quoteattr(target)} display={quoteattr(text)}/>' for ref, target, text in g.links)
         return (f'{XML_DECL}<worksheet xmlns="{NS_MAIN}" xmlns:r="{NS_REL}"><sheetPr><tabColor rgb="{argb(BLUE)}"/><pageSetUpPr fitToPage="1"/></sheetPr>'
                 f'<sheetViews><sheetView showGridLines="0" workbookViewId="0">{view}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>'
@@ -496,7 +503,7 @@ class Engine(screens.Calculator):
         return self._text(x).lower()
 
     def f_TRIM(self, x):
-        return " ".join(self._text(x).split(" "))
+        return " ".join(p for p in self._text(x).split(" ") if p)
 
     def f_RIGHT(self, x, n):
         n = int(self.number(n()))

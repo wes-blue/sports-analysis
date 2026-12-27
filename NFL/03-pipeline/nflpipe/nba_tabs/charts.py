@@ -47,6 +47,11 @@ class Chart:
     x_range: tuple[float, float] | None = None           # for "points"
     x_labels: bool = True
     offset: tuple[int, int] = (0, 0)
+    plot: tuple[float, float, float, float] | None = None                    # place of the drawing area: left, top, width, height, as parts of the chart
+    x_step: float = 0                                    # for "points": distance of the vertical lines, which it also draws
+    second_format: str = ""                              # number format of the axis at the right, if it differs
+    second_color: str = "000000"
+    end: tuple[int, int] | None = None                   # row and column (from 0) before which the chart ends, so that it fits the cells in every program; replaces ``size``
 
 
 def _color(c: str) -> str:
@@ -105,10 +110,10 @@ def chart_xml(chart: Chart, values: dict[str, dict[str, object]]) -> str:
     plots, axes = "", ""
     grid = f'<c:majorGridlines><c:spPr><a:ln w="9525">{_color(GRID)}</a:ln></c:spPr></c:majorGridlines>'
 
-    def axis(kind: str, own: int, other: int, side: str, lines: str, number: str, tail: str, delete: int = 0, scale: str = "", labels: str = "low", crosses: str = "autoZero", turn: str = "", line: str = "9AA5B4") -> str:
+    def axis(kind: str, own: int, other: int, side: str, lines: str, number: str, tail: str, delete: int = 0, scale: str = "", labels: str = "low", crosses: str = "autoZero", turn: str = "", line: str = "9AA5B4", color: str = "000000") -> str:
         edge = f"<a:ln w=\"9525\">{_color(line)}</a:ln>" if line else "<a:ln><a:noFill/></a:ln>"
         return (f'<c:{kind}><c:axId val="{own}"/><c:scaling><c:orientation val="minMax"/>{scale}</c:scaling><c:delete val="{delete}"/><c:axPos val="{side}"/>{lines}<c:numFmt formatCode={quoteattr(number)} sourceLinked="0"/>'
-                f'<c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="{labels}"/><c:spPr>{edge}</c:spPr>{_look(9, turn=turn)}<c:crossAx val="{other}"/><c:crosses val="{crosses}"/>{tail}</c:{kind}>')
+                f'<c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="{labels}"/><c:spPr>{edge}</c:spPr>{_look(9, color=color.lstrip("#"), turn=turn)}<c:crossAx val="{other}"/><c:crosses val="{crosses}"/>{tail}</c:{kind}>')
     for second in (False, True):
         of = lambda kind: "".join(_series(i, s, values) for i, s in enumerate(chart.series) if s.kind == kind and s.second == second)
         x, y = 50010001 + 10 * second, 50010002 + 10 * second
@@ -122,15 +127,16 @@ def chart_xml(chart: Chart, values: dict[str, dict[str, object]]) -> str:
             plots += f'<c:scatterChart><c:scatterStyle val="lineMarker"/><c:varyColors val="0"/>{dots}{ids}</c:scatterChart>'
         if not bars + lines + dots:
             continue
-        right = {"crosses": "max"} if second else {}
+        right = {"crosses": "max", "color": chart.second_color} if second else {}
         if dots:
             low, high = chart.x_range or (None, None)
             scale = f'<c:max val="{high:g}"/><c:min val="{low:g}"/>' if chart.x_range else ""
-            axes += axis("valAx", x, y, "b", "" if second else grid, "General", '<c:crossBetween val="midCat"/>', int(second), scale, "low" if chart.x_labels else "none")
+            step = f'<c:majorUnit val="{chart.x_step:g}"/>' if chart.x_step else ""
+            axes += axis("valAx", x, y, "b", "" if second else grid, "General", f'<c:crossBetween val="midCat"/>{step}', int(second), scale, "low" if chart.x_labels else "none")
         else:
             axes += axis("catAx", x, y, "b", "", "General", '<c:auto val="0"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/>', int(second),
                          turn=' rot="-5400000" vert="horz"' if chart.turned else "")
-        axes += axis("valAx", y, x, "r" if second else "l", "" if second else grid, chart.y_format, f'<c:crossBetween val="{"midCat" if dots else "between"}"/>', labels="high" if second else "nextTo", line="", **right)
+        axes += axis("valAx", y, x, "r" if second else "l", "" if second else grid, (second and chart.second_format) or chart.y_format, f'<c:crossBetween val="{"midCat" if dots else "between"}"/>', labels="high" if second else "nextTo", line="", **right)
     if chart.title.startswith("="):
         title = f'<c:title><c:tx>{_name(chart.title, values)}</c:tx><c:overlay val="0"/>{_look(12, True)}</c:title><c:autoTitleDeleted val="0"/>'
     elif chart.title:
@@ -139,8 +145,11 @@ def chart_xml(chart: Chart, values: dict[str, dict[str, object]]) -> str:
                  '<c:autoTitleDeleted val="0"/>')
     else:
         title = '<c:autoTitleDeleted val="1"/>'
+    place = "<c:layout/>"
+    if chart.plot:
+        place = '<c:layout><c:manualLayout><c:layoutTarget val="inner"/><c:xMode val="edge"/><c:yMode val="edge"/>' + "".join(f'<c:{t} val="{v:.5f}"/>' for t, v in zip("xywh", chart.plot)) + "</c:manualLayout></c:layout>"
     legend = "".join(f'<c:legendEntry><c:idx val="{i}"/><c:delete val="1"/></c:legendEntry>' for i in chart.hidden)
-    return (f'{XML_DECL}<c:chartSpace xmlns:c="{NS_C}" xmlns:a="{NS_A}" xmlns:r="{NS_REL}"><c:date1904 val="0"/><c:roundedCorners val="0"/><c:chart>{title}<c:plotArea><c:layout/>{plots}{axes}</c:plotArea>'
+    return (f'{XML_DECL}<c:chartSpace xmlns:c="{NS_C}" xmlns:a="{NS_A}" xmlns:r="{NS_REL}"><c:date1904 val="0"/><c:roundedCorners val="0"/><c:chart>{title}<c:plotArea>{place}{plots}{axes}</c:plotArea>'
             + (f'<c:legend><c:legendPos val="b"/>{legend}<c:overlay val="0"/>{_look(10)}</c:legend>' if chart.legend else "")
             + f'<c:plotVisOnly val="0"/><c:dispBlanksAs val="gap"/>{NA_IS_EMPTY}</c:chart><c:spPr>{_color("FFFFFF")}<a:ln w="9525">{_color(EDGE)}</a:ln></c:spPr></c:chartSpace>')
 
@@ -150,7 +159,9 @@ def drawing_xml(charts: list[tuple[int, int, Chart]]) -> str:
     out = ""
     for n, (row, col, chart) in enumerate(charts, 1):
         (dx, dy), (wide, high) = chart.offset, chart.size
-        out += (f'<xdr:oneCellAnchor><xdr:from><xdr:col>{col}</xdr:col><xdr:colOff>{dx * EMU}</xdr:colOff><xdr:row>{row}</xdr:row><xdr:rowOff>{dy * EMU}</xdr:rowOff></xdr:from><xdr:ext cx="{wide * EMU}" cy="{high * EMU}"/>'
+        kind, until = ("one", f'<xdr:ext cx="{wide * EMU}" cy="{high * EMU}"/>') if chart.end is None else (
+            "two", f"<xdr:to><xdr:col>{chart.end[1]}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{chart.end[0]}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>")
+        out += (f'<xdr:{kind}CellAnchor><xdr:from><xdr:col>{col}</xdr:col><xdr:colOff>{dx * EMU}</xdr:colOff><xdr:row>{row}</xdr:row><xdr:rowOff>{dy * EMU}</xdr:rowOff></xdr:from>{until}'
                 f'<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="{n + 1}" name="Chart {n}" descr={quoteattr(chart.about)}/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>'
-                f'<a:graphic><a:graphicData uri="{NS_C}"><c:chart xmlns:c="{NS_C}" xmlns:r="{NS_REL}" r:id="rId{n}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>')
+                f'<a:graphic><a:graphicData uri="{NS_C}"><c:chart xmlns:c="{NS_C}" xmlns:r="{NS_REL}" r:id="rId{n}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:{kind}CellAnchor>')
     return f'{XML_DECL}<xdr:wsDr xmlns:xdr="{NS_XDR}" xmlns:a="{NS_A}">{out}</xdr:wsDr>'
