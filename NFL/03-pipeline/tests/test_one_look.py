@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import re
+from datetime import datetime
 
 import pytest
 
@@ -152,3 +153,11 @@ def test_every_tab_is_one_click_away(parts, sheets, looks):
         assert targets == {a: t for a, t in shown.items() if t != tab}
         for a, text in shown.items():
             assert width[LETTERS[a]] * 7 + 5 >= len(text) * 5.4 + 4, (tab, text)
+
+
+def test_the_version_name_follows_the_rule_and_is_inside_the_file(parts):
+    """D-074: <Project-Title>-<Major>.<Minor, 3 digits>.<Bugfix, 2 digits>.<yyyymmdd>, the same in the file name and in the file."""
+    name = re.fullmatch(r"NFL-Analysis-[1-9]\d*\.\d{3}\.\d{2}\.(\d{8})", book.TITLE)
+    assert name and datetime.strptime(name[1], "%Y%m%d")
+    assert f"<dc:title>{book.TITLE}</dc:title>" in parts["docProps/core.xml"]
+    assert f"Version: {book.TITLE}" in "".join(v for k, v in parts.items() if k.endswith(".xml") and isinstance(v, str) and k.startswith("xl/"))

@@ -50,7 +50,10 @@ STAMPS = {**{t: [("built_utc", "player_built_no")] for t in ("PlayerGames", "Pla
           "TeamGames": [("built_utc", "player_built_no"), ("games_built_no", "games_built_no")], "Upcoming": [("built_utc", "games_built_no")]}
 DATA_TABS = ["PlayerGames", "PlayerSeasons", "TeamGames", "DefenseRanks", "Upcoming", "About"]         # tab order
 FRONT_TABS = [tab_names.HOME, tab_names.MATCHUP, tab_names.BETS, tab_names.PROPS_ONE, tab_names.HISTORY]                  # those of one_screens.py before My Scoring
-TITLE = "NFL workbook"
+# The owner's naming rule (D-074): <Project-Title>-<Major>.<Minor>.<Bugfix>.<Date>. Change both on every file that is handed over:
+# new content raises Minor (Bugfix back to 00), a correction raises Bugfix, a materially different workbook raises Major.
+VERSION, RELEASED = "4.000.00", "20261228"
+TITLE = f"NFL-Analysis-{VERSION}.{RELEASED}"             # the file name without .xlsx, the title in the file properties, and a line on Home
 COLUMN_TYPE = {tables.WHOLE: 3, tables.NUMBER: 5, tables.TEXT: 6, tables.DATE: 9}                     # Excel's codes
 
 LEAGUE_CHOICE, OWN_CHOICE = "League rules", "My own rules"
@@ -970,7 +973,7 @@ def build(out: Path, data_dir: Path | None, config_dir: Path, base: str = TEST_B
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="python -m nflpipe.one_workbook", description="Write the one NFL workbook.")
-    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--out", type=Path, default=PROJECT / ".work" / f"{TITLE}.xlsx", help="default: .work/ and the name of this version")
     parser.add_argument("--data", type=Path, default=PROJECT / "04-data" / "workbook", help="folder with player_games.csv.gz, games.csv and about.csv")
     parser.add_argument("--config", type=Path, default=PROJECT / "02-config")
     parser.add_argument("--base", default=TEST_BASE, help="web address of the folder that Excel reads")
@@ -978,6 +981,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--without-screens", action="store_true", help="only the scoring, the checks and the data tabs, to test the refresh")
     parser.add_argument("--without-nba-tabs", action="store_true", help="leave out the tabs of nba_tabs/")
     args = parser.parse_args(argv)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     try:
         size = build(args.out, None if args.empty else args.data, args.config, args.base, not args.without_screens, not args.without_nba_tabs)
     except (ExportError, tables.DataError, OSError) as exc:

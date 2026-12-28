@@ -51,8 +51,9 @@ jobs:
         tests:
           - { group: rest, files: "--ignore-glob=*/test_one_*.py --ignore-glob=*/test_nba_*.py" }
           - { group: workbook, files: "tests/test_one_*.py" }
-          - { group: nba a-m, files: "tests/test_nba_[a-m]*.py" }
-          - { group: nba n-z, files: "tests/test_nba_[n-z]*.py" }
+          - { group: nba a-f, files: "tests/test_nba_[a-f]*.py" }
+          - { group: nba g-o, files: "tests/test_nba_[g-o]*.py" }
+          - { group: nba p-z, files: "tests/test_nba_[p-z]*.py" }
     name: pytest (${{ matrix.python-version }}, ${{ matrix.tests.group }})
     steps:
       - name: Check out repository

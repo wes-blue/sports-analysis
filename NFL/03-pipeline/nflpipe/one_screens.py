@@ -608,7 +608,7 @@ def home(w: Workshop) -> None:
     s.conditions += [(f"I{first}:I{last}", "TRUE", k.FEW)]
     s.area("K10:N17", f"Fantasy points here follow the rules of one ESPN league, so they can differ from your own app. See {tab_names.SCORING}.\n\n"
            "This workbook shows history. It is not advice, and past results do not predict future ones. It knows nothing about injuries.\n\n"
-           f"A word you do not know? Open {tab_names.GLOSSARY}.\n\nData: {SOURCE}.", looks.note)
+           f"A word you do not know? Open {tab_names.GLOSSARY}.\n\nData: {SOURCE}.\nVersion: {book.TITLE}", looks.note)
     s.span("B", "I", last + 1, f"Choose one of these games in the yellow box on {tab_names.MATCHUP}. For any other game, choose Any two teams there.", k.foot)
     s.heights[last + 1] = 15.75
 

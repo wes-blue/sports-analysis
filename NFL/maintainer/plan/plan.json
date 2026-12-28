@@ -2989,7 +2989,7 @@
       "id": "RAID-134",
       "type": "Question",
       "title": "Q-034: do the new look, the new Game Bets and Props Team work in the owner's Excel?",
-      "detail": "TEST9 (TEST8 with the rows and lines of D-073) is checked by tests and in LibreOffice only. Uncertain in Excel: signs, widths of the links in row 1, borders of the hidden second block on Props Team, bold lines in unused rows of lists.",
+      "detail": "NFL-Analysis-4.000.00.20261228 (TEST8 with the rows and lines of D-073) is checked by tests and in LibreOffice only. Uncertain in Excel: signs, widths of the links in row 1, borders of the hidden second block on Props Team, bold lines in unused rows of lists.",
       "rating": "High",
       "response": "Asked in BLOCKERS.csv Q-034.",
       "owner": "User",
