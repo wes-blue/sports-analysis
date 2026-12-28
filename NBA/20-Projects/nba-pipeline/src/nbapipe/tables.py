@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from math import fsum
 
 from .clean import EXTRAS, IX, STATS, TEAM_LINE, Game, PlayerLine, RosterPlayer, Season, TeamLine
-from .settings import (GAME_STATS, HISTORY_PARTS, HISTORY_STATS, MIX_STATS, SEASON_TYPES, SPLITS, UPCOMING_DAYS,
+from .settings import (DEFENSE_MORE, GAME_STATS, HISTORY_PARTS, HISTORY_STATS, MIX_STATS, SEASON_TYPES, SPLITS, UPCOMING_DAYS,
                        season_label)
 
 Row = list[str]
@@ -284,6 +284,20 @@ def team_rows(season: Season, monthly: bool) -> list[Row]:
             + team_stats(lines) for (kind, month, team_id), lines in groups.items()]
 
 
+def team_game_rows(season: Season) -> list[Row]:
+    """One row per team and final game, in order of date, game and team."""
+    abbr = {t: names[0] for t, names in season.team_names.items()}
+    rows = []
+    for g in sorted(season.games, key=lambda g: (g.day, int(g.game_id))):
+        for team_id in sorted(g.ids, key=int):
+            side = g.side(team_id)
+            opponent = g.ids[1 - side]
+            rows.append([str(season.season), g.season_type, g.game_id, g.day.isoformat(), team_id, abbr[team_id],
+                         "NEUTRAL" if g.neutral else ("HOME", "AWAY")[side], opponent, abbr[opponent],
+                         str(g.scores[side]), str(g.scores[1 - side])])
+    return rows
+
+
 def defense_rows(season: Season, scoring: Scoring) -> list[Row]:
     """What each team's opponents produced, by the opponents' position group."""
     totals: dict[tuple, list[int]] = defaultdict(lambda: [0] * len(STATS))
@@ -309,7 +323,8 @@ def defense_rows(season: Season, scoring: Scoring) -> list[Row]:
                 + [kind, team_id, "LEAGUE" if team_id == "0" else season.team_names[team_id][0], position, str(n)]
                 + [show(v / n) for v in per_game]
                 + [ratio(t["fgm"], t["fga"]), ratio(t["fg3m"], t["fg3a"])]
-                + [show(fantasy(t, points) / n) for points in scoring.values()])
+                + [show(fantasy(t, points) / n) for points in scoring.values()]
+                + [show(t[c.removesuffix("_pg")] / n) if c.endswith("_pg") else str(t[c]) for c in DEFENSE_MORE])
     return rows
 
 
@@ -421,7 +436,8 @@ def schedule_rows(season: int, games: list[Game], names: dict[str, tuple[str, st
 
 # ---- order -------------------------------------------------------------------------------------
 
-IN_ORDER = ("player_games", "schedule", "fantasy_players", "player_history")      # their functions return the rows in order
+# Their functions return the rows in order.
+IN_ORDER = ("team_games", "player_games", "schedule", "fantasy_players", "player_history")
 
 
 def sorted_rows(table: str, columns: list[str], rows: list[Row]) -> list[Row]:

@@ -64,6 +64,9 @@ TEAM_STATS = [
 DEFENSE_STATS = (
     "box_games pts_pg reb_pg ast_pg fg3m_pg stl_pg blk_pg tov_pg pra_pg fg_pct fg3_pct"
 ).split()
+DEFENSE_EXTRA = (  # added later, so after the fantasy columns
+    "oreb_pg dreb_pg pf_pg fgm_pg fga_pg fg3a_pg ftm_pg fta_pg dd td"
+).split()
 UPCOMING_COLS = [
     *"game_id game_date tipoff_et season_type neutral_site".split(),
     *"home_team_id home_team away_team_id away_team".split(),
@@ -78,6 +81,10 @@ GAME_COLS = [
     *"team_id team home_away opponent_id opponent team_score opponent_score starter".split(),
     *GAME_STATS,
 ]
+TEAM_GAME_COLS = (
+    "season season_type game_id game_date team_id team home_away "
+    "opponent_id opponent team_score opponent_score"
+).split()
 SCHEDULE_COLS = (
     "season season_type game_id game_date tipoff_et neutral_site "
     "home_team_id home_team away_team_id away_team final home_score away_score"
@@ -100,14 +107,15 @@ KEYS = {
     "team_form": ["season", "team_id", "split"],
     "defense_by_position": ["season", "season_type", "team_id", "position"],
     "upcoming_games": ["game_id"],
+    "team_games": ["game_id", "team_id"],
     "player_games": ["game_id", "player_id"],
     "schedule": ["game_id"],
     "fantasy_players": ["player_id"],
     "player_history": ["player_id", "split"],
 }
 # Tables with a promised row order.
-SORTED = ("player_games", "schedule", "fantasy_players", "player_history")
-ONE_SEASON = ("player_form", "team_form", "upcoming_games", *SORTED)
+SORTED = ("team_games", "player_games", "schedule", "fantasy_players", "player_history")
+ONE_SEASON = ("player_form", "team_form", "upcoming_games", *SORTED[1:])
 
 
 def table_columns(table: str, scoring: list[str]) -> list[str]:
@@ -124,7 +132,9 @@ def table_columns(table: str, scoring: list[str]) -> list[str]:
         "team_seasons": [*season_type, *team, *TEAM_STATS],
         "team_months": [*season_type, *MONTH_COLS, *team, *TEAM_STATS],
         "team_form": [*SEASON_COLS, *team, "last_game_date", "split", *TEAM_STATS],
-        "defense_by_position": [*season_type, *team, "position", *DEFENSE_STATS, *fantasy],
+        "defense_by_position": [*season_type, *team, "position", *DEFENSE_STATS, *fantasy,
+                                *DEFENSE_EXTRA],
+        "team_games": TEAM_GAME_COLS,
         "upcoming_games": UPCOMING_COLS,
         "player_games": [*GAME_COLS, *(f"fp_{name}" for name in scoring)],
         "schedule": SCHEDULE_COLS,
@@ -649,8 +659,18 @@ class Season:
                     out.append({**self._row(season_type=key[0], team_id=team,
                                             team=self.teams[team], position=position),
                                 **{c: v for c, v in measures.items()
-                                   if c in DEFENSE_STATS or c.startswith("fp_")}})
+                                   if c in DEFENSE_STATS + DEFENSE_EXTRA
+                                   or c.startswith("fp_")}})
         return out
+
+    def team_games(self) -> list[dict]:
+        return [{"season": self.season, "season_type": t["kind"], "game_id": t["gid"],
+                 "game_date": t["date"], "team_id": t["team"], "team": self.teams[t["team"]],
+                 "home_away": t["site"] or "NEUTRAL", "opponent_id": t["opp"],
+                 "opponent": self.teams[t["opp"]], "team_score": t["pts"],
+                 "opponent_score": t["opp_pts"]}
+                for t in self.db.execute(
+                    "SELECT * FROM tg ORDER BY date, CAST(gid AS INTEGER), team")]
 
     def _team_state(self, team: int) -> dict:
         """Regular-season record and last-10 form; form is blank before the first game."""
@@ -926,7 +946,7 @@ def verify(raw_dir: Path, data_dir: Path, config_dir: Path, seasons: list[int],
             "player_seasons": book.players(False), "player_months": book.players(True),
             "player_games": book.player_games(),
             "team_seasons": book.team_table(False), "team_months": book.team_table(True),
-            "defense_by_position": book.defense(),
+            "team_games": book.team_games(), "defense_by_position": book.defense(),
         }
         if season == current:
             tables |= {"player_form": book.player_form(), "team_form": book.team_form(),

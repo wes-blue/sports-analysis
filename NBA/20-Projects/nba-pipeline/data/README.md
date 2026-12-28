@@ -10,6 +10,7 @@ Written by the pipeline. Never edit them by hand: the next update replaces them.
 | `player_form.csv` | This season: last 5, 10 and 20 games, home and away, days of rest |
 | `team_seasons.csv`, `team_months.csv` | Team statistics, 10 seasons |
 | `team_form.csv` | The same splits as `player_form.csv`, for teams |
+| `team_games.csv` | Every final game of the 10 seasons, once for each team |
 | `defense_by_position.csv` | What each team allows to guards, forwards and centers |
 | `upcoming_games.csv` | The next 7 days, with both teams' records, form and rest |
 | `schedule.csv` | All games of this season, played or not |

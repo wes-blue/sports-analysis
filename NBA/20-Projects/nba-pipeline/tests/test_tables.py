@@ -130,6 +130,45 @@ def test_defense_by_position_counts_the_opponents(config):
     assert league == (int(w.game()["away_score"]) + int(w.game()["home_score"])) / 2
 
 
+def test_what_the_opponents_did_at_a_position(config):
+    w = empty_world()
+    first = w.add_game(date(2026, 11, 1), "1", "2")
+    second = w.add_game(date(2026, 11, 3), "3", "1")
+    replace_player(w, first, "2", 0, fgm=10, fga=20, fg3m=2, fg3a=8, ftm=4, fta=6, oreb=3, dreb=9, ast=10, pf=5)
+    replace_player(w, second, "3", 1, fgm=6, fga=9, dreb=10, pf=1)
+    rows = as_dicts("defense_by_position", tables.defense_rows(build(w, config), config.scoring), config)
+    guards = [p for p in w.players if p["team_id"] != "1" and p["athlete_position_abbreviation"][-1] == "G"]
+    r = next(r for r in rows if r["team"] == "T1" and r["position"] == "G")
+    for name, source in (("oreb", "offensive_rebounds"), ("dreb", "defensive_rebounds"), ("pf", "fouls"),
+                         ("fgm", "field_goals_made"), ("fga", "field_goals_attempted"), ("ftm", "free_throws_made"),
+                         ("fg3a", "three_point_field_goals_attempted"), ("fta", "free_throws_attempted")):
+        assert r[name + "_pg"] == tables.show(sum(int(p[source]) for p in guards) / 2), name
+    tens = [sum(int(p[c]) >= 10 for c in ("points", "rebounds", "assists", "steals", "blocks")) for p in guards]
+    assert (r["box_games"], r["dd"], r["td"]) == ("2", str(sum(n > 1 for n in tens)), "1")
+    league = {p: next(r for r in rows if (r["team"], r["position"]) == ("LEAGUE", p)) for p in "GFC"}
+    for p, total in league.items():
+        assert int(total["dd"]) == sum(int(r["dd"]) for r in rows if r["position"] == p and r["team"] != "LEAGUE")
+
+
+def test_team_games(config):
+    w = empty_world()
+    cup = w.add_game(date(2026, 12, 15), "9", "10", abbreviation="CC", neutral=True)
+    late, early = w.add_game(date(2026, 11, 1), "4", "1"), w.add_game(date(2026, 11, 1), "3", "2")
+    w.add_game(date(2026, 12, 20), "1", "2", final=False)
+    w.game(1)["game_id"], w.game(2)["game_id"] = "1000", "999"             # as numbers, not as text
+    w.players = [p for p in w.players if p["game_id"] == cup]              # only a score: counts all the same
+    w.teams = [t for t in w.teams if t["game_id"] == cup]
+    rows = as_dicts("team_games", tables.team_game_rows(build(w, config)), config)
+    home, away = w.game(2)["home_score"], w.game(2)["away_score"]
+    assert rows[0] == {
+        "season": "2027", "season_type": "REG", "game_id": "999", "game_date": "2026-11-01", "team_id": "2", "team": "T2",
+        "home_away": "AWAY", "opponent_id": "3", "opponent": "T3", "team_score": away, "opponent_score": home}
+    assert [(r["game_id"], r["team"], r["home_away"], r["opponent"], r["season_type"]) for r in rows] == [
+        ("999", "T2", "AWAY", "T3", "REG"), ("999", "T3", "HOME", "T2", "REG"),
+        ("1000", "T1", "AWAY", "T4", "REG"), ("1000", "T4", "HOME", "T1", "REG"),
+        (cup, "T9", "NEUTRAL", "T10", "CUP"), (cup, "T10", "NEUTRAL", "T9", "CUP")]
+
+
 def test_form_splits(config):
     w = empty_world()
     d = date(2026, 11, 1)

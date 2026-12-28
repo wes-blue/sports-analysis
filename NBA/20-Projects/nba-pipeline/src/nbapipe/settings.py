@@ -105,6 +105,7 @@ TEAM_STATS = (
 DEFENSE_STATS = (
     "box_games pts_pg reb_pg ast_pg fg3m_pg stl_pg blk_pg tov_pg pra_pg fg_pct fg3_pct".split()
 )
+DEFENSE_MORE = "oreb_pg dreb_pg pf_pg fgm_pg fga_pg fg3a_pg ftm_pg fta_pg dd td".split()       # after the fantasy columns
 _FORM = ("last10_wins", "last10_games", "last10_net_rtg")
 UPCOMING = (
     "game_id game_date tipoff_et season_type neutral_site home_team_id home_team away_team_id away_team "
@@ -116,6 +117,8 @@ PLAYER_GAME = (
     "season season_type game_id game_date game_no player_id player position team_id team home_away "
     "opponent_id opponent team_score opponent_score starter"
 ).split() + GAME_STATS
+TEAM_GAME = ("season season_type game_id game_date team_id team home_away opponent_id opponent team_score "
+             "opponent_score").split()
 SCHEDULE = (
     "season season_type game_id game_date tipoff_et neutral_site home_team_id home_team away_team_id away_team "
     "final home_score away_score"
@@ -142,7 +145,8 @@ def table_columns(scoring_sets: list[str]) -> dict[str, list[str]]:
         "team_seasons": _SEASON + ["team_id", "team"] + TEAM_STATS,
         "team_months": _SEASON + _MONTH + ["team_id", "team"] + TEAM_STATS,
         "team_form": _SEASON[:2] + ["team_id", "team", "last_game_date", "split"] + TEAM_STATS,
-        "defense_by_position": _SEASON + ["team_id", "team", "position"] + DEFENSE_STATS + fantasy,
+        "defense_by_position": _SEASON + ["team_id", "team", "position"] + DEFENSE_STATS + fantasy + DEFENSE_MORE,
+        "team_games": TEAM_GAME,
         "player_games": PLAYER_GAME + game_fantasy,
         "upcoming_games": UPCOMING,
         "schedule": SCHEDULE,

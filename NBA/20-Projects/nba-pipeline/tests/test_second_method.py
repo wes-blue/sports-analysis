@@ -489,6 +489,43 @@ def test_defense_by_position(book):
     assert pick(rows, team="LEAGUE", season_type="REG", position="C")["box_games"] == 8
 
 
+def test_defense_by_position_has_every_statistic_of_the_scoring(changed):
+    """Team 2 at guard: player 10 with a triple-double in game 1, and nobody in games 3 and 6."""
+    values = {"offensive_rebounds": 1, "defensive_rebounds": 2, "fouls": 3, "field_goals_made": 4,
+              "field_goals_attempted": 5, "three_point_field_goals_attempted": 6,
+              "free_throws_made": 7, "free_throws_attempted": 8}
+    rows = changed("player_box", values, game_id=1, athlete_id=10).defense()
+    for name, position in (("T2", "G"), ("LEAGUE", "G"), ("T2", "F")):
+        row = pick(rows, team=name, season_type="REG", position=position)
+        assert set(sm.DEFENSE_EXTRA) <= row.keys()
+    guards = pick(rows, team="T2", season_type="REG", position="G")
+    assert [guards[c] for c in sm.DEFENSE_EXTRA[:-2]] == pytest.approx([n / 3 for n in range(1, 9)])
+    assert (guards["dd"], guards["td"]) == (1, 1)
+    assert pick(rows, team="LEAGUE", season_type="REG", position="G")["td"] == 1
+    assert pick(rows, team="T2", season_type="REG", position="C")["dd"] == 0
+
+
+def test_team_games(book):
+    rows = book.team_games()
+    assert [(r["game_id"], r["team_id"]) for r in rows] == [
+        ("1", 1), ("1", 2), ("2", 1), ("2", 3), ("3", 1), ("3", 2), ("4", 1), ("4", 2),
+        ("6", 2), ("6", 3)]
+    assert rows[5] == {
+        "season": 2025, "season_type": "REG", "game_id": "3", "game_date": "2024-12-02",
+        "team_id": 2, "team": "T2", "home_away": "HOME", "opponent_id": 1, "opponent": "T1",
+        "team_score": 80, "opponent_score": 100}
+    assert [(r["season_type"], r["home_away"]) for r in rows[6:8]] == [("CUP", "NEUTRAL")] * 2
+
+
+def test_team_games_order_and_games_without_statistics(changed):
+    """Game IDs are numbers: 90 comes before 100 on the same day."""
+    changed("nba_schedule", {}, [game("90", "2025-01-10", 1, 2, (90, 80)),
+                                 game("100", "2025-01-10", 3, 4, (90, 80))])
+    book = changed("player_box", {"minutes": ""}, game_id=3)
+    assert [r["game_id"] for r in book.team_games()][4:] == [
+        "3", "3", "4", "4", "90", "90", "100", "100", "6", "6"]
+
+
 def test_upcoming(book):
     rows = book.upcoming(TODAY)
     assert [r["game_id"] for r in rows] == ["7", "8"]
@@ -658,6 +695,7 @@ def published(folders, book, last):
         "player_months/player_months_2025": book.players(True),
         "team_seasons": book.team_table(False), "team_months": book.team_table(True),
         "team_form": book.team_form(), "defense_by_position": book.defense(),
+        "team_games": book.team_games(),
         "upcoming_games": book.upcoming(TODAY),
         "player_games/player_games_2025": book.player_games(), "schedule": book.schedule(),
         "fantasy_players": book.fantasy(last, sm.read_roster(raw, [2025], config, LATEST)),
@@ -686,7 +724,12 @@ def test_agreement_gives_no_messages(published):
     ("player_seasons", "is_total", "2"), ("player_months/player_months_2025", "fp_Simple_pg", ""),
     ("team_seasons", "pace", "nan"), ("team_months", "month", "13"),
     ("player_form", "last_game_date", "2020-01-01"), ("team_form", "opp_ts_pct", "0.9"),
-    ("defense_by_position", "fg_pct", "0.12345"), ("upcoming_games", "tipoff_et", "25:00"),
+    ("defense_by_position", "fg_pct", "0.12345"),
+    *(("defense_by_position", c, "99") for c in sm.DEFENSE_EXTRA),
+    *(("team_games", c, v) for c, v in [
+        ("season_type", "POST"), ("game_date", "2024-11-30"), ("team", "T9"), ("team_score", "101"),
+        ("home_away", "AWAY"), ("opponent_id", "3"), ("opponent", ""), ("opponent_score", "")]),
+    ("upcoming_games", "tipoff_et", "25:00"),
     *(("player_games/player_games_2025", c, v) for c, v in [
         ("season", "2024"), ("season_type", "CUP"), ("game_date", "2024-11-30"), ("game_no", "2"),
         ("player", "Al Old"), ("position", "F"), ("team", "T2"), ("home_away", "NEUTRAL"),
@@ -718,7 +761,7 @@ def test_wrong_row_keys_are_found(published):
 
 
 @pytest.mark.parametrize("table", [
-    "player_games/player_games_2025", "schedule", "fantasy_players"])
+    "team_games", "player_games/player_games_2025", "schedule", "fantasy_players"])
 def test_rows_missing_added_or_out_of_order_are_found(published, table):
     path = published[1] / f"{table}.csv"
     rows, key = sm.read_csv(path), sm.KEYS[table.split("/")[0]][-1]
@@ -748,7 +791,7 @@ def test_names_in_an_older_season_checked_alone(published, last):
     tables = {"player_months/player_months_2024": old.players(True),
               "player_games/player_games_2024": old.player_games(),
               "team_seasons": old.team_table(False), "team_months": old.team_table(True),
-              "defense_by_position": old.defense()}
+              "team_games": old.team_games(), "defense_by_position": old.defense()}
     names = {10: "Al New", 40: "Di", 80: "Jo"}
 
     def messages():

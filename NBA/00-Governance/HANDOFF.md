@@ -2,7 +2,7 @@
 
 Rewritten at the end of every session. One page at most.
 
-**Updated:** 2026-12-27
+**Updated:** 2026-12-28
 
 ## State
 
@@ -25,7 +25,8 @@ Rewritten at the end of every session. One page at most.
 ## Next
 
 1. Look at the first runs with the new times. Then close 5D: seven runs in a row had succeeded on 2026-12-27, four of them started by the schedule.
-2. Stage 9, the Draft sheet, in September 2027.
+2. Stage 9 of the plan. 9A, the new data, is in a pull request of its own, which the owner merges first. The update that the merge starts publishes `team_games.csv` and ten more columns in `defense_by_position.csv`. Then 9B, workbook 1.003.00 with the six ideas the owner approved from pictures on 2026-12-28. After it 9C, the five extras: planned, not started.
+3. Stage 10, the Draft sheet, in September 2027.
 
 ## What only Excel can show
 
@@ -47,4 +48,4 @@ Rewritten at the end of every session. One page at most.
 
 ## Unfinished work
 
-None besides the pull request with the new update times.
+Stage 9: the pull request with the new data, and workbook 1.003.00. Until 1.003.00 is merged, the test that the committed workbook equals a fresh build fails, because `defense_by_position.csv` has more columns than when 1.002.03 was built. That is expected; 1.002.03 itself still works.
