@@ -11,10 +11,11 @@ now: team, week, and a number made from the listed players.
 from __future__ import annotations
 
 from .. import palette, tab_names
+from .. import rows as ruled
 from ..one_screens import NUMBER
 from . import shared
 from .props import ENOUGH, OFTEN, SELDOM
-from .shared import BLUE, FEW, GREY, LINE, PLAYERS, TEAMS, WARNING, Column, Page, Tab, band, cell, span
+from .shared import BLUE, FEW, GREY, PLAYERS, TEAMS, WARNING, Column, Page, Tab, band, cell, span
 
 ONE, BOTH = "One team", "Both teams"
 # Position: how many players, and the rows of each: (label, column of the tables)
@@ -36,7 +37,7 @@ NOTES = TOP + 2 + EACH + 1                               # between the blocks: s
 POSITION, PLAYER, STATISTIC, OWN, MINE, SEASON, LAST5, MEAN, MEAN5, PLACE, CHANCE, MET_MEAN, MET, ALLOWS, RANK = range(1, 16)
 N_SEASON, N_LAST, N_PLACE, N_MET, COUNTS = range(16, 21)                  # hidden: conditional formats may read only cells of their own tab
 WIDTHS = (6, 33, 17, 9.5, 9.5, 11.5, 9.5, 9.5, 9.5, 9.5, 9.5, 9.5, 11, 9.5, 8)
-STARTS = {OWN, SEASON, MEAN, CHANCE, MET_MEAN, ALLOWS}   # the first column of each group
+STARTS = (OWN, SEASON, MEAN, CHANCE, MET_MEAN, ALLOWS)   # the first column of each group
 BIG, KEYS = 10 ** 8, 10 ** 4                             # position, then chances, then place from A to Z, in one number
 
 
@@ -62,6 +63,7 @@ def write(page: Page) -> None:
     _top(page)
     for b in (0, 1):
         _block(page, b, team, slot, row)
+    page.two_yellows(2, 4, STATISTIC, MINE)
     _notes(page)
     # The second block is not there for one team. This rule comes first
     edges = {s + e: v for s in ("left", "right", "top", "bottom") for e, v in (("", 1), ("_color", palette.PAGE))}
@@ -229,13 +231,12 @@ def _heads(page: Page, b: int, team: dict[str, Column]) -> None:
     page.write(r, POSITION, f'=IF({at["t"]}=0,"",INDEX(t_label,{at["t"]}))', page.fmt(bg_color=palette.HOME, font_color="white", bold=True, font_size=13, indent=1), STATISTIC)
     page.rule((r, POSITION, r, STATISTIC), f"=nbq_away{b + 1}=1", bg_color=palette.AWAY)
     page.set_row(r, 19)
-    edge = lambda c: {"left": 1, "left_color": "white"} if c in STARTS else {}
     rival = f'IF({at["rival"]}="","opponent",{at["rival"]})'
     for first, last, text in ((OWN, MINE, "Number"), (SEASON, LAST5, "Reached"), (MEAN, PLACE, "Average"), (CHANCE, CHANCE, "Chances"), (MET_MEAN, MET, f'="Against "&{rival}'), (ALLOWS, RANK, f'={rival}&" allows"')):
-        page.write(r, first, text, page.fmt(bg_color=BLUE, bold=True, align="center", valign="vcenter", **edge(first)), last)
+        page.write(r, first, text, page.fmt(bg_color=BLUE, bold=True, align="center", valign="vcenter"), last)
     place = f'=IF({at["place"]}="Home","At home",IF({at["place"]}="","–",{at["place"]}))'
     for c, text in enumerate((None, "Player", "Statistic", "His avg.", "My line", "Season", "Last 5", "Season", "Last 5", place, "Last 5", "Average", "Reached", "A game", "Rank"), start=1):
-        page.write(r + 1, c, text, page.fmt(bg_color=BLUE, bold=True, **({"indent": 1} if c in (PLAYER, STATISTIC) else {"align": "center"}), **edge(c)))
+        page.write(r + 1, c, text, page.fmt(bg_color=BLUE, bold=True, **({"indent": 1} if c in (PLAYER, STATISTIC) else {"align": "center"})))
 
 
 def _block(page: Page, b: int, team: dict, slot: dict, row: dict) -> None:
@@ -244,8 +245,7 @@ def _block(page: Page, b: int, team: dict, slot: dict, row: dict) -> None:
     seen = None
     for i, (s, j, label, _) in enumerate(LINES):
         r, p = first + i, SLOTS[s][0]
-        end = i == EACH - 1 or LINES[i + 1][0] != s
-        line = band(0, "group" if end else "")
+        line = band(0)
         look = {**line, "align": "center"}
         of = {k: c.at(3 + i + b * EACH) for k, c in row.items()}
         his = {k: c.at(3 + s + b * len(SLOTS)) for k, c in slot.items()}
@@ -263,14 +263,17 @@ def _block(page: Page, b: int, team: dict, slot: dict, row: dict) -> None:
                  MET_MEAN: (f'=IF({of["am"]}="",{none("–")},{of["am"]})', "0.0"), MET: (f'=IF({of["hm"]}="",{none("never met")},{of["hm"]}&" of "&{his["nm"]})', None),
                  ALLOWS: (f'={of["dv"]}', "0.0"), RANK: (f'={of["dr"]}', "0")}
         for c, (formula, form) in cells.items():
-            edge = {"left": 1, "left_color": LINE} if c in STARTS else {}
             quiet = {"italic": True, "font_color": GREY} if c == OWN else {}
-            page.write(r, c, formula, page.fmt(**look, **edge, **quiet, num_format=form, bold=c == SEASON))
+            page.write(r, c, formula, page.fmt(**look, **quiet, num_format=form, bold=c == SEASON))
         for c, k in ((N_SEASON, "nn"), (N_LAST, "n5"), (N_PLACE, "np"), (N_MET, "nm")):
             page.write(r, c, f"={his[k]}")
         page.write(r, COUNTS, f'={of["state"]}')
     here = lambda c: "$" + cell(first, c)
-    page.rule((first, PLAYER, last, PLAYER), f"=nbq_away{b + 1}=1", bg_color=palette.AWAY_TINT)
+    # Every second player is highlighted, over all his rows
+    at = {s: [first + i for i, line in enumerate(LINES) if line[0] == s] for s in range(len(SLOTS))}
+    page.table(first - 2, first, last, POSITION, RANK, STARTS, [r for s, rows in at.items() if s % 2 for r in rows])
+    for s, rows in at.items():
+        page.rule((rows[0], PLAYER, rows[-1], PLAYER), f"=nbq_away{b + 1}=1", bg_color=ruled.shade(palette.AWAY_TINT) if s % 2 else palette.AWAY_TINT)
     page.rule((first, MINE, last, MINE), f"=AND(ISNUMBER({here(COUNTS)}),{here(COUNTS)}=0)", font_color=GREY, italic=True, bold=False)
     for columns, n in (((SEASON, SEASON), N_SEASON), ((LAST5, LAST5), N_LAST), ((MEAN, MEAN), N_SEASON), ((MEAN5, MEAN5), N_LAST), ((PLACE, PLACE), N_PLACE), ((CHANCE, CHANCE), N_LAST), ((MET_MEAN, MET), N_MET)):
         page.few((first, columns[0], last, columns[1]), f"=AND(ISNUMBER({here(n)}),{here(n)}<{FEW})")

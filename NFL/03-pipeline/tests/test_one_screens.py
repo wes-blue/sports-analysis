@@ -307,7 +307,7 @@ def test_the_colors_of_game_bets(tabs, worlds):
     """Which cells of Game Bets are green, red, slanted, blue or brown, against the numbers behind them."""
     _, truth = worlds("today")
     sheet, skin = tabs.sheets[tab_names.BETS], tabs.shop.skin
-    names = {skin.EASY: "good", skin.BEATS: "good", skin.HARD: "bad", skin.LOSES: "bad", skin.FEW: "few", skin.AWAY: "away", skin.HOME: "home"}
+    names = {skin.EASY: "good", skin.BEATS: "good", skin.HARD: "bad", skin.LOSES: "bad", skin.FEW: "few", skin.AWAY: "away", skin.HOME: "home", skin.AWAY_2: "dark away", skin.HOME_2: "dark home"}
     col = lambda c: book._col(c)
     seen = {}
     for picks in ({}, {"game": OWN, "away": "KC Chiefs", "home": "PHI Eagles", "where": NEUTRAL}, {"game": OWN, "away": "GB Packers", "home": "CHI Bears"}, {"game": OWN, "away": "KC Chiefs", "home": "BUF Bills"}, {"game": None}):
@@ -322,7 +322,7 @@ def test_the_colors_of_game_bets(tabs, worlds):
             for r in range(int(first), int(last) + 1):
                 for c in range(col(a), col(b) + 1):
                     text = re.sub(r"(\$?)\b([A-Z])(\$?)(\d+)\b", lambda m: (m[2] if m[1] else col_letter(col(m[2]) + c - col(a))) + str(int(m[4]) if m[3] else int(m[4]) + r - int(first)), formula)
-                    text = re.sub(r"\bb_[ah]\b", lambda m: f'"{code[m[0]] or ""}"', text)
+                    text = re.sub(r"\bb_[ah]\b", lambda m: f'"{code[m[0]] or ""}"', text).replace("ROW()", str(r))
                     calc.cells["x"] = {(int(m[1:]), col(m[0])): shown.get(m) for m in re.findall(r"\b[A-Z]\d+\b", text)}
                     calc.values.clear()
                     if calc.scalar(calc.compile(text, "x")()):
@@ -339,23 +339,23 @@ def test_the_colors_of_game_bets(tabs, worlds):
         for r in (19, 20):
             for c in "BCDEFKLMNO":
                 paint(c, r, {"✓": "good", "✗": "bad"}.get(str(shown.get(f"{c}{r}") or "")[:1]))
-        side = lambda text: {code["b_a"]: "away", code["b_h"]: "home"}.get(str(text or "?").split()[0])
+        side = lambda text, dark: {code["b_a"]: "dark away" if dark else "away", code["b_h"]: "dark home" if dark else "home"}.get(str(text or "?").split()[0])        # darker on every second row
         for r in range(26, 31):
-            paint("DE", r, side(shown.get(f"D{r}")))
+            paint("DE", r, side(shown.get(f"D{r}"), r % 2))
             paint("IJ", r, {"✓": "good", "✗": "bad"}.get(str(shown.get(f"I{r}") or "")[:1]))
-            paint("KL", r, side(shown.get(f"K{r}")))
+            paint("KL", r, side(shown.get(f"K{r}"), r % 2))
         for r in range(42, 58):
             for columns, few, n, mark in (("E", "EGHK", "Q", "S"), ("F", "FIJL", "R", "T")):
                 paint(few, r, "few" if 0 < shown[f"{n}{r}"] < 5 and r != 50 else None)
                 paint(columns, r, {1: "good", -1: "bad"}.get(shown[f"{mark}{r}"]))
             paint("MNO", r, "few" if "(few)" in str(shown.get(f"M{r}")) else None)
         for r in range(78, 104):
-            paint("E", r, side(shown.get(f"E{r}")))
-            paint("IJ", r, side(shown.get(f"I{r}")))
+            paint("E", r, side(shown.get(f"E{r}"), r % 2))
+            paint("IJ", r, side(shown.get(f"I{r}"), r % 2))
         assert found == want, picks
         for look in want.values():
             seen[look] = seen.get(look, 0) + 1
-    assert set(seen) == {"good", "bad", "few", "away", "home"} and min(seen.values()) > 20
+    assert set(seen) == {"good", "bad", "few", "away", "home", "dark away", "dark home"} and min(seen.values()) > 20
 
 
 def test_every_form_of_the_answers_on_game_bets(tabs, worlds):

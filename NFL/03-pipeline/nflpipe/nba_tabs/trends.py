@@ -76,6 +76,7 @@ TEAM_STATS = [
     *(s._replace(kind="P") for s in (*PASS, *RUN)),
     *(s._replace(kind="Q", label=s.label + " allowed") for s in (PASS[0], PASS[1], PASS[6], RUN[0], RUN[1], RUN[3])), PLAYED_GAMES]
 LISTS = [*([*OF_POSITION[p], PLAYED_GAMES] for p in ORDER), PLAYER_STATS, TEAM_STATS]
+STRIPE = palette.LIGHT[palette.CARD]                     # every second row; the marks of the lines stay readable on it
 WHOLE = ("N", "W", "L")                                  # counts of a season, never an average
 CHOICES = {"where": ("Home", "Away"), "result": ("Won", "Lost")}
 
@@ -135,6 +136,7 @@ def _inputs(page: Page) -> None:
         for r, (label, name, value, source, message) in enumerate(lines, start=INPUTS + 1):
             page.write(r, first, label, page.fmt(bold=True, bg_color=PANEL, **({"indent": 1} if first > 1 else {})))
             page.pick("nbt_" + name, r, box, value, source, message, last=last)
+        page.two_yellows(INPUTS + 1, INPUTS + len(lines), box, last)
     page.write(INPUTS + 4, 9, "Blank: all seasons", page.fmt(italic=True, font_color=NOTE, bg_color=PANEL))
 
 
@@ -335,7 +337,7 @@ def _seasons(page: Page, games: dict) -> None:
     page.value("nbt_who", '=IF(nbt_reference="Position average",nbt_position,"<>-")', "Positions of the reference line")
     page.value("nbt_dst1", '=IF(has_data,MATCH("DST",PlayerGames[position],0),1)', "First row of the D/STs in PlayerGames: they stand together")
     page.value("nbt_dst2", '=nbt_dst1+MAX(1,COUNTIF(PlayerGames[position],"DST"))-1', "Their last row")
-    looks = [band(r, {SECOND: "", REFERENCE: "group", END: "table"}.get(r + 1, "group" if r + 1 == len(LINES) else "")) for r in range(END)]
+    looks = [band(r, "table" if r + 1 == END else "", STRIPE) for r in range(END)]
     rows = [*((symbol, color, f"nbt_n{k}>0", f"nbt_pick{k}", "") for k, (symbol, color, _) in enumerate(LINES, start=1)),
             ("– –", LINES[0][1], 'nbt_title2<>""', "nbt_stat2", "no second statistic"), ("· · ·", GREY_LINE, 'nbt_line<>""', "nbt_line", "no reference line"),
             *((symbol, color, f"nbt_n{k}>0", '"Games"', "") for k, (symbol, color, _) in enumerate(LINES, start=1))]
@@ -497,7 +499,7 @@ def _months(page: Page, games: dict) -> None:
         c, season = FIRST + i, cell(TABLE - 1, FIRST + i, row_abs=True)
         page.write(MONTH_TABLE, c, f"={cell(TABLE, c)}", page.fmt(bg_color=BLUE, font_color="white", bold=True, align="center"))
         for m, (n, label) in enumerate(MONTHS, start=1):
-            r, look = MONTH_TABLE + m, band(0, "table" if m == len(MONTHS) else "")
+            r, look = MONTH_TABLE + m, band(m - 1, "table" if m == len(MONTHS) else "", STRIPE)
             if i == 0:
                 page.write(r, 1, label, page.fmt(**look), last=2)
                 page.write(r, LAST + 1, None, page.fmt(**look))

@@ -37,13 +37,15 @@ from xml.sax.saxutils import escape, quoteattr
 from .. import one_screens as screens
 from .. import one_workbook as book
 from .. import palette, tab_names
+from .. import rows as ruled
 from ..export_xlsx import NS_MAIN, NS_REL, XML_DECL, col_letter
 from .charts import Chart
 
 # The names are from the first look of these tabs; the colors are in ``palette.py``. BLUE: headings of columns (dark text on a light fill;
 # ``fmt`` turns font_color="white" into the text color of the fill). A chart takes its colors from ``palette`` itself.
-NAVY, BLUE, BAND, LINE, GROUP, PANEL = palette.SECTION, palette.HEAD, palette.ALT, palette.GRID, palette.NEUTRAL, palette.CARD
-INPUT, INPUT_EDGE = palette.INPUT, palette.INPUT_EDGE
+NAVY, BLUE, BAND, LINE, GROUP, PANEL = palette.SECTION, palette.HEAD, palette.CLEAR, palette.GRID, palette.NEUTRAL, palette.CARD
+INPUT, INPUT_2, INPUT_EDGE = palette.INPUT, palette.INPUT_2, palette.INPUT_EDGE
+ROW_LINE = palette.ROW_LINE
 GOOD, BAD = (palette.GOOD, palette.GOOD_TEXT), (palette.BAD, palette.BAD_TEXT)          # fill, text
 LINK, LINK_FILL = palette.LINK, palette.CARD
 NOTE, LEAGUE, WARNING, GREY = palette.QUIET, palette.SECTION, palette.BAD_TEXT, palette.QUIET
@@ -76,11 +78,11 @@ def span(column: str, first: str, last: str, table: str = "PlayerGames") -> str:
 ordinal = screens.ordinal
 
 
-def band(i: int, end: str = "") -> dict:
-    """The look of row i of a table: every second row a little darker, a thin line below, a dark one at the end of a "group" of rows and a
-    thick one at the end of the "table"."""
-    style, color = {"": (1, LINE), "group": (1, NAVY), "table": (2, NAVY)}[end]
-    return {"bottom": style, "bottom_color": color, "bg_color": BAND if i % 2 else palette.CARD}
+def band(i: int, end: str = "", stripe: str = BAND) -> dict:
+    """The look of row i of a wide table: every second row darker, a thin light line below, a thick one at the end of the "table".
+    Other tables get their rows and lines from ``Page.table``."""
+    style, color = {"": (1, ROW_LINE), "table": (2, NAVY)}[end]
+    return {"bottom": style, "bottom_color": color, "bg_color": stripe if i % 2 else palette.CARD}
 
 
 def number(decimals: int = 1, percent: bool = False, mark: str = "", room: str = "_)") -> str:
@@ -296,16 +298,26 @@ class Page:
         """The red line under the yellow cells. ``formula`` (without "=") is what it says when the tables are loaded and up to date."""
         self.write(row, col, f'=IF(NOT(has_data),"{NO_DATA}",IF(Rules_State<4,Rules_Line1&". "&Rules_Line2,{formula}))', self.fmt(bold=True, font_color=WARNING))
 
+    def table(self, head: int, first: int, last: int, left: int, right: int, cuts=(), high=None, strong: bool = False, closed: bool = False) -> None:
+        """The highlighted rows (without ``high``: every second one) and the lines of a table whose cells are written; see ``rows.py``."""
+        name = lambda c: col_letter(c + 1)
+        ruled.draw(self.grid, self.shop.st, ruled.Table(
+            head + 1, first + 1, last + 1, f"{name(left)}:{name(right)}", "".join(map(name, cuts)), ruled.every_second(first + 1, last + 1) if high is None else {r + 1 for r in high}, strong, closed))
+
+    def two_yellows(self, first: int, last: int, left: int, right: int | None = None) -> None:
+        """Yellow cells below each other, outside a table: every second one darker, so it is clear to which row each belongs."""
+        ruled.two_yellows(self.grid, self.shop.st, (first + 1, last + 1, f"{col_letter(left + 1)}:{col_letter((left if right is None else right) + 1)}"))
+
     # -- yellow cells
-    def pick(self, name: str, row: int, col: int, value, source=None, message: str = "", last: int | None = None, least: float = 0) -> None:
+    def pick(self, name: str, row: int, col: int, value, source=None, message: str = "", last: int | None = None, least: float = 0, color: str = INPUT) -> None:
         """A yellow cell, known to the formulas by its name, with a list to pick from: "=a_name" or a list of texts. Without a source: a
-        number from ``least`` up."""
+        number from ``least`` up. ``color``: ``INPUT_2`` on a highlighted row."""
         where = f"'{self.tab.name}'!{cell(row, col, True, True)}"
         self.shop.name(name, where, self.tab.prefix)
         self.shop.boxes[name] = self.tab.name, cell(row, col)
         value = self.shop.picks.get(name, value)
         numeric = not source or isinstance(value, (int, float))
-        look = self.fmt(locked=False, bg_color=INPUT, border=1, border_color=INPUT_EDGE, bold=True, align="left" if source else "center", num_format="General" if numeric else "@")
+        look = self.fmt(locked=False, bg_color=color, border=1, border_color=INPUT_EDGE, bold=True, align="left" if source else "center", num_format="General" if numeric else "@")
         self.write(row, col, value, look, last)
         if source:
             listed = source[1:] if isinstance(source, str) else '"' + ",".join(str(x) for x in source) + '"'

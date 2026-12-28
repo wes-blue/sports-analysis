@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from .. import palette, tab_names
 from ..one_screens import NUMBER, ordinal
-from .shared import (EARLY, FEW, GREY, GROUP, LEAGUE, LINE, NAVY, NOTE, PANEL, TEAMS, Column, Page, Tab, area, band, cell, number, span)
+from .shared import (BLUE, EARLY, FEW, GREY, LEAGUE, NAVY, NOTE, PANEL, TEAMS, Column, Page, Tab, area, band, cell, number, span)
 
 # Totals of one team, added up from the games of its players or of the players against it: (key, column of PlayerGames)
 OWN = [("yards_p", "passing_yards"), ("att", "attempts"), ("cmp", "completions"), ("td_p", "passing_tds"), ("int", "passing_interceptions"),
@@ -110,6 +110,7 @@ def _picks(page: Page) -> None:
     page.write(3, 1, "Or two teams", bold)
     page.pick("nbm_away", 3, 3, None, "=t_label", "Pick a team from the list, or clear the cell.", last=6)
     page.pick("nbm_home", 3, MID, None, "=t_label", "Pick a team from the list, or clear the cell.")
+    page.two_yellows(2, 3, 3, MID)
     page.write(3, MID + 1, "Away, then home. Both filled in: they replace the game.", note)
     few = f"MIN(nbm_na,nbm_nh)<{FEW}"
     page.message(4, 1, (
@@ -246,8 +247,13 @@ def _side(c: int) -> dict:
     return {"bg_color": AWAY_PALE} if c < MID else {"bg_color": HOME_PALE} if c < 14 and c > MID else {}
 
 
+def _lines(page: Page, head: int, groups: list[tuple[int, int]], left: int, right: int, cuts: tuple[int, ...]) -> None:
+    """Rows and lines of a table with groups. ``groups``: the row with the name of each and its last row. Every second row below a name is darker."""
+    page.table(head, groups[0][0], groups[-1][1], left, right, cuts, [r for name, last in groups for r in range(name + 2, last + 1, 2)])
+
+
 def _group(page: Page, row: int, text: str, first: int, last: int) -> None:
-    look = page.fmt(bg_color=GROUP, bold=True, align="center", top=1, top_color=NAVY, bottom=1, bottom_color=LINE)
+    look = page.fmt(bg_color=BLUE, bold=True, align="center")
     for c in range(first, last + 1):
         page.write(row, c, text if c == MID else None, look)
 
@@ -269,21 +275,22 @@ def _records() -> list[tuple[str, str, str]]:
 
 def _edges(page: Page, top: int, detail: dict[str, int]) -> None:
     """One line per statistic. The numbers and ranks come from the detail below."""
-    row, i = top, 0
+    row, groups = top, []
     _bar(page, row - 1, 1, 4, '="◄ "&nbm_a&" better"', align="right")
     for c, text in enumerate(("Rank", "Season", PER_GAME, "Season", "Rank"), start=5):
         _bar(page, row - 1, c, c, text)
     _bar(page, row - 1, 10, 13, '=nbm_h&" better ►"', align="left")
 
     def line(cells: dict[int, tuple]) -> None:
-        nonlocal row, i
+        nonlocal row
         for c in range(1, 14):
             content, look = cells.get(c, (None, {}))
-            page.write(row, c, content, page.fmt(**{"align": "center", **band(i), **_side(c), **look}))
-        row, i = row + 1, i + 1
+            page.write(row, c, content, page.fmt(**{"align": "center", **band(0), **_side(c), **look}))
+        row += 1
 
     for group, keys in EDGES:
         _group(page, row, group, 1, 13)
+        groups.append(row)
         row += 1
         if group == "Overall":
             for label, away, home in _records():
@@ -304,9 +311,10 @@ def _edges(page: Page, top: int, detail: dict[str, int]) -> None:
     page.write(row + 1, 1, "=" + EARLY, page.note)
 
     end = row - 1
+    _lines(page, top - 1, list(zip(groups, [r - 1 for r in groups[1:]] + [end])), 1, 13, (MID, MID + 1))
     for step, places in enumerate(STEPS):
         for c, test, color in ((4 - step, f">={places}", AWAY), (10 + step, f"<=-{places}", HOME)):
-            page.rule((top, c, end, c), f"=AND(ISNUMBER($R{top + 1}),$R{top + 1}{test})", bg_color=color, font_color=palette.on(color), bold=True, bottom=1, bottom_color=palette.CARD)
+            page.rule((top, c, end, c), f"=AND(ISNUMBER($R{top + 1}),$R{top + 1}{test})", bg_color=color, font_color=palette.on(color), bold=True)
     for c in (4, 10):
         page.rule((top, c, end, c), f'={cell(top, c)}="even"', font_color=NOTE, italic=True)
     for c, n in ((5, "nbm_na"), (9, "nbm_nh")):
@@ -342,13 +350,12 @@ def _detail(page: Page, row: int, rows: dict[str, int], values: dict[str, Column
     _heads(page, row, "Detail: every team number", "=nbm_aname", "=nbm_hname", PER_GAME)
     top, end = min(rows.values()), max(rows.values()) + 1
     _few(page, top, end - 1)
-    i = 0
     for group, keys in DETAIL:
         _group(page, rows[keys[0]] - 1, group, 3, 12)
         for key in keys:
             (label, above, below, better, share), r = STATS[key], rows[key]
-            look = {"align": "center", "num_format": number(1, share, room=""), **band(i)}
-            page.write(r, MID, label, page.fmt(align="center", **band(i)))
+            look = {"align": "center", "num_format": number(1, share, room=""), **band(0)}
+            page.write(r, MID, label, page.fmt(align="center", **band(0)))
             for side, columns, _, _ in SIDES:
                 n = f"nbm_{side}t"
                 page.write(r, columns["value"], f'=IF(nbm_ok,{values[key].pick(n)},"")', page.fmt(**{**look, **_side(columns["value"])}, bold=True))
@@ -357,7 +364,7 @@ def _detail(page: Page, row: int, rows: dict[str, int], values: dict[str, Column
                     of = totals[side, split]
                     page.write(r, columns[split], f'=IF({of[below]}=0,"",ROUND(({"+".join(of[x] for x in above)})/{of[below]},9))', page.fmt(**{**look, **_side(columns[split])}))
             page.write(r, 12, f'=IF(nbm_ok,{values[key].at(3 + TEAMS)},"")', page.fmt(**look))
-            i += 1
+    _lines(page, row + 1, [(rows[keys[0]] - 1, rows[keys[-1]]) for _, keys in DETAIL], 3, 12, (MID, MID + 1, 12))
     for group, keys in DETAIL:                           # the style has no colors
         if group != "Style":
             for c in (5, 9):
@@ -384,13 +391,13 @@ def _positions(page: Page, row: int) -> None:
         for split, setting in (("value", "all"), ("last5", "last 5"), ("place", name.lower())):
             places[side, split] = page.column(f"{name} defense, {setting}: row in DefenseRanks", [
                 f'=IF(nbm_ok,IFERROR(MATCH(g_cur&"|{setting}|"&nbm_{side}&"|{p}",DefenseRanks[key],0),0),0)' for p, _, _ in ALLOWED])
-    r, i = first, 0
+    r, groups = first, []
     for n, (position, plural, stats) in enumerate(ALLOWED):
         _group(page, r, plural, 3, 12)
         r += 1
         for label, measure in stats:
-            look = {"align": "center", "num_format": number(room=""), **band(i)}
-            page.write(r, MID, label, page.fmt(align="center", **band(i)))
+            look = {"align": "center", "num_format": number(room=""), **band(0)}
+            page.write(r, MID, label, page.fmt(align="center", **band(0)))
             get = lambda column, at: f'=IF({at}=0,"",INDEX(DefenseRanks[{column}],{at}))'
             for side, columns, _, _ in SIDES:
                 all_games = places[side, "value"].at(3 + n)
@@ -402,7 +409,9 @@ def _positions(page: Page, row: int) -> None:
             page.write(r, 12, get(measure + "_league", either), page.fmt(**look))
             for c in (LEFT["rank"], RIGHT["rank"]):
                 page.mark_ranks((r, c, r, c), swap="TRUE" if measure == GOOD_FOR_DEFENSE else "FALSE")
-            r, i = r + 1, i + 1
+            r += 1
+        groups.append((r - 1 - len(stats), r - 1))
+    _lines(page, row + 1, groups, 3, 12, (MID, MID + 1, 12))
     page.write(r, 3, "Rank 1 allows the most.  Green: among the 5 that allow the most.  Red: the 5 that allow the least.  Interceptions thrown: the other way round.", page.note)
     page.write(r + 1, 3, f"All numbers here: the regular season.  Fantasy points follow {tab_names.SCORING}.", page.note)
 

@@ -13,7 +13,7 @@ every lineup and must agree.
 from __future__ import annotations
 
 from .. import palette, tab_names
-from .shared import (BAND, BLUE, FEW, GROUP, INPUT, INPUT_EDGE, LINE, NAVY, NOTE, NUMBER, PANEL, SHARED, TEAMS, TYPE_A_NAME, WARNING, Column, Page, Tab, area, band,
+from .shared import (BLUE, FEW, INPUT, INPUT_EDGE, NAVY, NOTE, NUMBER, PANEL, SHARED, TEAMS, TYPE_A_NAME, WARNING, Column, Page, Tab, area,
                      cell, number, span)
 
 MINE, TAKEN, POOL, ADDS = 18, 200, 1000, 15              # my players, taken players, players of the last two seasons, suggestions
@@ -409,6 +409,8 @@ def _inputs(page: Page, s: Sheet) -> None:
         box = cell(row, NAME, True, True)
         _type(page, f"nbf_gone{i + 1}", row, NAME, None, False)
         understood(row, f'IF({box}="","",IF({at}=0,"◄ name not found",IF(COUNTIF({s["mine"].area},{at})>0,"◄ also on your team","")))')
+    for first, rows, last in ((FIRST_WEEK, 2, POS), (PLAYERS, MINE, OUT), (SLOT, len(SLOTS), POS), (GONE, TAKEN, NAME)):
+        page.two_yellows(first, first + rows - 1, NAME, last)
 
 
 def _tile(page: Page, first: int, last: int, label, value, detail) -> None:
@@ -442,13 +444,13 @@ def _week_heads(page: Page, row: int) -> None:
 
 
 def _bands(page: Page, top: int, rows: int, head: int) -> None:
-    """The bands of the week columns, as far as they are used. The hidden column A says which rows get one."""
+    """The rows of the week columns, as far as they are used, like those of the table on their left. The hidden column A says which are highlighted."""
     used = f'{cell(head, D1, row_abs=True)}<>""'
     for i in range(rows):
         page.write(top + i, 0, i % 2)
     where = (top, D1, top + rows - 1, LAST)
-    page.rule(where, f"=AND({used},{cell(top, 0, col_abs=True)}=1)", bg_color=BAND, bottom=1, bottom_color=LINE)
-    page.rule(where, f"={used}", bg_color=palette.CARD, bottom=1, bottom_color=LINE)
+    page.rule(where, f"=AND({used},{cell(top, 0, col_abs=True)}=1)", bg_color=palette.LIGHT[palette.CARD], bottom=1, bottom_color=palette.ROW_LINE)
+    page.rule(where, f"={used}", bg_color=palette.CARD, bottom=1, bottom_color=palette.ROW_LINE)
 
 
 def _grey(page: Page, top: int, rows: int, first: int, last: int, games) -> None:
@@ -458,8 +460,12 @@ def _grey(page: Page, top: int, rows: int, first: int, last: int, games) -> None
     page.few((top, first, top + rows - 1, last), f"=AND(ISNUMBER({cell(top, first)}),{cell(top, COUNTED, col_abs=True)}<{FEW})")
 
 
-def _look(i: int, rows: int) -> dict:
-    return {**band(i, "table" if i == rows - 1 else ""), "align": "center"}
+def _table(page: Page, head: int, top: int, rows: int, last: int, first_cut: int) -> None:
+    """A result: bold lines before ``first_cut`` and before the weeks or the reasons."""
+    page.table(head, top, top + rows - 1, WHO, last, (first_cut,) if last < D1 else (first_cut, D1), closed=last < D1)
+
+
+LOOK = {"bg_color": palette.CARD, "align": "center"}
 
 
 def _week(page: Page, s: Sheet) -> None:
@@ -471,14 +477,14 @@ def _week(page: Page, s: Sheet) -> None:
     lines = (("Empty slots", lambda j: f'nbf_slots-COUNTIF({s["in"][j].area},">0")', "0"), ("My players with a game", lambda j: f'COUNTIF({s["kg"][j].area},">0")', "0"),
              ("Points left on the bench", lambda j: f'ROUND(SUMIFS({s["kv"].area},{s["kg"][j].area},">0",{s["in"][j].area},0,{s["kv"].area},">0"),9)', "0.0"))
     for i, (label, formula, form) in enumerate(lines):
-        look = {"bg_color": GROUP, "bold": True, "bottom": 1, "bottom_color": NAVY if i == 2 else LINE}
+        look = {"bg_color": palette.CARD, "bold": True}
         for c in range(WHO, D1):
             page.write(top + i, c, label if c == WHO else None, page.fmt(**look))
         page.write(top + i, WHERE, f'=IF(nbf_show,SUM({area(top + i, D1, top + i, LAST)}),"")', page.fmt(**look, align="center", num_format=f'{form}" in all"'))
         for j in range(SHOWN):
             page.write(top + i, D1 + j, f'=IF(AND(nbf_show,nbf_w{j + 1}>0),IF({s["teams"][j].at(3)}=0,"-",{formula(j)}),"")', page.fmt(align="center", bold=True, num_format=form))
     for k in range(MINE):
-        r, place, look = k + 3, first + k, _look(k, MINE)
+        r, place, look = k + 3, first + k, LOOK
         known = f'AND(nbf_ready,{s["k"].at(r)}>0)'
         of = lambda key: f'INDEX({s[key].area},{s["krow"].at(r)})'
         page.write(place, WHO, f'=IF({known},INDEX(nba_players,{of("id")}),"")', page.fmt(**{**look, "align": "left"}, bold=True))
@@ -496,8 +502,10 @@ def _week(page: Page, s: Sheet) -> None:
     page.rule(where, f'={at}="BYE"', font_color=WARNING, bold=True)
     here_ = cell(top, D1)
     page.mark((top, D1, top, LAST), f"=AND(ISNUMBER({here_}),{here_}>0)", False)
-    page.rule((top, D1, top + 2, LAST), f'={cell(row + 1, D1, row_abs=True)}<>""', bg_color=GROUP)
+    page.rule((top, D1, top + 2, LAST), f'={cell(row + 1, D1, row_abs=True)}<>""', bg_color=palette.STRONG[palette.CARD], bottom=1, bottom_color=palette.ROW_LINE)
     _bands(page, first, MINE, row + 1)
+    page.table(top, top, top + 2, WHO, D1 - 1, (M1,), range(top, top + 3), strong=True, closed=True)
+    _table(page, row + 1, first, MINE, D1 - 1, M1)
     page.write(first + MINE, WHO, "P: plays.  S: sits, because better players fill the slots.  @: away.  *: already played.  BYE: no game.  Missed: games of the team without the player since the last one.", page.note)
 
 
@@ -538,7 +546,7 @@ def _drops(page: Page, s: Sheet) -> None:
         return f'IF({s("zn", r)}=0,{s("y5", r)},{first}&{second})'
     there("Why", "why", why)
     for i in range(MINE):
-        r, line, look = i + 3, top + i, _look(i, MINE)
+        r, line, look = i + 3, top + i, LOOK
         known = f'AND(nbf_ready,{s["dk"].at(r)}>0)'
         far = lambda key: f'INDEX({s[key].area},{s["drow"].at(r)})'
         page.write(line, WHO, f'=IF({known},INDEX(nba_players,{far("id")}),"")', page.fmt(**{**look, "align": "left"}, bold=True))
@@ -552,6 +560,7 @@ def _drops(page: Page, s: Sheet) -> None:
     _grey(page, top, MINE, M1, M1 + 2, lambda r: f'=IF({s["drow"].at(r)}=0,"",INDEX({s["n"].area},{s["drow"].at(r)}))')
     for sign, factor, arrow, good in ((">", 1.1, "▲", True), ("<", 0.9, "▼", False)):
         page.mark((top, M1 + 2, top + MINE - 1, M1 + 2), f"=AND(ISNUMBER({five}),ISNUMBER({season}),{five}{sign}={factor}*{season},{five}{sign}{season})", good, number(mark=arrow, room=""))
+    _table(page, row + 1, top, MINE, LAST, WHERE)
     page.write(top + MINE, WHO, "Points lost: after your other players have moved up.  ▲ ▼ 10% above or below the season.  Against: the usual starters in a league of 12, that is the best 30 RB and WR and the best 12 of the others.", page.note)
 
 
@@ -574,7 +583,7 @@ def _adds(page: Page, s: Sheet) -> None:
     _header(page, row + 3, ["Player", "Position,|team", "Points|added", "Net|gain", "Score", "Games", "Fills|empty", "Missed|in a row"])
     _week_heads(page, row + 3)
     for i in range(ADDS):
-        r, line, look = i + 3, top + i, _look(i, ADDS)
+        r, line, look = i + 3, top + i, LOOK
         player = s["arow"].at(r)
         of = lambda key: f"INDEX({s[key].area},{player})"
         page.write(line, WHO, f'=IF({player}>0,INDEX(nba_players,{of("id")}),"")', page.fmt(**{**look, "align": "left"}, bold=True))
@@ -590,6 +599,8 @@ def _adds(page: Page, s: Sheet) -> None:
     page.mark(where, f'=LEFT({at},2)="+ "', True)
     page.rule(where, f'={at}="BYE"', font_color=WARNING, bold=True)
     _bands(page, top, ADDS, row + 3)
+    _table(page, row + 3, top, ADDS, D1 - 1, M1)
+    page.two_yellows(row + 1, row + 2, WHERE, M1 + 5)
     page.write(top + ADDS, WHO, "+: fills an empty slot.  P: plays instead of a weaker player.  S: would sit.  *: already played.  Is a player taken? Type the name under Not available: the list fills up again.", page.note)
 
 

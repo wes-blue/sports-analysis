@@ -171,7 +171,9 @@ def test_colors(nfl):
         got, on = look(team=team)
         for b in (0, 1):
             assert (fill(palette.AWAY) in "".join(on.get(f"B{FIRST[b] - 2}", []))) == (b == blue)
-            assert all((fill(palette.AWAY_TINT) in "".join(on.get(f"C{FIRST[b] + i}", []))) == (b == blue) for i in range(16))
+            for i, player in enumerate((0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7)):                      # darker for every second player
+                tint = palette.LIGHT[palette.AWAY_TINT] if player % 2 else palette.AWAY_TINT
+                assert (fill(tint) in "".join(on.get(f"C{FIRST[b] + i}", []))) == (b == blue)
         assert not any(good(x) or bad(x) for ref, xs in on.items() if ref[0] != "P" for x in xs)       # nothing without a typed line
         assert all(got[f"P{r}"] <= 5 if good(on[f"P{r}"][0]) else got[f"P{r}"] >= 28 for r in (*range(9, 25), *range(34, 50)) if f"P{r}" in on)
     lines = {r: (0 if r % 3 == 0 else 5000 if r % 3 == 1 else None) for r in range(1, 33)}

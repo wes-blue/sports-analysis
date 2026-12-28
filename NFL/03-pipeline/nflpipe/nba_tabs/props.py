@@ -10,7 +10,7 @@ from __future__ import annotations
 from .. import palette, tab_names
 from ..one_screens import BESIDE, CAREER, CODES, NUMBER, POSITIONS, STATS, STATS_OF, TEAMS as TEAM_LABELS
 from .charts import Chart, Series
-from .shared import (BLUE, EARLY, FEW, GREY, GROUP, LINE, NAVY, NOTE, TEAMS, TYPE_A_NAME, WARNING, Column, Page, Tab, area, band, cell, number, span)
+from .shared import (BLUE, EARLY, FEW, GREY, GROUP, INPUT, INPUT_2, LINE, NAVY, NOTE, TEAMS, TYPE_A_NAME, WARNING, Column, Page, Tab, area, band, cell, number, span)
 
 ROWS, FIRST = 12, 5                                      # of the list
 LAST = FIRST + ROWS - 1
@@ -112,13 +112,13 @@ def _lists(page: Page) -> dict[str, Column]:
 def _yellow(page: Page) -> None:
     clear = "from the list, or clear the cell."
     for i in range(ROWS):
-        r, n = FIRST + i, i + 1
+        r, n, color = FIRST + i, i + 1, INPUT_2 if i % 2 else INPUT
         player, stat, mine = EXAMPLES[i] if i < len(EXAMPLES) else (None, None, None)
-        page.pick(f"nbp_player{n}", r, 2, player, "=nba_players", TYPE_A_NAME)
-        page.pick(f"nbp_stat{n}", r, 3, stat, "=nbp_stats", "Pick a statistic from the list.")
-        page.pick(f"nbp_number{n}", r, 4, mine, message="Type a number, such as 60 or 7.5.")
-        page.pick(f"nbp_opponent{n}", r, 5, None, "=t_label", "Pick a team " + clear)
-        page.pick(f"nbp_place{n}", r, 6, None, ["Home", "Away"], "Pick Home or Away, or clear the cell.")
+        page.pick(f"nbp_player{n}", r, 2, player, "=nba_players", TYPE_A_NAME, color=color)
+        page.pick(f"nbp_stat{n}", r, 3, stat, "=nbp_stats", "Pick a statistic from the list.", color=color)
+        page.pick(f"nbp_number{n}", r, 4, mine, message="Type a number, such as 60 or 7.5.", color=color)
+        page.pick(f"nbp_opponent{n}", r, 5, None, "=t_label", "Pick a team " + clear, color=color)
+        page.pick(f"nbp_place{n}", r, 6, None, ["Home", "Away"], "Pick Home or Away, or clear the cell.", color=color)
     page.pick("nbp_row", CARD, 3, 1, list(range(1, ROWS + 1)), f"Pick a row from 1 to {ROWS}.")
 
 
@@ -362,18 +362,18 @@ def _detail(page: Page, row: int, of: dict) -> int:
     at = lambda venue: f'{game("venue")},"{venue}"'
     place = lambda venue, text: f'=IF(nbp_cwhere="{venue}","► ","")&"{text}"'
     season = lambda back, text: f'=IF(has_data,g_cur-{back}&", all games","{text}")'
-    lines = [                                            # (label, formulas, 2 a total, 1 a part of one, 0 neither, last of its group)
-        (season(0, "This season, all games"), count(now), 2, False), ("Last 10", lately(10), 1, False), ("Last 5", lately(5), 1, False), ("Last 3", lately(3), 1, True),
-        (place("Home", "At home"), count(f"{now},{at('Home')}"), 1, False), (place("Away", "Away"), count(f"{now},{at('Away')}"), 1, False),
-        (place("Neutral", "At a neutral site"), count(f"{now},{at('Neutral')}"), 1, True),
-        ('="Against "&nbp_cagainst&", all games"', count(met, 'nbp_co=""'), 2, False), ('=IF(has_data,g_cur&"","This season")', count(f"{met},{now}", 'nbp_co=""'), 1, False),
-        ("Earlier seasons", count(f'{met},{game("season")},"<"&g_cur', 'nbp_co=""'), 1, False), (place("Home", "At home"), count(f"{met},{at('Home')}", 'nbp_co=""'), 1, False),
-        (place("Away", "Away"), count(f"{met},{at('Away')}", 'nbp_co=""'), 1, True),
-        (season(1, "Last season"), count(f'{game("season")},g_cur-1'), 0, False), (season(2, "The season before"), count(f'{game("season")},g_cur-2'), 0, True)]
+    lines = [                                            # (label, formulas, 2 a total, 1 a part of one, 0 neither)
+        (season(0, "This season, all games"), count(now), 2), ("Last 10", lately(10), 1), ("Last 5", lately(5), 1), ("Last 3", lately(3), 1),
+        (place("Home", "At home"), count(f"{now},{at('Home')}"), 1), (place("Away", "Away"), count(f"{now},{at('Away')}"), 1),
+        (place("Neutral", "At a neutral site"), count(f"{now},{at('Neutral')}"), 1),
+        ('="Against "&nbp_cagainst&", all games"', count(met, 'nbp_co=""'), 2), ('=IF(has_data,g_cur&"","This season")', count(f"{met},{now}", 'nbp_co=""'), 1),
+        ("Earlier seasons", count(f'{met},{game("season")},"<"&g_cur', 'nbp_co=""'), 1), (place("Home", "At home"), count(f"{met},{at('Home')}", 'nbp_co=""'), 1),
+        (place("Away", "Away"), count(f"{met},{at('Away')}", 'nbp_co=""'), 1),
+        (season(1, "Last season"), count(f'{game("season")},g_cur-1'), 0), (season(2, "The season before"), count(f'{game("season")},g_cur-2'), 0)]
     first = row + 1
-    for i, (label, formulas, kind, end) in enumerate(lines):
+    for i, (label, formulas, kind) in enumerate(lines):
         r, total = first + i, kind == 2
-        look = {**band(i, "group" if total or end else ""), **({"bg_color": GROUP, "bold": True} if total else {})}
+        look = {**band(i), **({"bg_color": GROUP, "bold": True} if total else {})}
         center = {**look, "align": "center"}
         games, average, hits = (cell(r, c) for c in (3, 4, HITS))
         page.write(r, 1, label, page.fmt(**look, indent=int(kind == 1)), 2)

@@ -26,6 +26,7 @@ from xml.sax.saxutils import escape, quoteattr
 from . import one_tables as tables
 from . import refresh_workbook as rw
 from . import palette, tab_names
+from . import rows as ruled
 from .config import Config, load_config
 from .export_xlsx import NS_MAIN, NS_REL, PROJECT, XML_DECL, ExportError, col_letter
 from .matchup import LEAGUE_NAME
@@ -235,7 +236,7 @@ INK = "FF1B1B1B"                                         # on the tabs with the 
 PAGE, CARD, ALT, SECTION, SECTION_TEXT, HEAD, TEXT, QUIET, GRID, INPUT, LINK = map(palette.argb, (
     palette.PAGE, palette.CARD, palette.ALT, palette.SECTION, palette.SECTION_TEXT, palette.HEAD, palette.TEXT, palette.QUIET, palette.GRID, palette.INPUT, palette.LINK))
 LAST_COLUMN = 16384
-_LINE = ("thin", GRID)
+_LINE = ruled.ROW_LINE
 _BOX = {s: ("thin", palette.argb(palette.INPUT_EDGE)) for s in ("left", "right", "top", "bottom")}
 _NOTE_BOX = {s: ("thin", GRID) for s in ("left", "right", "top", "bottom")}
 
@@ -249,6 +250,7 @@ class Styles:
         self.borders = ["<border><left/><right/><top/><bottom/><diagonal/></border>"]
         self.formats: dict[str, int] = {}
         self.xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>']
+        self._changed: dict[tuple, int] = {}
         self.extra_dxfs: list[str] = []                                      # conditional formats of one_screens.py, after DXFS
 
     @staticmethod
@@ -262,19 +264,42 @@ class Styles:
             items.append(item)
         return items.index(item)
 
+    def _fill(self, fill: str | None) -> int:
+        return 0 if fill is None else self._index(
+            self.fills, f'<fill><patternFill patternType="solid"><fgColor rgb="{fill}"/><bgColor indexed="64"/></patternFill></fill>')
+
+    def _border(self, sides: dict[str, tuple[str, str]]) -> int:
+        return self._index(self.borders, "<border>" + "".join(
+            f'<{s} style="{sides[s][0]}"><color rgb="{sides[s][1]}"/></{s}>' if s in sides else f"<{s}/>"
+            for s in ("left", "right", "top", "bottom")) + "<diagonal/></border>")
+
     def __call__(self, size=11, color=INK, bold=False, italic=False, underline=False, fill=None, border=None, h=None, v="center",
                  wrap=False, indent=0, fmt=None) -> int:
         font = self._index(self.fonts, self._font(size, color, bold, italic, underline))
-        fill_id = 0 if fill is None else self._index(
-            self.fills, f'<fill><patternFill patternType="solid"><fgColor rgb="{fill}"/><bgColor indexed="64"/></patternFill></fill>')
-        sides = border or {}
-        border_id = self._index(self.borders, "<border>" + "".join(
-            f'<{s} style="{sides[s][0]}"><color rgb="{sides[s][1]}"/></{s}>' if s in sides else f"<{s}/>"
-            for s in ("left", "right", "top", "bottom")) + "<diagonal/></border>")
+        fill_id, border_id = self._fill(fill), self._border(border or {})
         fmt_id = 0 if fmt is None else 3 if fmt == "#,##0" else self.formats.setdefault(fmt, 164 + len(self.formats))
         align = (f' horizontal="{h}"' if h else "") + f' vertical="{v}"' + ' wrapText="1"' * wrap + (f' indent="{indent}"' if indent else "")
         return self._index(self.xfs, f'<xf numFmtId="{fmt_id}" fontId="{font}" fillId="{fill_id}" borderId="{border_id}" xfId="0" applyNumberFormat="1" '
                                      f'applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment{align}/></xf>')
+
+    def _part(self, index: int, what: str) -> int:
+        return int(re.search(rf'{what}Id="(\d+)"', self.xfs[index])[1])
+
+    def fill_of(self, index: int) -> str | None:
+        """The color behind a style."""
+        found = re.search(r'<fgColor rgb="(\w+)"', self.fills[self._part(index, "fill")])
+        return found and found[1]
+
+    def sides_of(self, index: int) -> dict[str, tuple[str, str]]:
+        """Its lines, as ``border`` takes them."""
+        return {s: (style, color) for s, style, color in re.findall(r'<(\w+) style="(\w+)"><color rgb="(\w+)"/>', self.borders[self._part(index, "border")])}
+
+    def changed(self, index: int, fill: str | None, border: dict[str, tuple[str, str]]) -> int:
+        """The same style with another fill and other lines."""
+        key = index, fill, tuple(sorted(border.items()))
+        if key not in self._changed:
+            self._changed[key] = self._index(self.xfs, re.sub(r'fillId="\d+" borderId="\d+"', f'fillId="{self._fill(fill)}" borderId="{self._border(border)}"', self.xfs[index]))
+        return self._changed[key]
 
     def xml(self) -> str:
         formats = "".join(f"<numFmt numFmtId=\"{i}\" formatCode={quoteattr(f)}/>" for f, i in self.formats.items())
@@ -289,8 +314,9 @@ class Styles:
                 f'<dxfs count="{len(DXFS) + len(self.extra_dxfs)}">{dxfs}</dxfs></styleSheet>')
 
 
-DXFS = [(palette.argb(palette.BAD_TEXT), palette.argb(palette.BAD)), (palette.argb(palette.ASKS), None), (palette.argb(palette.BAD_TEXT), None)]     # not OK; bar that asks for something; changed
-BAD, BAR_ASKS, CHANGED = 0, 1, 2
+DXFS = [(palette.argb(palette.BAD_TEXT), palette.argb(palette.BAD)), (palette.argb(palette.ASKS), None), (palette.argb(palette.BAD_TEXT), None),
+        (palette.argb(palette.BAD_TEXT), palette.argb(palette.BAD_2))]                                # not OK; bar that asks for something; changed; not OK on every second row
+BAD, BAR_ASKS, CHANGED, BAD_2 = 0, 1, 2, 3
 
 
 class Title(str):
@@ -395,6 +421,7 @@ class Looks:
     """The styles that all designed tabs share, in the colors of palette.py."""
 
     def __init__(self, st: Styles) -> None:
+        self.st = st
         bottom = {"bottom": _LINE}
         self.page = st(11, TEXT, fill=PAGE)
         self.title = st(16, SECTION_TEXT, bold=True, fill=SECTION, h="left", indent=1, wrap=True)
@@ -424,7 +451,7 @@ class Looks:
         self.limit = st(11, TEXT, fill=CARD, border=bottom, h="center", fmt='"< "0" days"')
         self.back = st(10, LINK, underline=True, fill=PAGE, h="left", indent=1)
         self.ok = st(10, palette.argb(palette.GOOD_TEXT), bold=True, fill=palette.argb(palette.GOOD), border=bottom, h="center")
-        self.help = st(10, QUIET, fill=CARD, border=bottom, h="left", wrap=True)
+        self.help = st(10, QUIET, fill=CARD, border=bottom, h="left", wrap=True, indent=1)
         self.number = st(11, TEXT, bold=True, fill=CARD, border=bottom, h="center")
         self.date = st(11, INK, fmt="yyyy-mm-dd")
 
@@ -570,6 +597,14 @@ def my_scoring(strings: rw.Strings, looks: Looks, lines: list[Line], tabs: list[
             s.put(f"{a}{r}", v, looks.page)
         s.put(f"O{r}", F(f'IF(Rules_Choice="{OWN_CHOICE}",IF(P{r}=1,0,D{r}),E{r})', x.league), looks.page)
         s.put(f"P{r}", F(f"IF(ISNUMBER(D{r}),IF(AND(D{r}>=-{MAX_POINTS},D{r}<={MAX_POINTS}),0,1),1)", 0), looks.page)
+    boxes = []                                                               # runs of rules between the headings
+    for r, x in enumerate(rows, first):
+        if isinstance(x, str):
+            boxes.append([r + 1, r])
+        else:
+            boxes[-1][1] = r
+    sections = [ruled.Table(a, a, b, "B:I", "EG", ruled.every_second(a, b)) for a, b in boxes]
+    ruled.draw(s, looks.st, ruled.Table(7, 7, 10, "B:I", "C", ruled.every_second(7, 10)), ruled.Table(HEAD_ROW, HEAD_ROW + 1, HEAD_ROW, "B:I", "EG"), *sections)
     s.put(f"B{last + 2}", "League rules = the ESPN league this workbook was made for. They are not ESPN's default: here, for example, a rushing or receiving first down is worth 1 point.", looks.hint)
     s.put(f"B{last + 3}", "Data: nflverse (github.com/nflverse), CC BY 4.0, modified: scored with the rules on this tab.", looks.hint)
 
@@ -628,12 +663,6 @@ def my_scoring(strings: rw.Strings, looks: Looks, lines: list[Line], tabs: list[
     s.span("B", "U", 2, F("Rules_Line1&CHAR(10)&Rules_Line2", "\n".join(league_line)), looks.bar)
 
     s.conditions = [(f"B2:U2", "Rules_State<4", BAR_ASKS), (f"D{first}:D{last}", f"$P{first}=1", BAD), (f"F{first}:F{last}", f'$F{first}<>""', CHANGED)]
-    boxes = []                                                               # runs of yellow boxes between the headings
-    for r, x in enumerate(rows, first):
-        if isinstance(x, str):
-            boxes.append([r + 1, r])
-        else:
-            boxes[-1][1] = r
     s.validations = [
         f'<dataValidation type="list" allowBlank="0" showErrorMessage="1" errorTitle="Not in the list" error="Choose a value from the list." sqref="B4"><formula1>"{LEAGUE_CHOICE},{OWN_CHOICE}"</formula1></dataValidation>',
         '<dataValidation type="decimal" operator="between" allowBlank="0" showErrorMessage="1" errorTitle="My rule" error="Type a number from -100 to 100, for example 0.5. Type 0 if the rule should not count." '
@@ -722,7 +751,9 @@ def checks(strings: rw.Strings, looks: Looks, data: dict[str, list[list]], tabs:
         s.span("H", "I", r, F(todo.text.format(r=r), todo.value) if isinstance(todo, F) else todo, looks.help)
         s.heights[r] = 76 if len(help_text) > 130 else 46 if isinstance(todo, F) or len(help_text) > 70 else 31
     last = first + len(rows) - 1
-    s.conditions = [("B2:N2", f'COUNTIF($B${first}:$B${last},"OK")<{len(rows)}', BAR_ASKS), (f"B{first}:B{last}", f'$B{first}<>"OK"', BAD)]
+    s.conditions = [("B2:N2", f'COUNTIF($B${first}:$B${last},"OK")<{len(rows)}', BAR_ASKS),
+                    (f"B{first}:B{last}", f'AND($B{first}<>"OK",MOD(ROW(),2)={(first + 1) % 2})', BAD_2), (f"B{first}:B{last}", f'$B{first}<>"OK"', BAD)]
+    ruled.draw(s, looks.st, ruled.Table(4, first, last, "B:I", "CFH", ruled.every_second(first, last)))
     bar = lambda ok: ("All checks are OK" if ok else 'Look at the rows marked "LOOK"') + "\nFor the person who refreshes this workbook"
     s.span("B", "N", 2, F(f'IF(COUNTIF(B{first}:B{last},"OK")={len(rows)},"All checks are OK","Look at the rows marked ""LOOK""")&CHAR(10)&"For the person who refreshes this workbook"',
                           bar(all(results))), looks.bar)
@@ -748,6 +779,7 @@ def checks(strings: rw.Strings, looks: Looks, data: dict[str, list[list]], tabs:
             s.put(f"B{r + k}", k, looks.number)
             s.span("C", "I", r + k, text, looks.text)
             s.heights[r + k] = 15.75
+        ruled.draw(s, looks.st, ruled.Table(r + 1, r + 1, r + len(items), "B:I", "C", ruled.every_second(r + 1, r + len(items))))
         r += len(items) + 2
     return s.xml(selected=False, active="B3")
 

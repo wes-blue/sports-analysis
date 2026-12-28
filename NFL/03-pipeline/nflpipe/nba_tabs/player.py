@@ -24,11 +24,11 @@ def _ratio(label: str, a: str, d1: str, d2: str = "", factor: int = 1) -> tuple:
 _FUMBLES, _POINTS = _sum("Fum. lost", "fumbles_lost_total", less=True), _sum("FPTS", "fantasy_points")
 _RUN = [_sum("Carries", "carries"), _sum("Rush yds", "rushing_yards"), _sum("Rush TD", "rushing_tds")]
 _CATCH = [_sum("Targets", "targets"), _sum("Catches", "receptions"), _sum("Rec yds", "receiving_yards"), _sum("Rec TD", "receiving_tds")]
-_BOTH = [_sum("Touches", "carries", "receptions"), _sum("Yards", "rushing_yards", "receiving_yards"), _sum("TD", "rushing_tds", "receiving_tds"), _FUMBLES]
+_BOTH = [_sum("Touches", "carries", "receptions"), _sum("Total yds", "rushing_yards", "receiving_yards"), _sum("Total TD", "rushing_tds", "receiving_tds"), _FUMBLES]
 _CATCH_SHARE, _PER_CARRY = _ratio("Catch%", "receptions", "targets", factor=100), _ratio("Yds/carry", "rushing_yards", "carries")
 COLUMNS = {
     "QB": [_sum("Comp.", "completions"), _sum("Attempts", "attempts"), _sum("Pass yds", "passing_yards"), _sum("Pass TD", "passing_tds"), _sum("INT", "passing_interceptions", less=True), *_RUN,
-           _sum("Yards", "passing_yards", "rushing_yards"), _sum("TD", "passing_tds", "rushing_tds"), _FUMBLES,
+           _sum("Total yds", "passing_yards", "rushing_yards"), _sum("Total TD", "passing_tds", "rushing_tds"), _FUMBLES,
            _ratio("Comp%", "completions", "attempts", factor=100), _ratio("Yds/att", "passing_yards", "attempts"), _PER_CARRY, _POINTS],
     "RB": [*_RUN, *_CATCH, *_BOTH, _PER_CARRY, _CATCH_SHARE, _ratio("Yds/catch", "receiving_yards", "receptions"), _POINTS],
     "WR": [*_CATCH, *_RUN, *_BOTH, _CATCH_SHARE, _ratio("Yds/catch", "receiving_yards", "receptions"), _ratio("Yds/target", "receiving_yards", "targets"), _POINTS],
@@ -214,7 +214,7 @@ def _marks(page: Page, where: tuple[int, int, int, int], base: int, games: bool 
 def _form(page: Page, stats: dict[str, Column], games: dict[str, Column]) -> None:
     """The latest season: all games, then the latest ones, home and away, and by days of rest."""
     _heading(page, FORM, '=IF(nby_ok,nby_s&" season, per game","This season, per game")', stats)
-    ends = {"all": "group", "last3": "group", "Away": "group", SPLITS[-1][0]: "table"}
+    ends = {SPLITS[-1][0]: "table"}
     for i, (split, label) in enumerate(SPLITS):
         r, end, look = FORM + 1 + i, ends.get(split, ""), {"bg_color": GROUP, "bold": True} if i == 0 else {}
         flag, n = games["in " + split].area, cell(r, 2, col_abs=True)
@@ -243,8 +243,8 @@ def _opponent(page: Page, stats: dict[str, Column]) -> None:
     page.value("nby_og", "=IF(nby_or=0,0,INDEX(DefenseRanks[games],nby_or))", "Its games in the regular season")
     x, cells = f"${at.letter}{{r}}", "DefenseRanks[[season]:[built_utc]]"
     for c, text in enumerate(("Allows per game", "League average", "Rank (1 = allows most)")):
-        page.write(row + 1 + c, 1, text, _look(page, c, 1, ("", "group", "table")[c]))
-        page.write(row + 1 + c, 2, '=IF(nby_og=0,"",nby_og)' if c == 0 else None, _look(page, c, 2, ("", "group", "table")[c]))
+        page.write(row + 1 + c, 1, text, _look(page, c, 1, ("", "", "table")[c]))
+        page.write(row + 1 + c, 2, '=IF(nby_og=0,"",nby_og)' if c == 0 else None, _look(page, c, 2, ("", "", "table")[c]))
     for j in STATS:
         part = lambda p: stats[p + "_rank"].at(3 + j)
 
@@ -261,7 +261,7 @@ def _opponent(page: Page, stats: dict[str, Column]) -> None:
         v = page.column(f"Statistic {j + 1}: allowed per game", [f"={allowed(x, 0)}" for _ in teams])
         c = FIRST + j
         page.write(row + 1, c, f"={v.pick('nby_on')}", _look(page, 0, c))
-        page.write(row + 2, c, f"={allowed('nby_or', 1)}", _look(page, 1, c, "group"))
+        page.write(row + 2, c, f"={allowed('nby_or', 1)}", _look(page, 1, c))
         page.write(row + 3, c, f'=IF({cell(row + 1, c)}="","",COUNTIF({v.area},">"&{cell(row + 1, c)})+1)', _look(page, 2, c, "table", num_format="0_)"))
     less = cell(LESS_ROW, FIRST, row_abs=True)
     page.few((row + 1, 2, row + 1, LAST), f"=AND(ISNUMBER({cell(row + 1, 2)}),nby_og<{FEW})")
@@ -286,7 +286,7 @@ def _seasons(page: Page, stats: dict[str, Column]) -> None:
     t = f"${top.letter}{{r}}"
     team = page.column("Team", [f'=IF({g}=0,"",INDEX(PlayerGames[team],{t})&IF(COUNTIFS({where},{_rows("team")},INDEX(PlayerGames[team],{t}))<{g}," (2+ teams)",""))' for _ in n])
     for i in n:
-        r, end = row + 1 + i, "group" if i == 0 else "table" if i == SEASONS - 1 else ""
+        r, end = row + 1 + i, "table" if i == SEASONS - 1 else ""
         page.write(r, 1, f'={year.at(3 + i)}&IF({count.at(3 + i)}=0,"","  "&{team.at(3 + i)})', _look(page, i, 1, end))
         page.write(r, 2, f'=IF({count.at(3 + i)}=0,"",{count.at(3 + i)})', _look(page, i, 2, end))
     for j in STATS:
@@ -295,7 +295,7 @@ def _seasons(page: Page, stats: dict[str, Column]) -> None:
         a = page.column(f"Statistic {j + 1}: to add up", [f"=IF(OR({g}=0,{stats['a_game'].at(3 + j)}=0),0,{above})" for _ in n])
         b = page.column("Divide by", [f"=IF(OR({g}=0,{stats['a_game'].at(3 + j)}=0),0,IF({ratio},{below},{g}))" for _ in n])
         for i in n:
-            end = "group" if i == 0 else "table" if i == SEASONS - 1 else ""
+            end = "table" if i == SEASONS - 1 else ""
             page.write(row + 1 + i, FIRST + j, f'=IF({b.at(3 + i)}=0,"",ROUND({stats["factor"].at(3 + j)}*{a.at(3 + i)}/{b.at(3 + i)},9))', _look(page, i, FIRST + j, end))
     n_games = cell(row + 1, 2, col_abs=True)
     page.few((row + 1, 2, row + SEASONS, LAST), f"=AND(ISNUMBER({cell(row + 1, 2)}),{n_games}<{FEW})")
@@ -340,7 +340,7 @@ def _games(page: Page, stats: dict[str, Column], games: dict[str, Column]) -> No
         return f'{at("season", i)}&" "&{text}&", "&{_day(at("day", i), False)}'
     page.value("nby_when", f'=IF(nby_games=0,"",{when(0)})', "The latest game")
     for i in range(SHOWN):
-        r, end = row + 1 + i, "table" if i == SHOWN - 1 else "group" if i % 5 == 4 else ""
+        r, end = row + 1 + i, "table" if i == SHOWN - 1 else ""
         there = f'{at("row", i)}=""'
         page.write(r, 1, f'=IF({there},"",{when(i)}&IF({at("venue", i)}="Home","  vs ",IF({at("venue", i)}="Away","  at ","  neutral, "))&{at("opponent", i)})', _look(page, i, 1, end))
         page.write(r, 2, f"={at('result', i)}", _look(page, i, 2, end, align="center", num_format="General"))

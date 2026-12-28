@@ -101,7 +101,7 @@ def test_every_cell_is_readable_and_nothing_is_white(sheets, looks):
 
 def test_yellow_is_only_for_cells_to_fill_in(sheets, looks):
     cells, conditions = looks
-    yellow, edge = palette.INPUT[1:], palette.INPUT_EDGE[1:]
+    yellow, edge = {palette.INPUT[1:], palette.INPUT_2[1:]}, palette.INPUT_EDGE[1:]
     for tab in tab_names.ORDER:
         merged = set()
         for a, r, b in re.findall(r'<mergeCell ref="([A-Z]+)(\d+):([A-Z]+)', sheets[tab]):
@@ -109,9 +109,9 @@ def test_yellow_is_only_for_cells_to_fill_in(sheets, looks):
                 merged |= {(int(r), c) for c in range(LETTERS[a], LETTERS[b] + 1)}
         for at, s in cells_of(sheets[tab]).items():
             if "<sheetProtection" in sheets[tab]:        # My Scoring is open as a whole
-                assert (cells[s]["fill"] == yellow) == (cells[s]["open"] or at in merged), (tab, at)
-            assert cells[s]["fill"] != yellow or cells[s]["lines"] == {edge}, (tab, at)
-    assert not [x for x in conditions if x["fill"] == yellow]
+                assert (cells[s]["fill"] in yellow) == (cells[s]["open"] or at in merged), (tab, at)
+            assert cells[s]["fill"] not in yellow or cells[s]["lines"] == {edge}, (tab, at)
+    assert not [x for x in conditions if x["fill"] in yellow]
 
 
 def test_the_tabs_with_the_tables_keep_their_look(sheets, looks):

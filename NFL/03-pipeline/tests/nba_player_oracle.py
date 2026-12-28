@@ -13,10 +13,10 @@ POSITION = {"QB": ("Quarterback", "quarterbacks"), "RB": ("Running back", "runni
 ROUND = {"WC": "Wild card", "DIV": "Divisional", "CON": "Conf. final", "SB": "Super Bowl"}
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 LETTERS = "DEFGHIJKLMNOPQR"
-RECEIVER = "Targets,Catches,Rec yds,Rec TD,Carries,Rush yds,Rush TD,Touches,Yards,TD,Fum. lost,Catch%,Yds/catch,Yds/target,FPTS"
+RECEIVER = "Targets,Catches,Rec yds,Rec TD,Carries,Rush yds,Rush TD,Touches,Total yds,Total TD,Fum. lost,Catch%,Yds/catch,Yds/target,FPTS"
 LABELS = {
-    "QB": "Comp.,Attempts,Pass yds,Pass TD,INT,Carries,Rush yds,Rush TD,Yards,TD,Fum. lost,Comp%,Yds/att,Yds/carry,FPTS", "WR": RECEIVER, "TE": RECEIVER,
-    "RB": "Carries,Rush yds,Rush TD,Targets,Catches,Rec yds,Rec TD,Touches,Yards,TD,Fum. lost,Yds/carry,Catch%,Yds/catch,FPTS",
+    "QB": "Comp.,Attempts,Pass yds,Pass TD,INT,Carries,Rush yds,Rush TD,Total yds,Total TD,Fum. lost,Comp%,Yds/att,Yds/carry,FPTS", "WR": RECEIVER, "TE": RECEIVER,
+    "RB": "Carries,Rush yds,Rush TD,Targets,Catches,Rec yds,Rec TD,Touches,Total yds,Total TD,Fum. lost,Yds/carry,Catch%,Yds/catch,FPTS",
     "K": "FG made,FG tried,FG missed,XP made,XP tried,XP missed,,,Points,,,FG%,XP%,,FPTS", "DST": "Sacks,INT,Fum. rec.,Takeaways,Pts allow.,Yds allow.,,,,,,,,,FPTS"}
 
 
@@ -31,8 +31,8 @@ def total(g: dict, label: str, position: str) -> tuple[float, float | None]:
         return g[simple[label]] or 0, None
     match label:
         case "Touches": return g["carries"] + g["receptions"], None
-        case "Yards": return g["rushing_yards"] + g["passing_yards" if passer else "receiving_yards"], None
-        case "TD": return g["rushing_tds"] + g["passing_tds" if passer else "receiving_tds"], None
+        case "Total yds": return g["rushing_yards"] + g["passing_yards" if passer else "receiving_yards"], None
+        case "Total TD": return g["rushing_tds"] + g["passing_tds" if passer else "receiving_tds"], None
         case "FG tried": return g["fg_made"] + g["fg_missed"], None
         case "XP tried": return g["pat_made"] + g["pat_missed"], None
         case "Points": return 3 * g["fg_made"] + g["pat_made"], None

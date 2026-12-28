@@ -183,7 +183,7 @@ def test_equal_teams_have_equal_ranks(world):
         position = truth.games[name][0]["position"]
         seen, game, team = world.see("today", player=name), truth.next_game(name), truth.games[name][0]["team"]
         foe = game["home"] if game["away"] == team else game["away"]
-        for label, one, two in (("TD", "rushing_tds", "passing_tds" if position == "QB" else "receiving_tds"), ("Yards", "rushing_yards", "passing_yards" if position == "QB" else "receiving_yards")):
+        for label, one, two in (("Total TD", "rushing_tds", "passing_tds" if position == "QB" else "receiving_tds"), ("Total yds", "rushing_yards", "passing_yards" if position == "QB" else "receiving_yards")):
             per = {t: Fraction(of(r, one) + of(r, two), r["games"]) for t, r in truth.defense[position].items()}
             assert seen[LETTERS[LABELS[position].split(",").index(label)] + "22"] == 1 + sum(v > per[foe] for v in per.values()), (name, label)
             ties += sum(v == per[foe] for v in per.values()) > 1

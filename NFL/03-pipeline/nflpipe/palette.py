@@ -11,10 +11,12 @@ SECTION, SECTION_TEXT = "#3B4A5E", "#FFFFFF"             # titles and headings o
 HEAD, HEAD_TEXT = "#C3CEDB", "#1F2A37"                   # headings of columns
 TEXT, QUIET, GRID = "#1F2A37", "#465363", "#B3C0CE"      # numbers and words; notes; lines
 INPUT, INPUT_TEXT, INPUT_EDGE = "#FFE9A3", "#1F2A37", "#8A6A00"              # only cells to fill in
+INPUT_2 = "#F5D67A"                                      # the same on a highlighted row, and for every second box of a stack
 AWAY, AWAY_TEXT, AWAY_TINT = "#1F5A8C", "#FFFFFF", "#CDE1F5"                 # the away team, always on the left
 HOME, HOME_TEXT, HOME_TINT = "#85501A", "#FFFFFF", "#F0DFC6"                 # the home team, always on the right
-GOOD, GOOD_TEXT = "#BCE6D6", "#0B4A3A"                   # always with a sign or a word
+GOOD, GOOD_TEXT = "#BCE7D5", "#0B4A3A"                   # always with a sign or a word
 BAD, BAD_TEXT = "#EBAFA9", "#6B1420"
+GOOD_2, BAD_2 = "#9AD6BC", "#DE948D"                     # the results on every second row of Checks
 NEUTRAL, NEUTRAL_TEXT = "#DCE1E7", "#3A4552"             # over and under; a box that is not used
 FEW = "#6B4A00"                                          # few games
 LINK = "#0B4A8F"
@@ -22,10 +24,19 @@ ASKS = "#FFE9A3"                                         # text of a dark bar th
 SOFT = "#8FB3D6"                                         # columns of a chart, with dark numbers in them
 THIRD = "#1F6B4E"                                        # the third line of a chart; the first two have the colors of the teams
 
+# Rows and lines of tables (rows.py): a thin light line below every row, a bold one between groups of columns, and what a color becomes
+# on a highlighted row. LIGHT: every second row of a list. STRONG: single rows. CLEAR: every second row of the wide tables.
+ROW_LINE, COLUMN_LINE = "#A3B1C1", SECTION
+LIGHT = {CARD: "#D7E0EA", AWAY_TINT: "#BBD5EF", HOME_TINT: "#E6CDA8", INPUT: INPUT_2, GOOD: GOOD_2}
+STRONG = {CARD: "#C3CFDC", AWAY_TINT: "#A6C6E8", HOME_TINT: "#DFC398", INPUT: INPUT_2}
+CLEAR = "#CBD7E4"
+
 PAIRS = {                                                # text: what it stands on
-    TEXT: (PAGE, CARD, ALT, HEAD, INPUT, AWAY_TINT, HOME_TINT, NEUTRAL, SOFT), QUIET: (PAGE, CARD, ALT, AWAY_TINT, HOME_TINT, NEUTRAL),
-    SECTION_TEXT: (SECTION, AWAY, HOME), ASKS: (SECTION,), GOOD_TEXT: (GOOD,), BAD_TEXT: (BAD, PAGE, CARD), NEUTRAL_TEXT: (NEUTRAL,),
-    FEW: (PAGE, CARD, ALT, AWAY_TINT, HOME_TINT, NEUTRAL), LINK: (PAGE, CARD, ALT), AWAY: (PAGE, CARD, ALT, AWAY_TINT), HOME: (PAGE, CARD, ALT, HOME_TINT), THIRD: (PAGE, CARD, ALT)}
+    TEXT: (PAGE, CARD, ALT, HEAD, INPUT, INPUT_2, AWAY_TINT, HOME_TINT, NEUTRAL, SOFT, CLEAR, *LIGHT.values(), *STRONG.values()),
+    QUIET: (PAGE, CARD, ALT, AWAY_TINT, HOME_TINT, NEUTRAL, CLEAR, LIGHT[CARD], LIGHT[AWAY_TINT], LIGHT[HOME_TINT], STRONG[CARD]),
+    SECTION_TEXT: (SECTION, AWAY, HOME), ASKS: (SECTION,), GOOD_TEXT: (GOOD, GOOD_2), BAD_TEXT: (BAD, BAD_2, PAGE, CARD, CLEAR, LIGHT[CARD], STRONG[CARD]), NEUTRAL_TEXT: (NEUTRAL,),
+    FEW: (PAGE, CARD, ALT, AWAY_TINT, HOME_TINT, NEUTRAL, LIGHT[CARD], LIGHT[AWAY_TINT], LIGHT[HOME_TINT], STRONG[CARD], STRONG[AWAY_TINT], STRONG[HOME_TINT]),
+    LINK: (PAGE, CARD, ALT), AWAY: (PAGE, CARD, ALT, AWAY_TINT, LIGHT[CARD]), HOME: (PAGE, CARD, ALT, HOME_TINT, LIGHT[CARD]), THIRD: (PAGE, CARD, ALT, LIGHT[CARD])}
 
 
 def argb(color: str) -> str:
