@@ -1,13 +1,13 @@
 "use strict";
 // Runs the workbook's Power Query texts without Excel, to test their logic: node evaluate.js FOLDER
-// FOLDER/job.json holds the queries to run, the folder with the published files, the cells of the Start sheet and the time.
+// FOLDER/job.json holds the queries to run, the folders with the published files and the settings, the named cells and the time.
 // This is a small, strict stand-in for the functions the queries use, written from Microsoft's M documentation. It is
 // not Microsoft's engine: only Refresh All in Excel proves that the workbook loads. An unknown name, a wrong number of
 // arguments, or anything the documentation leaves open is an error. A table is held as a list of values per column.
 const fs = require("node:fs"), path = require("node:path");
 const PQP = require("@microsoft/powerquery-parser");
 const folder = process.argv[2], job = JSON.parse(fs.readFileSync(path.join(folder, "job.json"), "utf8"));
-const SITE = "https://raw.githubusercontent.com", OWN = "wes-blue/sports-analysis/main/NBA/20-Projects/nba-pipeline/data/";
+const SITE = "https://raw.githubusercontent.com", OWN = "wes-blue/sports-analysis/main/NBA/20-Projects/nba-pipeline/";
 const err = m => { throw new Error(m); };
 const isL = Array.isArray, isT = v => v?.k === "table", isR = v => v?.k === "record";
 const kind = v => v === null ? "null" : isL(v) ? "list" : typeof v === "object" ? v.k : { string: "text", boolean: "logical" }[typeof v] ?? typeof v;
@@ -60,15 +60,15 @@ const FUNCTIONS = {
   "#duration": [4, () => ({ k: "duration" })],
   "Web.Contents": [2, (site, o) => {
     const file = get(o, "RelativePath");
-    site === SITE && file.startsWith(OWN) || err(`not the known site: ${site}/${file}`);
+    const [, part, name] = (site === SITE && file.startsWith(OWN) && /^(data|config)\/(.+)$/.exec(file.slice(OWN.length))) || err(`not the known site: ${site}/${file}`);
     need(get(o, "Timeout"), "duration", "Timeout");
-    read.push(file.slice(OWN.length));
-    return { k: "binary", text: fs.readFileSync(path.join(job.data, file.slice(OWN.length)), "utf8").replace(/^\uFEFF/, "") };
+    read.push(part === "data" ? name : `${part}/${name}`);
+    return { k: "binary", text: fs.readFileSync(path.join(job[part], name), "utf8").replace(/^\uFEFF/, "") };
   }],
   "Csv.Document": [2, (b, o) => {
     get(o, "Encoding") === 65001 && get(o, "Delimiter") === "," && get(o, "QuoteStyle") === "csv" || err("Csv.Document: options");
-    const rows = csv(need(b, "binary", "Csv.Document").text);
-    rows.every(r => r.length === rows[0].length) || err("Csv.Document: rows of different length");
+    const rows = csv(need(b, "binary", "Csv.Document").text), wide = rows[0].length;
+    rows.forEach(r => { r.length <= wide || err("Csv.Document: a row that is too long"); while (r.length < wide) r.push(null); });
     return table(rows[0].map((_, i) => `Column${i + 1}`), rows[0].map((_, i) => rows.map(r => r[i])));
   }],
   "Table.PromoteHeaders": [2, (t, o) => get(o, "PromoteAllScalars") === true ? table(t.cols.map(c => column(t, c)[0]), t.cols.map(c => column(t, c).slice(1))) : err("PromoteHeaders: options")],
@@ -89,6 +89,13 @@ const FUNCTIONS = {
     const keys = pairs(by).map(([n, order]) => [column(t, n), order]);
     return pick(t, places(t).sort((a, b) => { for (const [l, order] of keys) { const c = compare(l[a], l[b]); if (c) return order * c; } return 0; }));
   }],
+  "Table.Buffer": [1, t => need(t, "table", "Table.Buffer")],
+  "Table.ToRecords": [1, t => places(t).map(i => row(t, i))],
+  "Table.ToRows": [1, t => places(t).map(i => t.cols.map(c => force(t.data.get(c)[i])))],
+  "Table.FromRows": [2, (rows, names) => {
+    need(rows, "list", "Table.FromRows").every(r => need(r, "list", "Table.FromRows").length === names.length) || err("Table.FromRows: a row that does not fit the columns");
+    return table(names, names.map((_, i) => rows.map(r => r[i])));
+  }],
   "Table.Combine": [1, ts => {
     const cols = [...new Set(ts.flatMap(t => need(t, "table", "Combine").cols))];
     return table(cols, cols.map(c => [].concat(...ts.map(t => t.data.get(c) ?? Array(t.n).fill(null)))));
@@ -101,6 +108,12 @@ const FUNCTIONS = {
   "List.LastN": [2, (l, n) => { need(n, "number", "List.LastN"); return need(l, "list", "List.LastN").slice(Math.max(0, l.length - n)); }],
   "List.Count": [1, l => need(l, "list", "List.Count").length],
   "List.Buffer": [1, l => need(l, "list", "List.Buffer")],
+  "List.Positions": [1, l => need(l, "list", "List.Positions").map((_, i) => i)],
+  "List.PositionOf": [2, (l, v) => need(l, "list", "List.PositionOf").findIndex(x => eq(x, v))],
+  "List.Skip": [2, (l, n) => need(l, "list", "List.Skip").slice(need(n, "number", "List.Skip"))],
+  "List.Zip": [1, ls => Array.from({ length: Math.max(...need(ls, "list", "List.Zip").map(l => l.length)) }, (_, i) => ls.map(l => l[i] ?? null))],
+  // Leaves out blanks. Without any number the sum is blank.
+  "List.Sum": [1, l => { const n = need(l, "list", "List.Sum").filter(v => v !== null); return n.length ? n.reduce((a, v) => a + need(v, "number", "List.Sum"), 0) : null; }],
   "List.Accumulate": [3, (l, seed, f) => need(l, "list", "List.Accumulate").reduce((a, v) => f(a, v), seed)],
   "Record.FromList": [2, (l, names) => {
     l.length === names.length && new Set(names).size === names.length || err("Record.FromList: the names are not unique, or not as many as the values");
@@ -108,15 +121,19 @@ const FUNCTIONS = {
   }],
   "Record.FieldOrDefault": [2, (r, n) => need(r, "record", "FieldOrDefault").has(need(n, "text", "FieldOrDefault")) ? r.get(n) : null],
   "Number.From": [1, v => v === null || typeof v === "number" ? v : typeof v === "boolean" ? Number(v) : number(v)],
+  // Of two numbers as near, the even one. 15 digits, so that 2.675 is as near to 2.67 as to 2.68
+  "Number.Round": [2, (v, digits) => v === null ? null : toEven(Number((need(v, "number", "Number.Round") * 10 ** need(digits, "number", "Number.Round")).toPrecision(15))) / 10 ** digits],
+  "Text.Trim": [1, t => t === null ? null : need(t, "text", "Text.Trim").trim()],
+  "Text.Lower": [1, t => t === null ? null : need(t, "text", "Text.Lower").toLowerCase()],
   "Text.StartsWith": [2, (t, start) => t === null ? null : need(t, "text", "StartsWith").startsWith(need(start, "text", "StartsWith"))],
   "DateTimeZone.UtcNow": [0, () => ({ k: "datetimezone", ms: Date.parse(job.now), hours: 0 })],
   "DateTimeZone.SwitchZone": [2, (z, hours) => ({ k: "datetimezone", ms: need(z, "datetimezone", "SwitchZone").ms, hours: need(hours, "number", "SwitchZone") })],
   "DateTime.Date": [1, z => ({ k: "date", s: new Date(need(z, "datetimezone", "DateTime.Date").ms + 36e5 * z.hours).toISOString().slice(0, 10) })],
   "Date.ToText": [2, (d, format) => d === null ? null : format === "yyyy-MM-dd" ? need(d, "date", "Date.ToText").s : err("Date.ToText: format")],
-  // A cell written as {"error": "#N/A"} holds an error
+  // A cell written as {"error": "#N/A"} holds an error, and a list stands for cells below each other
   "Excel.CurrentWorkbook": [0, () => {
     const cell = v => v?.error ? { thunk: () => err(v.error) } : v;
-    return table(["Content", "Name"], [Object.values(job.cells).map(v => table(["Column1"], [[cell(v)]])), Object.keys(job.cells)]);
+    return table(["Content", "Name"], [Object.values(job.cells).map(v => table(["Column1"], [(isL(v) ? v : [v]).map(cell)])), Object.keys(job.cells)]);
   }],
 };
 const exactly = (n, f, name) => (...a) => a.length === n ? f(...a) : err(`${name}: ${a.length} arguments instead of ${n}`);
@@ -149,7 +166,10 @@ function ev(n, env) {
     case "ListExpression": return items(n.content).map(x => ev(x, env));
     case "RecordExpression": return record(new Map(items(n.content).map(p => [p.key.literal.replace(/^#"(.*)"$/, "$1"), { thunk: () => ev(p.value, env) }])));
     case "ErrorHandlingExpression": try { return ev(n.protectedExpression, env); } catch { return ev(n.handler.paired, env); }
-    case "UnaryExpression": return items(n.operators).every(o => o.constantKind === "-") && n.operators.elements.length === 1 ? -need(ev(n.typeExpression, env), "number", "-") : err("not supported: this sign");
+    case "UnaryExpression": {
+      const signs = items(n.operators).map(o => o.constantKind).join(" "), v = ev(n.typeExpression, env);
+      return signs === "-" ? -need(v, "number", "-") : signs === "not" ? (v === null ? null : !logical(v)) : err("not supported: this sign");
+    }
     case "TypePrimaryType": return typeName(n.paired);
     case "LogicalExpression": {
       const stop = { and: false, or: true }[n.operatorConstant.constantKind], a = logical(ev(n.left, env));
@@ -158,6 +178,7 @@ function ev(n, env) {
       return b === stop ? stop : a === null || b === null ? null : !stop;
     }
     case "EqualityExpression": return eq(ev(n.left, env), ev(n.right, env)) === (n.operatorConstant.constantKind === "=");
+    case "IsExpression": return kind(ev(n.left, env)) === typeName(n.right);
     case "RelationalExpression": {
       const a = ev(n.left, env), b = ev(n.right, env);
       if (a === null || b === null) return null;

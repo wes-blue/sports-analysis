@@ -14,7 +14,7 @@ from nbaworkbook.__main__ import build
 from nbaworkbook.queries import DATES, ORDER, queries
 from nbaworkbook.sheets.style import NO_DATA
 
-ANALYSIS = ("Start", "Player", "Matchup", "Matchup Props", "Props", "Trends", "Fantasy")
+ANALYSIS = ("Start", "Player", "Matchup", "Matchup Props", "Props", "Trends", "Fantasy", "Dictionary")
 
 
 @pytest.fixture(scope="module")
@@ -34,11 +34,12 @@ def test_tab_colors(shipped):
 
 def test_start_names_the_source_the_licence_and_the_sheets(shipped):
     ws = openpyxl.load_workbook(shipped)["Start"]
+    assert "Dictionary!B4" in [(c.hyperlink.location or "").replace("'", "") for row in ws.iter_rows() for c in row if c.value == "What every column means" and c.hyperlink]
     texts = " ".join(str(c.value) for row in ws.iter_rows() for c in row if c.value)
     links = {c.hyperlink.target for row in ws.iter_rows() for c in row if c.hyperlink and c.hyperlink.target}
     assert {"https://github.com/sportsdataverse/sportsdataverse-data", "https://creativecommons.org/licenses/by/4.0/"} <= links
     assert "github.com/sportsdataverse/sportsdataverse-data" in texts and "This project modified the data" in texts and VERSION in texts
-    assert all(name in texts for name in ("Player", "Matchup", "Matchup Props", "Props", "Trends", "Fantasy", "Navy: this sheet", "Blue: analysis", "Red: information"))
+    assert all(name in texts for name in (*ANALYSIS[1:], "Navy: this sheet", "Blue: analysis", "Red: information"))
 
 
 def test_no_name_clashes_with_a_table_a_sheet_or_a_query(shipped):
@@ -91,7 +92,7 @@ def test_data_sheets_have_formats_and_room_for_every_value(shipped):
         looks = {i: d for d in ws.column_dimensions.values() for i in range(d.min, d.max + 1)}     # one entry for equal neighbors
         for i, column in enumerate(q.columns, start=1):
             style, width = looks[i], looks[i].width
-            wanted = ("yyyy-mm-dd" if column in DATES else "0.0%_)" if column.endswith(("_pct", "_rate")) else "0.0_)" if column.endswith("_pg") else None)
+            wanted = ("General" if q.name == "Scoring" else "yyyy-mm-dd" if column in DATES else "0.0%_)" if column.endswith(("_pct", "_rate")) else "0.0_)" if column.endswith("_pg") else None)
             assert wanted in (None, style.number_format), (q.name, column)
             assert width >= len(column) + 3, (q.name, column)                   # the name and its filter button
             longest = max((text(r[column], style.number_format) for r in T.get(q.name, []) if r.get(column) is not None), key=len, default="")
@@ -105,7 +106,7 @@ def block_rows() -> dict[str, list[dict]]:
     form = [r for r in T["PlayerForm"] if r["player_id"] in list(dict.fromkeys(r["player_id"] for r in T["PlayerForm"]))[:4]]
     traded = {n: T[n][next(i for i, r in enumerate(T[n]) if i > 4 and r["team"] == "TOT") - 5:][:15] for n in ("PlayerSeasons", "PlayerMonths")}
     games = [{"game_id": g, "team_id": t, "player_id": f"{t}{n}", "player": f"{t}{n}"} for g in "ab" for t in "12" for n in range(3)]
-    return {"PlayerForm": form, **traded, "PlayerHistory": T["PlayerHistory"][:60], "TeamForm": T["TeamForm"][:20], "GameLog": games,
+    return {"PlayerForm": form, **traded, "PlayerHistory": T["PlayerHistory"][:60], "TeamForm": T["TeamForm"][:20], "TeamGames": T["TeamGames"][:40], "GameLog": games,
             "TeamSeasons": T["TeamSeasons"][:40], "TeamMonths": T["TeamMonths"][:40],
             "DefenseByPosition": T["DefenseByPosition"][:12], "UpcomingGames": T["UpcomingGames"][:20], "Schedule": T["Schedule"][:20]}
 
@@ -118,7 +119,7 @@ def wanted_marks(sheet: str, rows: list[dict], hidden: set[int]) -> dict[int, st
         if sheet in ("TeamSeasons", "TeamMonths"):
             if row["team"] == "LEAGUE":
                 found[i] = "league"
-        elif sheet in ("GameLog", "DefenseByPosition", "UpcomingGames", "Schedule"):
+        elif sheet in ("TeamGames", "GameLog", "DefenseByPosition", "UpcomingGames", "Schedule"):
             keys = {"GameLog": ("game_id", "team_id"), "DefenseByPosition": ("team_id",)}.get(sheet, ("game_date",))
             if i - 1 not in hidden and (before is None or any(before[k] != row[k] for k in keys)):
                 found[i] = "line"
@@ -151,7 +152,7 @@ def test_marks_of_the_data_sheets_follow_filters_and_sorting(change, tmp_path):
     true = {(name, cell, look) for r, (name, cell, _, look) in enumerate(rules, start=1) if book["Marks"].cell(r, 1).value == 1}
     for name, listed in rows.items():
         wanted, seen = wanted_marks(name, listed, hidden[name]), {}
-        for sheet, cell, (color, _) in true:
+        for sheet, cell, (color, *_) in true:
             if sheet == name:
                 seen.setdefault(int(re.search(r"\d+", cell).group()) - 2, set()).add((re.match("[A-Z]+", cell).group(), color))
         assert {i for i in seen if i not in hidden[name]} == {i for i in wanted if i not in hidden[name]}, name

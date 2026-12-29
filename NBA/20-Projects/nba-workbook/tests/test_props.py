@@ -13,12 +13,13 @@ import pytest
 import fill
 import games
 import marks
-from cases import FANTASY, GREEN, NOW, PLAYER_IDS, RED, SEASONS, T, one, rank, rank_mark, row_of, same
+from cases import FANTASY, GREEN, NOW, PLAYER_IDS, RED, SEASONS, T, fantasy, one, rank, rank_mark, row_of, same, typed_points
+from nbaworkbook.queries import OWN
 from nbaworkbook.sheets import data
 from nbaworkbook.sheets.style import NO_DATA
 
 STATS = {"MIN": "min_pg", "PTS": "pts_pg", "REB": "reb_pg", "AST": "ast_pg", "3PM": "fg3m_pg", "P+R+A": "pra_pg", "P+R": "pr_pg", "P+A": "pa_pg",
-         "R+A": "ra_pg", "STL": "stl_pg", "BLK": "blk_pg", "S+B": "sb_pg", "TOV": "tov_pg", "FPTS": FANTASY}
+         "R+A": "ra_pg", "STL": "stl_pg", "BLK": "blk_pg", "S+B": "sb_pg", "TOV": "tov_pg", "EFF": "eff_pg", "FPTS": FANTASY}
 SUMS = {"P+R": ("pts_pg", "reb_pg"), "P+A": ("pts_pg", "ast_pg"), "R+A": ("reb_pg", "ast_pg"), "S+B": ("stl_pg", "blk_pg")}
 TEAMS = {t["team"] for t in T["Teams"]}
 LISTED = {p["player"]: p for p in T["FantasyPlayers"]}
@@ -52,12 +53,13 @@ def lists() -> dict[str, tuple[list[tuple], dict]]:
         row = FORM.get((LISTED[name]["player_id"], "SEASON"))
         return round(2 * factor * row[STATS[stat]]) / 2 if row else 10
     far = next(o for o in sorted(TEAMS) if o not in (rival, LISTED[usual[0]]["team"], LISTED[usual[3]]["team"]))
-    stats = [s for s in STATS if s not in ("MIN", "FPTS")]
+    stats = [s for s in STATS if s not in ("MIN", "EFF", "FPTS")]
     who = [moved, few, some, *usual[:9]]
     return {
         "full": ([(n, s, about(n, s, f), rival if n == moved else "", "") for n, s, f in zip(who, stats, (1, 1, .8, 1, .7, 1.2, 1, 1.3, 2, .5, 1, 1))], {}),
         "own": ([(usual[0], "PTS", 0, far, "Home"), (usual[3], "FPTS", about(usual[3], "FPTS"), far, "Away"), (moved, "MIN", 30.5, "", "Home"), ("", "", "", "", ""),
-                 (free, "PTS", 5, "", ""), (free, "BLK", 1, far, "")], {"PropRow": 2, "HistorySeasons": 3}),
+                 (free, "PTS", 5, "", ""), (free, "BLK", 1, far, ""), (usual[5], "EFF", about(usual[5], "EFF"), "", "")],
+                {"PropRow": 2, "HistorySeasons": 3, "ScoringPick": OWN} | typed_points(fill.MINE)),
         "absent": ([(usual[4], "R+A", 7, "", ""), (usual[5], "S+B", 1, "", ""), (absent, "P+R", 12.5, team, ""), (absent, "REB", 4, "", "")], {"PropRow": 3}),
         "broken": ([("Nobody Atall", "PTS", 20, "", ""), (usual[0], "BLK", "0.5", "", ""), (usual[1], "PTS", "", "", ""), (usual[2], "Dunks", 3, "", ""),
                     (usual[3], "PTS", 20, "XYZ", ""), (usual[4], "PTS", 20, far, "Up"), ("", "PTS", "", "", ""), (usual[5], "AST", -4, far, ""),
@@ -69,6 +71,7 @@ def lists() -> dict[str, tuple[list[tuple], dict]]:
 
 class Case:
     def __init__(self, name: str, listed: list[tuple], more: dict) -> None:
+        self.stats = STATS | {"FPTS": fantasy(more)}
         self.name, self.listed = name, listed + [("",) * 5] * (12 - len(listed))
         self.picks = {f"Prop{kind}{n}": v for n, row in enumerate(listed, start=1) for kind, v in zip(YELLOW, row)} | more
         self.card = more.get("PropRow", 1)
@@ -92,7 +95,7 @@ class Case:
         name, stat, number, typed, place = self.listed[n - 1]
         p = LISTED.get(name, {})
         w = {"name": name, "id": p.get("player_id") or PLAYER_IDS.get(name), "team": p.get("team"), "position": p.get("position"), "stat": stat if stat in STATS else None}
-        w["key"], w["missed"] = STATS.get(stat), p["missed"] if (p.get("missed") or 0) >= 5 else None
+        w["key"], w["missed"] = self.stats.get(stat), p["missed"] if (p.get("missed") or 0) >= 5 else None
         w["column"] = w["key"] and w["key"].removesuffix("_pg")
         w["number"] = number if isinstance(number, (int, float)) and number >= 0 else None
         playing = [g for g in self.rows["UpcomingGames"] if w["team"] in (g["home_team"], g["away_team"]) and typed in ("", g["home_team"], g["away_team"])] if w["team"] and typed != w["team"] else []

@@ -10,7 +10,7 @@ import pytest
 
 import fill
 import marks
-from cases import CASES, SORTED, T, history_for, log_for
+from cases import CASES, SORTED, T, fantasy, history_for, log_for
 from nbaworkbook.sheets import data
 
 
@@ -24,6 +24,10 @@ class Case:
 
     def pick(self, name, default):
         return self.picks.get(name, default)
+
+    @property
+    def fantasy(self):
+        return fantasy(self.picks)
 
     def fill(self, sheet, cell):
         return self.marks.get((sheet, cell.coordinate), {}).get("fill")

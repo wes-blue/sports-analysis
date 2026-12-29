@@ -17,8 +17,8 @@ from dataclasses import dataclass
 
 from xlsxwriter.utility import xl_cell_to_rowcol, xl_col_to_name, xl_range_abs, xl_rowcol_to_cell
 
-from ..queries import PIPELINE
-from .style import BAD, BAND, BLUE, GOOD, GROUP, INPUT, INPUT_EDGE, LINE, LONG, NAVY, NO_DATA, NOTE, PANEL, RED_TAB, WARNING, Page, Sheet, band
+from ..queries import OWN, PIPELINE
+from .style import BAD, BAND, BLUE, GOOD, GROUP, INPUT, INPUT_EDGE, LINE, LONG, NAVY, NO_DATA, NOTE, PANEL, RED_TAB, WARNING, Page, Sheet, Value, band
 
 MINE, TAKEN, POOL, ADDS = 16, 150, 700, 15      # my players, not available, players of the league, suggestions
 SHOWN, DAYS, TEAMS = 14, 28, 30                 # days on the sheet at most, days of the four weeks, teams of the NBA
@@ -56,7 +56,7 @@ class Block:
 
 
 # The Fantasy sheet: yellow cells in columns B to D, what was understood in E, results from G on
-NAME, POS, OUT, CHECK, GAP, WHO, WHERE, M1, D1 = 1, 2, 3, 4, 5, 6, 7, 8, 14
+NAME, POS, OUT, CHECK, GAP, WHO, WHERE, M1, EFF, D1 = 1, 2, 3, 4, 5, 6, 7, 8, 14, 15
 LAST = D1 + SHOWN - 1
 FIRST_DAY, DAY_COUNT = Block(7, POS, 1, sheet="Fantasy"), Block(8, POS, 1, sheet="Fantasy")
 PLAYERS, SLOT, POINTS, GONE = (Block(row, NAME, rows, 3, "Fantasy") for row, rows in ((10, MINE), (28, len(SLOTS)), (35, len(SCORING)), (56, TAKEN)))
@@ -66,7 +66,7 @@ COPY = f"B{FIRST_DAY.row + 1}:D{GONE.row + TAKEN}"
 # The FantasyCalc sheet
 D = 32                                          # the column of the first day
 SETTINGS = Block(2, 1, 18)
-VALUES = Block(2, 3, len(SCORING), 4)           # key in the mix, key in the averages, points, 1 = a number of games
+VALUES = Block(2, 3, len(SCORING), 6)           # key in the mix, key in the averages, points that count, 1 = a number of games, points typed, key in Scoring
 GROUPS = Block(2, 9, 8, 8)                      # G, F, C in the group; slots; for a player of G, F, C or no position: 1 = in the group
 AVERAGE = Block(12, 9, 4)                       # guards, forwards, centers, all
 ROSTER = Block(24, 0, MINE, 14)                 # as typed
@@ -86,6 +86,16 @@ OPEN, BEAT = Block(144, D, 4, DAYS), Block(150, D, 4, DAYS)
 NEVER = "1E9"
 
 
+_published = "INDEX(Scoring[#Data],0,MATCH(ScoringName,Scoring[#Headers],0))"
+# 0: a published scoring counts. 1: the points typed do. 2 more when the points typed are not the ones in the data: those
+# of the published scoring, or those that were there at the last refresh.
+STATE = Value("ScoringState", (
+    f'=IF(ScoringName="{OWN}",1,0)+IF(COUNT(Scoring[{OWN}])=0,0,IFERROR(IF(SUMPRODUCT(--(ROUND({VALUES.down(4)}'
+    f"-SUMIF(Scoring[stat],{VALUES.down(5)},{_published}),9)<>0))>0,2,0),0))"), 0)
+# For the sheets that show fantasy points
+WHOSE = Value("ScoringNote", '=CHOOSE(1+ScoringState,"","FPTS: your own points.","","FPTS: your points at the last refresh. Click Refresh All.")', "")
+
+
 def _of(column: str, row: str) -> str:
     return f"INDEX(FantasyPlayers[{column}],{row})"
 
@@ -100,7 +110,7 @@ def _find(cell: str) -> str:
 
 
 def _points(table: str, keys: int, row: str) -> str:
-    """Formula: the values of one row of a table, times the typed points. Finds the columns by their header."""
+    """Formula: the values of one row of a table, times the points that count. Finds the columns by their header."""
     return f"SUMPRODUCT(SUMIF({table}[#Headers],{VALUES.down(keys)},INDEX({table}[#Data],{row},0)),{VALUES.down(2)})"
 
 
@@ -108,6 +118,11 @@ def _average(table: str, row: str) -> str:
     """The same for a row of averages, where double-doubles and triple-doubles are numbers of games."""
     return (f'=IF({row}=0,"",SUMPRODUCT(SUMIF({table}[#Headers],{VALUES.down(1)},INDEX({table}[#Data],{row},0))*{VALUES.down(2)}'
             f"/(1+{VALUES.down(3)}*(INDEX({table}[games],{row})-1))))")
+
+
+def _efficiency(row: str) -> str:
+    """Formula: the efficiency per game this season, of all games as in the column Season."""
+    return f'IFERROR(AVERAGEIFS(PlayerForm[eff_pg],PlayerForm[player_id],{_of("player_id", row)},PlayerForm[split],"SEASON",PlayerForm[season],FanSeason),"")'
 
 
 def calculate(page: Page) -> None:
@@ -126,10 +141,11 @@ def calculate(page: Page) -> None:
             page.write(block.row - 1, block.col + c, text, bold)
 
     _settings(page)
-    head(VALUES, "", "mix column", "average column", "points", "games")
+    head(VALUES, "", "mix column", "average column", "points", "games", "typed", "stat")
     for r, (_, key) in enumerate(SCORING):
         count, typed = key in ("dd", "td"), POINTS.at(r, 1)
-        for c, content in enumerate((f"mix_{key}", key if count else f"{key}_pg", f"=IF(ISNUMBER({typed}),{typed},0)", int(count))):
+        for c, content in enumerate((f"mix_{key}", key if count else f"{key}_pg", f'=IF(ScoringName="{OWN}",{VALUES.at(r, 4)},IFERROR(SUMIF(Scoring[stat],{VALUES.at(r, 5)},{_published}),0))', int(count),
+                                      f"=IF(ISNUMBER({typed}),{typed},0)", key)):
             put(VALUES, r, c, content)
     head(GROUPS, "", "G", "F", "C", "slots", "takes G", "takes F", "takes C", "takes none")
     for a in range(8):
@@ -460,13 +476,17 @@ def _inputs(page: Page) -> None:
 
     with (PIPELINE / "config" / "fantasy_scoring.csv").open(encoding="utf-8-sig", newline="") as file:
         standard = {row["stat"].strip().lower(): float(row[page.book.scoring[0]]) for row in csv.DictReader(file) if row["stat"]}
-    _header(page, POINTS.row - 1, ["Scoring", "Points", None, None], NAME, 1)
+    page.book.wb.define_name("MyPoints", "=" + POINTS.down(1))              # the queries read them
+    # On the right, so that it runs to the left over the empty cells of the block to copy
+    page.write(POINTS.row - 2, CHECK, ('=CHOOSE(1+ScoringState,"","","These points do not count now. Pick My own points on the Start sheet.",'
+                                       '"The other sheets still use your old points. Click Refresh All.")', ""), page.fmt(bold=True, font_color=WARNING, align="right"))
+    _header(page, POINTS.row - 1, ["Scoring", "Points", None, ('="Counts: "&ScoringName', f"Counts: {page.book.scoring[0]}")], NAME, 1)
     for i, (label, key) in enumerate(SCORING):
         cell = POINTS.at(i, 1)
         page.write(POINTS.row + i, NAME, label, bold)
         _type(page, cell, standard[key], {"validate": "decimal", "criteria": "between", "minimum": -1000, "maximum": 1000, "error_title": "Not a number",
                                           "error_message": "Type a number, such as 2, 0 or -0.5."}, align="center")
-        understood(POINTS.row + i, not_a_number(cell))
+        understood(POINTS.row + i, f'IF(ScoringName="{OWN}",{not_a_number(cell)},"")')
 
     _header(page, GONE.row - 1, ["Not available", "taken by other teams", None, None], NAME, 1, (NAME, POS))
     for i in range(TAKEN):
@@ -519,7 +539,7 @@ def _week(page: Page) -> None:
     """Day by day: empty slots, then who plays (P) and who sits (S), the best players first."""
     row = WEEK
     _bar(page, row, WHO, LAST, "1   Which nights leave slots empty")
-    _header(page, row + 1, ["Best players first", "Position,|team", "Score", "Games", "Plays", "Sits", "Points", "Missed|in a row"])
+    _header(page, row + 1, ["Best players first", "Position,|team", "Score", "Games", "Plays", "Sits", "Points", "Missed|in a row", "EFF"])
     _day_heads(page, row + 1)
     top, team = row + 3, "AND(FanShow,FanCount>0)"
     lines = (("Empty slots", "FanSlots-SUM({plays})", M1 + 2), ("My players with a game", "SUM({has})", M1 + 1), ("Left on the bench", "SUM({has})-SUM({plays})", M1 + 3))
@@ -542,7 +562,7 @@ def _week(page: Page) -> None:
         page.write(place, WHERE, (f'=IF({known},{_position_and_team(f"INDEX({ROSTER.down(8)},{BEST.at(k, 1)})", player)},"")', ""), page.fmt(**look))
         for c, (formula, form) in enumerate((
             (value, "0.0"), (BEST.at(k, 20), "0"), (BEST.at(k, 21), "0"), (f"{BEST.at(k, 20)}-{BEST.at(k, 21)}", "0"), (f"{BEST.at(k, 21)}*{value}", "0.0"),
-            (f'IF({_of("missed", player)}="","",{_of("missed", player)})', "0")), start=M1):
+            (f'IF({_of("missed", player)}="","",{_of("missed", player)})', "0"), (_efficiency(player), "0.0")), start=M1):
             page.write(place, c, (f'=IF({known},{formula},"")', ""), page.fmt(**look, num_format=form))
         for d in range(SHOWN):
             page.write(place, D1 + d, (f'=IF(AND({known},{d}<FanDays),IF({HAS.at(k, d)}=0,"",IF({PLAYS.at(k + 1, d)}=1,"P","S")),"")', ""), page.fmt(align="center"))
@@ -561,8 +581,8 @@ def _drops(page: Page) -> None:
     row = DROPS
     _bar(page, row, WHO, LAST, "2   Who to drop: the cheapest first, over the next 4 weeks")
     wide = (D1, D1 + 1)
-    _header(page, row + 1, ["Player", "Points|lost", "Score", "Season", "Last 10", "Last|season", "Against|position", "Against|league", "", "", "Why", *[""] * (LAST - D1 - 2)], left=(WHO, D1 + 2))
-    for i, text in enumerate(("Missed", "in a row")):
+    _header(page, row + 1, ["Player", "Points|lost", "Score", "Season", "Last 10", "Last|season", "Against|position", "Against|league", "Missed|in a row", "", "", "Why", *[""] * (LAST - D1 - 2)], left=(WHO, D1 + 2))
+    for i, text in enumerate(("", "EFF")):
         page.write(row + 1 + i, wide[0], text, page.fmt(bg_color=BLUE, font_color="white", bold=True, align="center"), wide[1])
     for i in range(MINE):
         r, look = row + 3 + i, {**band(i, "table" if i == MINE - 1 else ""), "align": "center"}
@@ -573,13 +593,13 @@ def _drops(page: Page) -> None:
         plus = "+0.0;-0.0;0.0"
         for c, (formula, form) in enumerate((
             (f"INDEX({BEST.down(18)},{place})", "0.0"), (f"INDEX({BEST.down(3)},{place})", "0.0"), (ORDER.at(i, 6), "0.0"), (ORDER.at(i, 7), "0.0"), (ORDER.at(i, 8), "0.0"),
-            (ORDER.at(i, 10), plus), (ORDER.at(i, 11), plus)), start=WHERE):
+            (ORDER.at(i, 10), plus), (ORDER.at(i, 11), plus), (ORDER.at(i, 12), "0")), start=WHERE):
             page.write(r, c, ("=" + shown.format(formula), ""), page.fmt(**look, num_format=form, bold=c == WHERE))
-        page.write(r, wide[0], ("=" + shown.format(ORDER.at(i, 12)), ""), page.fmt(**look, num_format="0"), wide[1])
+        page.write(r, wide[0], ("=" + shown.format(_efficiency(ORDER.at(i, 2))), ""), page.fmt(**look, num_format="0.0"), wide[1])
         page.write(r, wide[1] + 1, ("=" + shown.format(ORDER.at(i, 22)), ""), page.fmt(**{**look, "align": "left"}), LAST)
     ten, season = (xl_rowcol_to_cell(row + 3, c) for c in (M1 + 2, M1 + 1))
     for sign, factor, arrow, good in ((">", 1.1, "▲", True), ("<", 0.9, "▼", False)):
-        page.mark((row + 3, M1 + 2, row + 2 + MINE, M1 + 2), f"=AND(ISNUMBER({ten}),ISNUMBER({season}),{ten}{sign}={factor}*{season},{ten}{sign}{season})", good, f'"{arrow}" 0.0')
+        page.mark((row + 3, M1 + 2, row + 2 + MINE, M1 + 2), f"=AND(ISNUMBER({ten}),ISNUMBER({season}),{ten}{sign}=IF({season}<0,{2 - factor:.1f},{factor})*{season},{ten}{sign}{season})", good, f'"{arrow}" 0.0')
     page.write(row + 3 + MINE, WHO, f"Points lost: after your other players have moved up.  ▲ ▼ 10% above or below the season.  Against: the average of players with {REGULAR} or more minutes, at the first position shown or in the league.", page.note)
 
 
@@ -606,7 +626,7 @@ def _adds(page: Page) -> None:
                              f'IF(AND(FanShow,{xl_rowcol_to_cell(row + 5, WHO)}=""),"Nobody adds points on these days.",'
                              'IF(AND(FanShow,TRIM(AddMost)=""),"Only stars? Type 30 at Score at most to hide them.","")))', ""), page.fmt(font_color=NOTE, indent=1))
 
-    _header(page, row + 3, ["Player", "Position,|team", "Points|added", "Net gain|4 weeks", "Score", "Games", "Fills|empty", "Missed|in a row"])
+    _header(page, row + 3, ["Player", "Position,|team", "Points|added", "Net gain|4 weeks", "Score", "Games", "Fills|empty", "Missed|in a row", "EFF"])
     _day_heads(page, row + 3)
     top = row + 5
     for i in range(ADDS):
@@ -617,6 +637,7 @@ def _adds(page: Page) -> None:
         page.write(r, WHERE, (f"={ADD.at(i, 11)}", ""), page.fmt(**look))
         for c, (source, form) in enumerate(((6, "0.0"), (7, "+0.0;-0.0;0.0"), (3, "0.0"), (8, "0"), (9, "0"), (10, "0")), start=M1):
             page.write(r, c, (f'=IF({known},{ADD.at(i, source)},"")', ""), page.fmt(**look, num_format=form, bold=c == M1))
+        page.write(r, EFF, (f'=IF({known},{_efficiency(player)},"")', ""), page.fmt(**look, num_format="0.0"))
         for d in range(SHOWN):
             has, slot, beat = (f"INDEX({b.down(d)},{ADD.at(i, c)})" for b, c in ((PLAYS_ON, 4), (OPEN, 5), (BEAT, 5)))
             page.write(r, D1 + d, (f'=IF(AND({known},{d}<FanDays),IF({has}=0,"",IF({slot}=1,"+",IF({ADD.at(i, 3)}>{beat},"P","S"))),"")', ""), page.fmt(align="center"))
@@ -630,19 +651,20 @@ def _notes(page: Page) -> None:
     row = SUGGESTED + 7 + ADDS
     _bar(page, row, WHO, LAST, "What the numbers mean")
     for i, (word, meaning) in enumerate((
-        ("Score", "What to expect per game with your points: 70% season average and 30% last 10 games. Last season counts as 10 more games of the season average."),
+        ("Score", "What to expect per game with the scoring that counts: 70% season average and 30% last 10 games. Last season counts as 10 more games of the season average."),
         ("Plays and sits", "Every day the best players that fit your slots play. A player with two positions takes the slot that helps most."),
         ("Points lost", "How much less your lineups score in 28 days without this player, when the others fill the gap as well as they can."),
         ("Points added", "On every day the score of the new player, minus the player pushed out of the lineup. In an empty slot the score counts in full."),
         ("Net gain, 4 weeks", "Points added in 28 days, minus the points lost by the drop you picked."),
+        ("EFF", "Efficiency per game this season: points, rebounds, assists, steals and blocks, minus missed shots, missed free throws and turnovers."),
         ("Injuries", f"The data has no injury reports. From {LONG} games missed in a row, column E asks: put an x under Injured if the player takes no place, or the sheet counts on them."),
-        ("Games", "Lineups count regular-season games, today's even after they started: then type tomorrow as the first day. Season and Last 10 count every game."),
-        ("A new version", f"Copy {COPY} here, and paste it at the same place in the new workbook with Paste Special > Values."),
+        ("Games", "Lineups count regular-season games, today's even after they started: then type tomorrow as the first day. Season, Last 10 and EFF count every game."),
+        ("A new version", f"Copy {COPY} here, and paste it at the same place in the new workbook with Paste Special > Values. Then pick the settings on its Start sheet again."),
     ), start=1):
         page.write(row + i, WHO, word, page.fmt(bold=True))
         page.write(row + i, WHERE, meaning)
-    page.ws.print_area(0, 0, row + 9, LAST)
+    page.ws.print_area(0, 0, row + 10, LAST)
 
 
-SHEET = Sheet("Fantasy", "Your fantasy team in a points league: which nights leave slots empty, whom to drop and whom to add. Slots and points can be changed.", write)
+SHEET = Sheet("Fantasy", "Your fantasy team in a points league: which nights leave slots empty, whom to drop and whom to add. Slots and points can be changed.", write, (STATE, WHOSE))
 CALCULATIONS = Sheet("FantasyCalc", "", calculate, tab=RED_TAB)

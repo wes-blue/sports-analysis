@@ -36,7 +36,8 @@ def shared_values(scoring: list[str]) -> list[Value]:
         Value("CurrentSeason", '=IFERROR(INDEX(Seasons[season],MATCH(1,Seasons[is_current],0)),"")'),
         Value("SeasonLabel", '=IFERROR(INDEX(Seasons[season_label],MATCH(1,Seasons[is_current],0)),"This season")', "This season"),
         Value("TeamsPlayed", '=COUNTIFS(TeamSeasons[season],CurrentSeason,TeamSeasons[season_type],"REG",TeamSeasons[team],"<>LEAGUE")', 0),
-        Value("ScoringKey", '="fp_"&IF(COUNTIF(ScoringList,ScoringPick)>0,ScoringPick,INDEX(ScoringList,1))&"_pg"', f"fp_{scoring[0]}_pg"),
+        Value("ScoringName", "=IF(COUNTIF(ScoringList,ScoringPick)>0,ScoringPick,INDEX(ScoringList,1))", scoring[0]),
+        Value("ScoringKey", '="fp_"&ScoringName&"_pg"', f"fp_{scoring[0]}_pg"),
     ]
 
 

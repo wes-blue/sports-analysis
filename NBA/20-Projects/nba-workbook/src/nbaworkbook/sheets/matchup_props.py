@@ -15,7 +15,7 @@ from .style import BLUE, LINE, LONG, NAVY, NO_DATA, NOTE, TYPE_A_NAME, WARNING, 
 
 ROWS, MOST, ROSTER = 40, 60, 30             # players shown, players counted (both teams), players in the list of one team
 FEW = 5                                     # under 5 games: grey, no mark
-STATS = [(label, key) for label, key in PLAYER_STATS if key not in ("", "min_pg") and not is_share(key)]
+STATS = [(label, key) for label, key in PLAYER_STATS if key not in ("", "min_pg", "eff_pg") and not is_share(key)]
 BASE = [key.removesuffix("_pg") for _, key in STATS if key not in ("pra_pg", "pr_pg", "pa_pg", "ra_pg", "sb_pg")]
 PARTS = {"pra_pg": ("pts", "reb", "ast"), "pr_pg": ("pts", "reb"), "pa_pg": ("pts", "ast"), "ra_pg": ("reb", "ast"), "sb_pg": ("stl", "blk")}
 AVERAGES = ["This season", "Team, same position, everyone", "NBA, same position, 20+ MIN", "Past seasons", "Past seasons, home", "Past seasons, away",

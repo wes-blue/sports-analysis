@@ -23,9 +23,20 @@ ABOUT = [
 LINKS = [
     (SOURCE, f"Source files: {SOURCE.removeprefix('https://')}"),
     ("https://creativecommons.org/licenses/by/4.0/", "Licence of the data: CC BY 4.0"),
-    (f"{REPO}/blob/main/NBA/00-Governance/TABLES.md", "What every column means"),
+    ("internal:'Dictionary'!B4", "What every column means"),
+    (f"{REPO}/blob/main/NBA/00-Governance/TABLES.md", "More about every table and column (web page)"),
     (f"{REPO}/tree/main/NBA", "Project page"),
 ]
+
+
+def _status() -> str:
+    """Formula: whether games are missing. Only games in the schedule count, so a break is not late. A game of the last
+    day with data can still be without a score, when the update came before its end."""
+    late, yesterday = (f'COUNTIFS(Schedule[final],0,Schedule[game_date],">="&INDEX(Status[data_through],1),Schedule[game_date],"{when}"&TODAY()-1)' for when in "<=")
+    return (f'=IF(OR(COUNT(Status[data_through])=0,COUNT(Schedule[game_date])=0),"",IF({late}>0,"▲ "&IF({late}=1,"1 finished game is",{late}&" finished games are")'
+            f'&" missing. Click Data > Refresh All.",IF({yesterday}>0,"Yesterday\'s games are not in yet ("&{yesterday}&"). They usually arrive during the day. Then click Data > Refresh All.",'
+            'IF(TODAY()-MAX(Schedule[game_date])>3,"No games after "&TEXT(MAX(Schedule[game_date]),"mmm d")&" are known. Click Data > Refresh All to look for new ones.",'
+            '"Up to date: every game before today is in."))))')
 
 
 def write(page: Page) -> None:
@@ -45,7 +56,12 @@ def write(page: Page) -> None:
     page.write(4, 1, "Workbook version", bold)
     page.write(4, 2, VERSION, left)
 
-    row = 6
+    page.write(5, 1, "Data status", bold)
+    page.write(5, 2, (_status(), ""), bold, last=3)
+    page.mark((5, 2, 5, 3), '=LEFT($C$6,10)="Up to date"', True)
+    page.mark((5, 2, 5, 3), '=LEFT($C$6,1)="▲"', False)
+
+    row = 7
     page.heading(row, ["Refresh", "", ""])
     for i, step in enumerate(REFRESH, start=1):
         page.write(row + i, 1, f"{i}.  {step}", text, last=3)
@@ -58,7 +74,11 @@ def write(page: Page) -> None:
         ("Seasons of single games to load", "HistorySeasons", 5, [3, 5, 10], "Pick 3, 5 or 10.",
          "For Props and Trends. More seasons make Refresh All slower. Click Refresh All after a change."),
         ("Fantasy scoring", "ScoringPick", page.book.scoring[0], "=ScoringList", "Pick a scoring from the list.",
-         "The scoring sets in the project's scoring file. A change shows at once."),
+         ('=CHOOSE(1+ScoringState,"Pick My own points to use the points you type on the Fantasy sheet.",'
+          '"Your own points: the ones you type on the Fantasy sheet now count on every sheet.",'
+          '"The points you typed on the Fantasy sheet do not count now. Pick My own points to use them.",'
+          '"You typed new points on the Fantasy sheet. Click Refresh All to use them on every sheet.")',
+          "Pick My own points to use the points you type on the Fantasy sheet.")),
     ], start=1):
         page.write(row + i, 1, setting, bold)
         page.pick(name, row + i, 2, value, source, message)
@@ -74,7 +94,7 @@ def write(page: Page) -> None:
     page.write(row + 1, 1, "Other sheets", label)
     page.write(row + 1, 2, "The data, one table per sheet. Use them for your own PivotTables.", text, last=3)
     page.write(row + 2, 1, "New version of this workbook", label)
-    page.write(row + 2, 2, f"Copy what you typed to the same place in the new file, with Paste Special > Values: Props {props.COPY}, Fantasy {fantasy.COPY}.", text, last=3)
+    page.write(row + 2, 2, f"Copy Props {props.COPY} and Fantasy {fantasy.COPY} to the same place, with Paste Special > Values. Then pick the settings above again.", text, last=3)
     page.write(row + 3, 1, "Tab colors", label)
     ws.merge_range(row + 3, 2, row + 3, 3, "", text)
     ws.write_rich_string(row + 3, 2, *(part for color, meaning in (

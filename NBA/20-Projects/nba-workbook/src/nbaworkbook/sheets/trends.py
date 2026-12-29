@@ -459,7 +459,8 @@ def _seasons(page: Page) -> None:
     newest = "The newest season counts the games played so far.  "
     page.write(TABLE + END + 1, 1, (
         f'=IF(MAX({xl_range_abs(TABLE - 1, FIRST, TABLE - 1, LAST)})<MAX(Seasons[season]),"","{newest}")&"Grey and slanted: fewer than {FEW} games.  "'
-        '&IF(OR(TrendTitle2="",TrendID1=""),"","Dashed line, right-hand axis: "&TrendTitle2&", "&TrendPick1&".")', f"{newest}Grey and slanted: fewer than {FEW} games.  "), page.note)
+        '&IF(OR(TrendTitle2="",TrendID1=""),"","Dashed line, right-hand axis: "&TrendTitle2&", "&TrendPick1&".")'
+        '&IF(AND(ScoringNote<>"",OR(TrendStat="Fantasy points",TrendStat2="Fantasy points")),"  "&SUBSTITUTE(ScoringNote,"FPTS","Fantasy points"),"")', f"{newest}Grey and slanted: fewer than {FEW} games.  "), page.note)
     page.write(TABLE + END + 2, 1, (
         '=IF(OR(TrendReference="",TrendReference="None",TrendKey=""),"",IF(OR(TrendKey="wins",TrendKey="losses"),"There is no NBA average of wins and losses.",'
         'IF(TrendTeams,"Dotted line: all teams together."&IF(TrendReference="Position average"," Teams have no position.",""),'

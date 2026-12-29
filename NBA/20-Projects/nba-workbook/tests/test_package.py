@@ -68,9 +68,9 @@ def test_every_query_has_its_sheet_table_and_connection(parts):
     for k, q in enumerate(queries(), start=1):
         n, xml = tables[q.name]
         assert 'tableType="queryTable"' in xml
-        assert re.findall(r'uniqueName="\d+" name="(\w+)"', xml) == q.columns
+        assert re.findall(r'uniqueName="\d+" name="([^"]+)"', xml) == q.columns
         assert f"queryTable{k}.xml" in text[f"xl/tables/_rels/{n.rsplit('/', 1)[1]}.rels"]
-        assert re.findall(r'queryTableField id="\d+" name="(\w+)"', text[f"xl/queryTables/queryTable{k}.xml"]) == q.columns
+        assert re.findall(r'queryTableField id="\d+" name="([^"]+)"', text[f"xl/queryTables/queryTable{k}.xml"]) == q.columns
         assert f'connectionId="{k}"' in text[f"xl/queryTables/queryTable{k}.xml"]
         assert f'<connection id="{k}" keepAlive="1" name="Query - {q.name}"' in text["xl/connections.xml"]
         assert re.search(rf'name="ExternalData_{k}" localSheetId="{sheets.index(q.name)}" hidden="1">{q.name}!\$A\$1:', book)
@@ -102,7 +102,7 @@ def test_an_empty_result_is_a_text(parts):
 
 
 def test_no_data_and_no_personal_details_inside(file, parts):
-    assert file.stat().st_size < 470_000
+    assert file.stat().st_size < 500_000
     for n, b in parts.items():
         if n.startswith("xl/worksheets/sheet") and b"<tableParts" in b:
             assert re.findall(rb'<row r="(\d+)"', b) == [b"1"], n

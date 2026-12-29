@@ -9,8 +9,9 @@ from functools import cached_property
 from math import floor
 
 import fill
+from nbaworkbook.queries import OWN
 
-STATS = "pts reb oreb dreb ast stl blk tov fg3m fg3a fgm fga ftm fta pf dd td".split()      # as on the sheet, from C36 down
+STATS = fill.STATS
 with (fill.PIPELINE / "config" / "fantasy_scoring.csv").open(encoding="utf-8") as _file:
     ESPN = {r["stat"]: float(r["ESPN_Points"]) for r in csv.DictReader(_file)}
 UNIT = 10 ** 6                                  # the lineups are found in whole numbers: a millionth of a point, times UNIT
@@ -64,7 +65,10 @@ class League:
         days = self.cell("C9", 7)
         self.days = max(1, min(14, int(days))) if isinstance(days, (int, float)) else 7
         self.dates = [self.start + timedelta(days=d) for d in range(28)]
-        self.values = {k: self.number(f"C{36 + i}", ESPN[k]) for i, k in enumerate(STATS)}
+        self.own = self.cell("ScoringPick") == OWN
+        typed = {k: self.number(f"C{36 + i}", ESPN[k]) for i, k in enumerate(STATS)}
+        self.points = fill.counted(typed)
+        self.values = typed if self.own else ESPN
         self.slots = tuple(max(0, floor(self.number(f"C{29 + i}", n))) for i, n in enumerate((3, 3, 1, 3)))
         self.places = sum(self.slots) + max(0, floor(self.number("C33", 3)))
         self.scores = {r["player_id"]: self.score(r) for r in self.pool}
@@ -135,6 +139,10 @@ class League:
         row = next((r for r in self.tables[table] if all(r[k] == v for k, v in where.items())), None)
         return row and sum(self.values[k] * (row[k] / row["games"] if k in ("dd", "td") else row[f"{k}_pg"]) for k in STATS)
 
+    def efficiency(self, player_id) -> float | None:
+        row = next((r for r in self.tables["PlayerForm"] if r["split"] == "SEASON" and int(r["player_id"]) == int(player_id) and r["season"] == self.season), None)
+        return row and row["eff_pg"]
+
     @cached_property
     def drops(self) -> list[dict]:
         regular = [r for r in self.pool if r["mix_min"] is not None and r["mix_min"] >= 20]
@@ -148,6 +156,7 @@ class League:
                     "last10": self.average("PlayerForm", player_id=pid, split="LAST10", season=self.season),
                     "before": self.average("PlayerSeasons", player_id=pid, season=self.season - 1, season_type="REG", is_total=1),
                     "position": r["score"] - sum(same) / len(same) if same else None, "league": r["score"] - sum(everyone) / len(everyone) if everyone else None}
+            line["eff"] = self.efficiency(pid)
             line["why"] = self.why(line, r, games, games - plays, position)
             found.append(line)
         return sorted(found, key=lambda x: (rounded(x["lost"], 6), x["score"], -x["i"]))

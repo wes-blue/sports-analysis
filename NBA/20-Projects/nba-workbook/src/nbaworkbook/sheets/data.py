@@ -19,31 +19,34 @@ LAST_ROW = 1048575
 BLOCKS = {
     "PlayerForm": ("first", ["player_id"]), "PlayerSeasons": ("first", ["player_id"]), "PlayerMonths": ("first", ["player_id"]),
     "PlayerHistory": ("first", ["player_id"]),
-    "TeamForm": ("first", ["team_id"]), "GameLog": ("line", ["game_id", "team_id"]),
+    "TeamForm": ("first", ["team_id"]), "TeamGames": ("line", ["game_date"]), "GameLog": ("line", ["game_id", "team_id"]),
     "DefenseByPosition": ("line", ["team_id"]), "UpcomingGames": ("line", ["game_date"]),
     "Schedule": ("line", ["game_date"]),
 }
 LEAGUE_ROWS = ("TeamSeasons", "TeamMonths")
 FREEZE = ("player", "team", "team_name")    # the last column that stays in view: the first of these that exists
+POINTS_TABLE = "Scoring"                    # its numbers can have any number of decimals
 CENTERED = set("""season season_label season_type year_month month is_total is_current position team_id team home_away
     opponent_id opponent result starter dd td neutral_site home_team_id home_team away_team_id away_team tipoff_et
     checks_passed current_season final""".split()) | DATES
 WIDTHS = {"player": 25, "team_name": 25, "game": 31, "player_months_file": 41, "url": 125, "player_box_url": 125, "sha256": 72,
-          "last_modified": 30, "updated_utc": 22, "problem": 30, "effect": 64, "teams": 12, "kind": 20, "opponent": 13, "split": 13, "key": 14, "bytes": 13}
+          "last_modified": 30, "updated_utc": 22, "problem": 30, "effect": 64, "teams": 12, "kind": 20, "opponent": 13, "split": 13, "key": 14, "bytes": 13, "meaning": 45}
 
 
-def look(column: str) -> dict:
+def look(column: str, table: str) -> dict:
     if column in CENTERED:
         return {"align": "center"} | ({"num_format": "yyyy-mm-dd"} if column in DATES else {})
     if column in TEXT:
         return {}
+    if table == POINTS_TABLE:
+        return {"num_format": "General"}
     return {"num_format": "#,##0_)" if column in WHOLE else "0.0%_)" if is_share(column) else "0.0_)"}
 
 
 def write(page: Page, q: Query, rows: list[list]) -> None:
     ws, columns = page.ws, []
     for i, c in enumerate(q.columns):
-        style = look(c)
+        style = look(c, q.name)
         # Room for the filter button, which would cover a header on the right
         head = page.fmt(bg_color=BLUE, font_color="white", bold=True, **({"align": "left"} if c in TEXT else {"align": "right", "indent": 2}))
         ws.set_column(i, i, WIDTHS.get(c, max(9, len(c) + 4)), page.fmt(**style))
@@ -52,7 +55,7 @@ def write(page: Page, q: Query, rows: list[list]) -> None:
         for c, value in enumerate(row):
             if value is None:
                 continue
-            cell = page.fmt(**look(q.columns[c]))
+            cell = page.fmt(**look(q.columns[c], q.name))
             if isinstance(value, date):
                 ws.write_datetime(r, c, datetime(value.year, value.month, value.day), cell)
             elif isinstance(value, str):

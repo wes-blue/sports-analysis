@@ -12,14 +12,15 @@ import pytest
 import fill
 import games
 from nbaworkbook.package import _column_type
-from nbaworkbook.queries import ORDER, Query, queries
+from nbaworkbook.queries import ORDER, OWN, Query, queries
 
 TYPES = {3: "Int64.Type", 6: "text", 9: "date", 5: "number"}
-DECIMAL = r"pace|(fp|mix)_\w+|\w+_(pg|pct|rate|rtg)"      # the columns that may hold a fraction
+DECIMAL = rf"pace|(fp|mix)_[\w ]+|{OWN}|ESPN_Points|\w+_(pg|pct|rate|rtg)"      # the columns that may hold a fraction
 QUERIES = {q.name: q for q in queries()}
 GAMES = [QUERIES["GameLog"], QUERIES["PlayerGames"]]
 SEASONS = fill.read(fill.DATA / "seasons.csv")
 OLD = SEASONS[3]["season_label"]
+MINE = {"MyPoints": [{"error": "#DIV/0!"} if p == "one" else p for p in fill.MINE.values()]}
 # The cells on the Start sheet -> the season and the number of seasons that must arrive
 CASES = {
     "as delivered": ({"GameLogSeason": "Current season", "HistorySeasons": 5}, None, 5),
@@ -50,7 +51,7 @@ def results(tmp_path_factory):
     folder = tmp_path_factory.mktemp("queries")
 
     def run(name):
-        return games.evaluate(folder / name, queries() if name == "as delivered" else GAMES, CASES[name][0])
+        return games.evaluate(folder / name, queries() if name == "as delivered" else GAMES, CASES[name][0] | MINE)
     with ThreadPoolExecutor(4) as pool:
         return dict(zip(CASES, pool.map(run, CASES)))
 
@@ -105,6 +106,7 @@ def odd(tmp_path_factory):
     pipeline = tmp_path_factory.mktemp("odd")
     data = pipeline / "data"
     shutil.copytree(fill.DATA, data, ignore=shutil.ignore_patterns("player_games_*"))
+    shutil.copytree(fill.SCORING.parent, pipeline / "config")
     write(data / "seasons.csv", SEASONS[::-1])                                   # in another order
     for s in SEASONS:
         rows = [r | {"fp_My_League": f"{i % 7}.25"} for i, r in enumerate(fill.read(fill.DATA / games.games_file(s))[:300])]
@@ -130,7 +132,7 @@ def write(path, rows):
 def test_blank_values_stay_blank_and_a_new_scoring_set_is_carried_along(odd, tmp_path):
     data, found = odd / "data", [q for q in queries(pipeline=odd) if q.name in ("GameLog", "PlayerGames")]
     assert all("fp_My_League" in q.columns for q in found)
-    result = games.evaluate(tmp_path, found, CASES["as delivered"][0], data)
+    result = games.evaluate(tmp_path, found, CASES["as delivered"][0] | MINE, data)
     log = games.game_log(None, data)
     assert {r["result"] for r in log} == {"W", "L", None} and {r["home_away"] for r in log} == {"HOME", "AWAY", "NEUTRAL", None}
     check(found[0], result["GameLog"], log)
@@ -144,7 +146,7 @@ def test_columns_that_are_added_later_break_nothing(odd, tmp_path):
     for file in ("seasons.csv", "team_form.csv", "fantasy_players.csv"):
         write(data / file, [r | {"comment": "some text", "fp_New_pg": "1.5"} for r in fill.read(data / file)])
     found = queries(pipeline=odd)
-    result = games.evaluate(tmp_path / "run", found, CASES["as delivered"][0], data)
+    result = games.evaluate(tmp_path / "run", found, CASES["as delivered"][0] | MINE, data)
     for name in QUERIES:
         assert "error" not in result[name], (name, result[name])
     seasons = result["Seasons"]
@@ -157,10 +159,61 @@ def test_any_cell_on_the_start_sheet_gives_a_season(odd, tmp_path):
     data, found = odd / "data", [q for q in queries(pipeline=odd) if q.name in ("GameLog", "PlayerGames")]
     cases = [({"GameLogSeason": cell, "HistorySeasons": cell}, seasons) for cell, seasons in ODD_CELLS] + [({}, 5)]
     with ThreadPoolExecutor(4) as pool:
-        got = list(pool.map(lambda i: games.evaluate(tmp_path / str(i), found, cases[i][0], data), range(len(cases))))
+        got = list(pool.map(lambda i: games.evaluate(tmp_path / str(i), found, cases[i][0] | (MINE if cases[i][0] else {}), data), range(len(cases))))
     for (cells, seasons), result in zip(cases, got):
-        check(found[0], result["GameLog"], games.game_log(None, data))
-        check(found[1], result["PlayerGames"], games.player_games(seasons, data))
+        points = fill.MINE if cells else {}         # without the name of the cells, no statistic counts
+        check(found[0], result["GameLog"], games.game_log(None, data, points))
+        check(found[1], result["PlayerGames"], games.player_games(seasons, data, points=points))
+
+
+def test_the_published_points_give_the_published_fantasy_points(tmp_path):
+    """With ESPN's points in the yellow cells, every row must equal the column that the pipeline calculated."""
+    points = {r["stat"]: float(r["ESPN_Points"]) for r in fill.read(fill.SCORING)}
+    names = ("PlayerSeasons", "PlayerMonths", "PlayerForm", "DefenseByPosition", "GameLog", "PlayerGames")
+    result = games.evaluate(tmp_path, [QUERIES[n] for n in names], CASES["as delivered"][0] | {"MyPoints": [points[s] for s in fill.STATS]})
+    for name in names:
+        table = dict(zip(result[name]["columns"], result[name]["data"]))
+        end, most = ("", 0) if "Game" in name else ("_pg", 0.0100001)           # an average that ends in half a hundredth
+        gaps = [abs(round(own, 2 if end else 6) - published) for own, published in zip(table[f"fp_{OWN}{end}"], table[f"fp_ESPN_Points{end}"])]
+        assert len(gaps) > 1000 and max(gaps) <= most and sum(g > 0.001 for g in gaps) < 0.01 * len(gaps), name
+
+
+def test_averages_are_those_of_the_single_games(history):
+    """The averages come from rounded numbers; the single games add up to the exact ones."""
+    single, seasons = {}, [r for r in fill.tables()["PlayerSeasons"] if r["is_total"] == 1]
+    for r in history(10):
+        single.setdefault((r["player_id"], r["season"], r["season_type"]), []).append(r)
+    compared = 0
+    for r in seasons:
+        rows = single.get((r["player_id"], r["season"], r["season_type"]))
+        for column, most in (("eff", 0.00501), (f"fp_{OWN}", 1e-6)) if rows else ():
+            assert r[f"{column}_pg"] == pytest.approx(sum(x[column] for x in rows) / len(rows), abs=most), (r["player"], r["season"])
+            compared += 1
+    assert compared > 4000
+
+
+def test_a_file_without_the_new_columns_still_loads(tmp_path):
+    """Before the first run with the new pipeline, defense_by_position.csv has no attempts: then these points stay blank."""
+    data, new = tmp_path / "data", ("oreb_pg", "dreb_pg", "pf_pg", "fgm_pg", "fga_pg", "fg3a_pg", "ftm_pg", "fta_pg", "dd", "td")
+    data.mkdir()
+    write(data / "defense_by_position.csv", [{c: v for c, v in r.items() if c not in new} for r in fill.read(fill.DATA / "defense_by_position.csv")])
+    for i, (points, known) in enumerate(((fill.MINE, False), ({"pts": 1.5, "tov": -1}, True))):
+        result = games.evaluate(tmp_path / str(i), [QUERIES["DefenseByPosition"]], {"MyPoints": [points.get(s) for s in fill.STATS]}, data)["DefenseByPosition"]
+        table = dict(zip(result["columns"], result["data"]))
+        assert set(table["eff_pg"]) == {None} and len(table["team"]) > 1000
+        assert table[f"fp_{OWN}_pg"] == ([r[f"fp_{OWN}_pg"] for r in fill.tables(points=points)["DefenseByPosition"]] if known else [None] * len(table["team"]))
+
+
+def test_the_scoring_file_may_be_untidy(tmp_path):
+    """As the pipeline reads it: capitals, spaces and empty rows and columns do not matter, and a statistic may be missing."""
+    lines = [r.split(",") for r in fill.SCORING.read_text(encoding="utf-8").splitlines()]
+    text = "\n".join(["  STAT , Meaning ,, ESPN_Points ,", ",,,,", *(f" {s.upper()} ,{m},, {p} ," for s, m, p in lines[1:-1] if s != "pf"), "", ",,,,", "Fg3m2,,,,"]) + "\n"
+    (tmp_path / "fantasy_scoring.csv").write_text("\ufeff" + text, encoding="utf-8")
+    result = games.evaluate(tmp_path / "run", [QUERIES["Scoring"]], MINE, config=tmp_path)["Scoring"]
+    got = {row[0]: row[1:] for row in zip(*result["data"])}
+    published, mine = {s: (m, float(p)) for s, m, p in lines[1:]}, {s: fill.counted(fill.MINE).get(s, 0) for s in fill.STATS}
+    assert result["columns"] == QUERIES["Scoring"].columns and set(got) == {*fill.STATS, "fg3m2"} and got.pop("fg3m2") == (None, 0, 0)
+    assert got == {s: (*((None, 0) if s in ("pf", "td") else published[s]), mine[s]) for s in fill.STATS}
 
 
 def test_the_evaluator_refuses_what_excel_2019_or_the_documentation_does_not_know(tmp_path):
@@ -181,7 +234,7 @@ def test_the_evaluator_refuses_what_excel_2019_or_the_documentation_does_not_kno
 def test_queries_read_the_published_files_only_and_no_more_than_they_need(results):
     for q in QUERIES.values():
         assert set(re.findall(r'https?://[^"]+', q.text)) <= {"https://raw.githubusercontent.com"}
-        assert set(re.findall(r'RelativePath = "([^"]+)"', q.text)) <= {"wes-blue/sports-analysis/main/NBA/20-Projects/nba-pipeline/data/"}
+        assert set(re.findall(r'RelativePath = "([^"]+)"', q.text)) <= {"wes-blue/sports-analysis/main/NBA/20-Projects/nba-pipeline/config/" if q.name == "Scoring" else "wes-blue/sports-analysis/main/NBA/20-Projects/nba-pipeline/data/"}
     for case, (_, label, n) in CASES.items():
         season = next((s for s in SEASONS if s["season_label"] == label), SEASONS[0])
         assert results[case]["GameLog"]["files"] == ["seasons.csv", games.games_file(season)]
@@ -196,4 +249,5 @@ def test_a_query_never_mixes_a_download_or_a_cell_with_another_query():
         assert others == (["PlayerSeasons"] if q.name == "Players" else []), q.name
         assert ("Web.Contents" in q.text) == (not others)
         cells = re.findall(r'CurrentWorkbook\(\)\{\[Name = "(\w+)"\]\}', q.text)
-        assert cells == {"GameLog": ["GameLogSeason"], "PlayerGames": ["HistorySeasons"]}.get(q.name, [])
+        points = ["MyPoints"] if any(OWN in c for c in q.columns) else []
+        assert cells == {"GameLog": ["GameLogSeason"], "PlayerGames": ["HistorySeasons"]}.get(q.name, []) + points
