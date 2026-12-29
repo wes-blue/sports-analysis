@@ -32,8 +32,9 @@ def update(options, server, tmp_path):  # noqa: F811
 
 
 def done_on(options, day: date) -> None:  # noqa: F811
+    """At noon UTC: that is the same day in New York, whenever the tests run."""
     path = options.data_dir / "status.csv"
-    path.write_text(re.sub(r"(?m)^\d{4}-\d\d-\d\d", day.isoformat(), path.read_text()))
+    path.write_text(re.sub(r"(?m)^\d{4}-\d\d-\d\dT[\d:]+Z", f"{day}T12:00:00Z", path.read_text()))
 
 
 def why(options, day: date = TODAY) -> str:  # noqa: F811
