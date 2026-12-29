@@ -16,10 +16,11 @@ import xlsxwriter
 
 from .. import VERSION
 from ..queries import Query
-from . import data, fantasy, lists, matchup, matchup_props, player, props, start, trends
+from . import data, dictionary, fantasy, lists, matchup, matchup_props, player, props, start, trends
 from .style import Page, Sheet
 
-SHEETS = [start.SHEET, player.SHEET, matchup.SHEET, matchup_props.SHEET, props.SHEET, trends.SHEET, fantasy.SHEET, fantasy.CALCULATIONS]
+SHEETS = [start.SHEET, player.SHEET, matchup.SHEET, matchup_props.SHEET, props.SHEET, trends.SHEET, fantasy.SHEET, dictionary.SHEET,
+          fantasy.CALCULATIONS]
 
 
 class Book:
@@ -30,7 +31,7 @@ class Book:
         self.wb = xlsxwriter.Workbook(str(path))
         self.wb.set_properties({"title": f"NBA-Analysis {VERSION}", "author": "NBA-Analysis", "company": "",
                                 "comments": "Data: SportsDataverse, CC BY 4.0", "created": datetime(2026, 1, 1)})
-        self.sheets, self.picks, self.areas, self._formats = sheets, picks or {}, {}, {}
+        self.queries, self.sheets, self.picks, self.areas, self._formats = queries, sheets, picks or {}, {}, {}
         self.scoring = [c[3:-3] for q in queries if q.name == "PlayerSeasons" for c in q.columns if c.startswith("fp_")]
         pages = [Page(self, self.wb.add_worksheet(s.name)) for s in sheets]
         tables = [Page(self, self.wb.add_worksheet(q.name)) for q in queries]

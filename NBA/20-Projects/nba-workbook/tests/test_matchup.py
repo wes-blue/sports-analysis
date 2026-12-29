@@ -2,7 +2,7 @@
 
 import pytest
 
-from cases import ABBR, EDGE_KEYS, FANTASY, NOW, SEASONS, T, TEAM_IDS, one, rank, rank_mark, row_of, same
+from cases import ABBR, EDGE_KEYS, NOW, SEASONS, T, TEAM_IDS, one, rank, rank_mark, row_of, same
 from nbaworkbook.sheets.stats import DEFENSE_STATS, TEAM_STATS
 
 STATS = {label: (key, high == 1, bool(judged)) for label, key, high, judged in TEAM_STATS}
@@ -128,7 +128,7 @@ def test_what_each_team_allows(case, match):
     top = row_of(ws, "Detail: what each")
     assert (ws.cell(top + 1, 2).value, ws.cell(top + 1, 9).value) == (f"{TEAMS[away]} allow", f"{TEAMS[home]} allow")
     for r, (label, key) in enumerate(DEFENSE_STATS, start=top + 3):
-        key = key or FANTASY
+        key = key or case.fantasy
         assert ws.cell(r, MID).value == label
         for p, position in enumerate("GFC"):
             group = {d["team_id"]: d for d in T["DefenseByPosition"] if (d["season"], d["season_type"], d["position"]) == (NOW, "REG", position)}

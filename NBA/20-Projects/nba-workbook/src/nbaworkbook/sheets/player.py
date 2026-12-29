@@ -7,15 +7,17 @@ from itertools import groupby
 from xlsxwriter.utility import xl_col_to_name, xl_range_abs, xl_rowcol_to_cell
 
 from .stats import DEFENSE_STATS, LESS_IS_BETTER, PLAYER_STATS, SEASONS, SPLITS, is_share, latest_position
-from .style import GROUP, LINE, NO_DATA, TYPE_A_NAME, Page, Sheet, Value, band, number
+from .style import GROUP, LINE, NO_DATA, NOTE, TYPE_A_NAME, Page, Sheet, Value, band, number
 
 GAMES_SHOWN = 20
+FEW = 5                                                     # with fewer games a row is grey and has no marks
 KEY_ROW = 2                                                 # hidden: the column of the tables that each statistic is in
 FIRST = 3                                                   # the first statistic's column
 LAST = FIRST + len(PLAYER_STATS) - 1
+TOTAL = LAST + 1                                            # fantasy points of a whole season
 LABELS = [label for label, _ in PLAYER_STATS]
 KEYS = {c: key for c, (_, key) in enumerate(PLAYER_STATS, start=FIRST)}
-DIVIDERS = {FIRST + LABELS.index(s) for s in ("MIN", "PTS", "P+R+A", "STL", "FG%", "FPTS")}
+DIVIDERS = {FIRST + LABELS.index(s) for s in ("MIN", "PTS", "P+R+A", "STL", "FG%", "EFF")} | {TOTAL}
 # The lowest game_order of the team, so that sorting the sheet changes nothing
 FIRST_GAME = ('1000-SUMPRODUCT(LARGE(((UpcomingGames[home_team_id]=PlayerTeamID)+(UpcomingGames[away_team_id]=PlayerTeamID))'
               '*(1000-UpcomingGames[game_order]),1))')
@@ -34,17 +36,19 @@ VALUES = (
 
 def write(page: Page) -> None:
     ws = page.ws
-    page.title("Player", LAST)
+    page.title("Player", TOTAL)
     ws.set_column(0, 0, None, None, {"hidden": True})
     ws.set_column(1, 1, 27)
     for c in range(2, LAST + 1):
         ws.set_column(c, c, 9.6 if c in KEYS and is_share(KEYS[c]) else 8.2)      # room for "▲ 100.0%"
+    ws.set_column(TOTAL, TOTAL, 11)
     ws.set_row(KEY_ROW, None, None, {"hidden": True})
     for c, key in KEYS.items():
         page.key(KEY_ROW, c, key)
 
     page.write(3, 1, "Player", page.fmt(bold=True))
     page.pick("PlayerPick", 3, 2, "LeBron James", "=PlayerList", TYPE_A_NAME, last=6)
+    page.write(4, 1, ("=ScoringNote", ""), page.note)
     page.write(3, 8, (
         f'=IF(COUNT(Status[data_through])=0,"{NO_DATA}",IF(PlayerID="","This name is not in the list.",'
         'IFERROR(INDEX({"Guard","Forward","Center"},MATCH(PlayerPosition,{"G","F","C"},0)),"Position unknown")'
@@ -59,12 +63,12 @@ def write(page: Page) -> None:
     _form(page, 6)
     _opponent(page, 18)
     _seasons(page, 25)
-    _reach(page, 37, games=41)
-    _games(page, 40)
+    _reach(page, 38, games=42)
+    _games(page, 41)
 
 
-def _heading(page: Page, row: int, first, second: str = "Games") -> None:
-    page.heading(row, [first, second, *LABELS], align="right", dividers=DIVIDERS, centered=(2,) if second == "Result" else ())
+def _heading(page: Page, row: int, first, second: str = "Games", more: tuple[str, ...] = ()) -> None:
+    page.heading(row, [first, second, *LABELS, *more], align="right", dividers=DIVIDERS, centered=(2,) if second == "Result" else ())
 
 
 def _look(page: Page, i: int, c: int, end: str = "", **more):
@@ -99,9 +103,12 @@ def _form(page: Page, row: int) -> None:
         c, *_ = columns = list(group)
         now, all_games = xl_rowcol_to_cell(base + 1, c), xl_rowcol_to_cell(base, c, row_abs=True)
         for sign, factor, arrow, good in ((">", 1.1, "▲", not less), ("<", 0.9, "▼", less)):
-            page.mark((base + 1, c, last, columns[-1]), f"=AND(ISNUMBER({now}),ISNUMBER({all_games}),{now}{sign}={factor}*{all_games},{now}{sign}{all_games})",
-                      good, number(KEYS[c], arrow))
-    page.write(last + 1, 1, "▲ at least 10% above the season average.  ▼ at least 10% below.  Green is good, red is bad: fewer turnovers (TOV) are good.  Few games mean little.", page.note)
+            # Of a number below zero, 10% more is 0.9 times that number
+            page.mark((base + 1, c, last, columns[-1]), f"=AND(ISNUMBER({now}),ISNUMBER({all_games}),$C{base + 2}>={FEW},"
+                      f"{now}{sign}=IF({all_games}<0,{2 - factor:.1f},{factor})*{all_games},{now}{sign}{all_games})", good, number(KEYS[c], arrow))
+    for first, end, color in ((base, base, NOTE), (base + 1, last, "#7F8896")):         # darker on the darker first row
+        page.rule((first, 1, end, LAST), f"=AND(ISNUMBER($C{first + 1}),$C{first + 1}<{FEW})", font_color=color, italic=True)
+    page.write(last + 1, 1, f"▲ at least 10% above the season average.  ▼ at least 10% below.  Green is good, red is bad: fewer turnovers (TOV) are good.  Grey: fewer than {FEW} games, too few to compare.", page.note)
 
 
 def _opponent(page: Page, row: int) -> None:
@@ -109,7 +116,7 @@ def _opponent(page: Page, row: int) -> None:
     _heading(page, row, ('=IF(NextOpponent="","Next opponent","What "&NextOpponent&" allows"&IFERROR(INDEX({" to guards"," to forwards"," to centers"},MATCH(PlayerPosition,{"G","F","C"},0)),""))',
                          "Next opponent"))
     where = 'DefenseByPosition[season],CurrentSeason,DefenseByPosition[season_type],"REG",DefenseByPosition[position],PlayerPosition'
-    known = {key for _, key in DEFENSE_STATS}
+    known = {key for _, key in DEFENSE_STATS} | {"eff_pg"}
     for i, label in enumerate(("Allows per game", "League average", "Rank (1 = allows most)")):
         r, end = row + 1 + i, ("", "group", "table")[i]
         who = ("DefenseByPosition[team_id],NextOpponentID", 'DefenseByPosition[team],IF(NextOpponentID="","-","LEAGUE")', "")[i]
@@ -133,7 +140,7 @@ def _seasons(page: Page, row: int) -> None:
     page.write(row - 1, 1, "Games counted below", page.fmt(bold=True))
     page.pick("PlayerGamesPick", row - 1, 2, "Regular season", ["Regular season", "Playoffs"], "Pick one of the two.", last=4)
     page.write(row - 1, 0, ('=IF(PlayerGamesPick="Playoffs","POST","REG")', "REG"))
-    _heading(page, row, "Season by season, per game")
+    _heading(page, row, "Season by season, per game", more=("FPTS total",))
     for i in range(SEASONS):
         r, end = row + 1 + i, "group" if i == 0 else "table" if i == SEASONS - 1 else ""
         page.write(r, 0, (f'=IFERROR(LARGE(Seasons[season],{i + 1}),"")', ""))
@@ -144,6 +151,9 @@ def _seasons(page: Page, row: int) -> None:
                    _look(page, i, 1, end))
         for c in range(2, LAST + 1):
             _average(page, r, c, "PlayerSeasons", where, {}, end, i)
+        games, points = f"$C{r + 1}", xl_rowcol_to_cell(r, LAST)
+        page.write(r, TOTAL, (f'=IF(COUNT({games},{points})<2,"",ROUND(ROUND({games}*{points},3),0))', ""), _look(page, i, TOTAL, end, num_format="#,##0_)"))
+    page.write(row + SEASONS + 1, 1, "EFF: efficiency = points + rebounds + assists + steals + blocks - missed shots - missed free throws - turnovers.  FPTS total: fantasy points of the whole season.", page.note)
 
 
 def _reach(page: Page, row: int, games: int) -> None:

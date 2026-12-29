@@ -24,7 +24,7 @@ def rules(book: Path, names=ANALYSIS, last_row: int = 200) -> list[tuple[str, st
         for _, area, rule in sorted(listed, key=lambda r: r[0]):
             left, top, right, bottom = range_boundaries(area)
             first = ws.cell(top, left).coordinate
-            look = rule.dxf.fill.bgColor.rgb[2:] if rule.dxf.fill else None, rule.dxf.numFmt.formatCode if rule.dxf.numFmt else None
+            look = rule.dxf.fill.bgColor.rgb[2:] if rule.dxf.fill else None, rule.dxf.numFmt.formatCode if rule.dxf.numFmt else None, bool(rule.dxf.font and rule.dxf.font.i)
             for row in range(top, min(bottom, last_row) + 1):
                 for col in range(left, right + 1):
                     cell = ws.cell(row, col).coordinate
@@ -41,13 +41,16 @@ def sheet(found: list[tuple[str, str, str, tuple]]) -> Sheet:
 
 
 def shown(book, found) -> dict[tuple[str, str], dict]:
-    """The look of every marked cell: the fill and the number format of the first rule that is true and has one."""
+    """The look of every marked cell: the fill and the number format of the first rule that is true and has one, and
+    whether one makes it slanted."""
     looks: dict[tuple[str, str], dict] = {}
-    for r, (name, cell, _, (fill, form)) in enumerate(found, start=1):
+    for r, (name, cell, _, (fill, form, slanted)) in enumerate(found, start=1):
         if book["Marks"].cell(r, 1).value == 1:
             look = looks.setdefault((name, cell), {})
             if fill:
                 look.setdefault("fill", fill)
             if form:
                 look.setdefault("format", form)
+            if slanted:
+                look["slanted"] = True
     return looks

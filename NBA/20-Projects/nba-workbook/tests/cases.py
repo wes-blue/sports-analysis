@@ -10,6 +10,7 @@ import pytest
 
 import fill
 import games
+from nbaworkbook.queries import OWN
 from nbaworkbook.sheets.stats import TEAM_STATS
 
 SCORING = next(c for c in fill.read(fill.PIPELINE / "config" / "fantasy_scoring.csv")[0] if c not in ("stat", "meaning"))
@@ -77,20 +78,37 @@ def _reach(pair) -> int:
 
 FAR_APART = max(permutations(TEAM_IDS, 2), key=_reach)
 
+FEW = _player(lambda r: r["season"] == NOW and one("PlayerForm", player_id=r["player_id"], split="SEASON")["games"] in (2, 3, 4))
+
+
+def typed_points(points: dict) -> dict:
+    """The yellow cells of the points on the Fantasy sheet."""
+    return {f"Fantasy!C{36 + fill.STATS.index(s)}": "" if v is None else v for s, v in points.items()}
+
+
+def fantasy(picks: dict) -> str:
+    """The column of the scoring that counts."""
+    return f"fp_{OWN}_pg" if picks.get("ScoringPick") == OWN else FANTASY
+
+
 _teams = list(TEAM_IDS)
+# The points in the data are those of fill.MINE. "traded": they are still typed. "retired": typed, but the published ones
+# count. "center": others were typed after the refresh.
 CASES = {
     "default": {},
     "traded": {"PlayerPick": TRADED, "ReachStat": "P+R+A", "ReachNumber": 12.5,
                "GamePick": T["UpcomingGames"][-1]["game"] if T["UpcomingGames"] else "", "AwayPick": _teams[3],
                "TrendStat": "Fantasy points", "TrendStat2": "Rebounds", "TrendPer": "36 minutes", "TrendReference": "NBA average",
-               "TrendPick1": TRADED, "TrendPick2": "", "TrendPick3": "Nobody Atall", "TrendFromPick": SEASONS[NOW - 4]},
+               "TrendPick1": TRADED, "TrendPick2": "", "TrendPick3": "Nobody Atall", "TrendFromPick": SEASONS[NOW - 4], "ScoringPick": OWN} | typed_points(fill.MINE),
     "retired": {"PlayerPick": RETIRED, "PlayerGamesPick": "Playoffs", "GameLogSeason": SEASONS[NOW - 1], "GamePick": "2001-01-01 A at B",
                 "TrendGames": "Playoffs", "TrendStat": "Three-point %", "TrendStat2": "Minutes", "TrendPer": "36 minutes",
-                "TrendReference": "Position average", "TrendPick1": RETIRED, "TrendFromPick": SEASONS[NOW - 1], "TrendToPick": SEASONS[NOW - 6]},
+                "TrendReference": "Position average", "TrendPick1": RETIRED, "TrendFromPick": SEASONS[NOW - 1], "TrendToPick": SEASONS[NOW - 6]} | typed_points(fill.MINE),
     "teams": {"PlayerPick": MOVED, "TrendKind": "Teams", "TrendPick1": _teams[1], "TrendPick2": _teams[20], "TrendPick3": "LeBron James", "TrendToPick": "1999-00",
-              "TrendStat": "Offensive rebound %", "TrendStat2": "Wins", "TrendReference": "Position average", "AwayPick": FAR_APART[0], "HomePick": FAR_APART[1]},
+              "TrendStat": "Offensive rebound %", "TrendStat2": "Wins", "TrendReference": "Position average", "AwayPick": FAR_APART[0], "HomePick": FAR_APART[1], "ScoringPick": "No such scoring"},
     "center": {"PlayerPick": CENTER, "TrendPick1": CENTER, "TrendStat": "Points", "TrendStat2": "Double-doubles", "TrendPer": "36 minutes",
-               "TrendReference": "Position average", "TrendToPick": SEASONS[NOW - 1], "AwayPick": _teams[5], "HomePick": _teams[5]},
+               "TrendReference": "Position average", "TrendToPick": SEASONS[NOW - 1], "AwayPick": _teams[5], "HomePick": _teams[5],
+               "ScoringPick": OWN, "ReachStat": "EFF", "ReachNumber": 15} | typed_points(fill.MINE | {"reb": 1.26}),
+    "few": {"PlayerPick": FEW, "TrendStat": "Efficiency", "ReachStat": "FPTS", "ReachNumber": 7.5, "ScoringPick": OWN} | typed_points(fill.MINE),
 }
 COUNTS = "min pts reb ast fg3m stl blk tov oreb dreb pf plus_minus fgm fga fg3a ftm fta".split()
 SORTED = ("traded", "retired", "teams", "center")
@@ -107,7 +125,7 @@ def log_for(picks) -> list[dict]:
             "season": NOW, "game_order": order, "player_id": pid if order % 11 == 5 else f"x{order % 11}",
             "game_date": date(NOW - 1, 11, 1 + order % 28), "home_away": rng.choice(["HOME", "AWAY", "NEUTRAL"]), "opponent": "BOS",
             "result": rng.choice("WL"), "pra": n["pts"] + n["reb"] + n["ast"], "fg_pct": rng.choice([None, 0.5, 0.25]),
-            f"fp_{SCORING}": n["pts"] * 1.5})
+            f"fp_{SCORING}": n["pts"] * 1.5, f"fp_{OWN}": n["pts"] * 0.75, "eff": n["pts"] - n["tov"]})
     return rows[::-1] if picks.get("PlayerPick") != RETIRED else [r for r in rows if r["player_id"] != pid]
 
 

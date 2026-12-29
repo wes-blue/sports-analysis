@@ -13,7 +13,7 @@ Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026
 | 6 | Easier to read, better Matchup and Trends | Done |
 | 7 | New Props and Fantasy sheets: workbook 1.001.00 holds 6 and 7 | Done, passed the owner's Excel test on 2026-12-26 |
 | 8 | New Matchup Props sheet: workbook 1.002.03 | Done. 1.002.00 listed wrong players in Excel, 1.002.01 the right ones, 1.002.02 and 1.002.03 are easier to read |
-| 9 | Six ideas from the NFL project and the owner: workbook 1.003.00, then five extras | 9A and 9B in progress, 9C planned |
+| 9 | Six ideas from the NFL project and the owner: workbook 1.003.00, then five extras | 9A done, 9B waits for the owner's Excel test, 9C planned |
 | 10 | Draft sheet, for September 2027 | Approved |
 
 ## Stage 1. Foundation: done

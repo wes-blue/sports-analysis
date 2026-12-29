@@ -16,9 +16,9 @@ import pytest
 import fill
 import games
 import marks
-from cases import ABBR, CASES, CENTER, FANTASY, NOW, PLAYER_IDS, RETIRED, SEASONS, T, TEAM_IDS, row_of, same
+from cases import ABBR, CASES, CENTER, NOW, PLAYER_IDS, RETIRED, SEASONS, T, TEAM_IDS, row_of, same, typed_points
 from conftest import Case
-from nbaworkbook.queries import PLAYER_GAMES
+from nbaworkbook.queries import OWN as MY_POINTS, PLAYER_GAMES
 from nbaworkbook.sheets import data
 from nbaworkbook.sheets.stats import MONTHS, PLAYER_TRENDS, TEAM_TRENDS
 
@@ -45,13 +45,14 @@ MOST, SOMETIMES = _players()
 # "order" of PlayerGames: "apart" puts thousands of rows between the games of each player
 OWN = {
     "all four filters": {"TrendWhere": "Home", "TrendAgainst": "Memphis Grizzlies", "TrendStarted": "Yes", "TrendResult": "Won",
-                         "TrendNumber": 24.5, "TrendRolling": 5, "TrendReference": "NBA average"},
+                         "TrendStat2": "Efficiency", "TrendNumber": 24.5, "TrendRolling": 5, "TrendReference": "NBA average"},
     "started, lost": {"TrendPick1": SOMETIMES, "TrendPick2": CENTER, "TrendStat": "True shooting %", "TrendStat2": "Effective field goal %",
                       "TrendStarted": "Yes", "TrendResult": "Lost", "TrendNumber": 0.6, "TrendRolling": 20, "TrendToPick": SEASONS[NOW - 1], "order": "sorted"},
     "playoffs away per 36": {"HistorySeasons": 10, "TrendPick1": MOST, "TrendPick3": "", "TrendGames": "Playoffs", "TrendWhere": "Away", "TrendPer": "36 minutes",
                              "TrendStat": "Rebounds", "TrendStat2": "Free throw %", "TrendNumber": 7, "order": "apart"},
     "off the bench": {"HistorySeasons": 10, "TrendPick1": SOMETIMES, "TrendPick2": MOST, "TrendStarted": "No", "TrendStat": "Fantasy points",
-                      "TrendStat2": "Three-point %", "TrendPer": "36 minutes", "TrendFromPick": SEASONS[NOW - 9], "order": "apart"},
+                      "TrendStat2": "Three-point %", "TrendPer": "36 minutes", "TrendFromPick": SEASONS[NOW - 9], "order": "apart",
+                      "ScoringPick": MY_POINTS} | typed_points(fill.MINE),
     "counts": {"TrendPick1": CENTER, "TrendResult": "Won", "TrendStat": "Games played", "TrendStat2": "Double-doubles", "TrendNumber": 1, "TrendWhere": ""},
     "double-doubles": {"TrendPick1": CENTER, "TrendResult": "Won", "TrendStat": "Double-doubles", "TrendStat2": "Games played", "TrendNumber": 1},
     "nothing fits": {"TrendWhere": "Here", "TrendAgainst": "Nobody", "TrendNumber": "24,5", "TrendRolling": 7, "TrendStat": "Points", "order": "sorted"},
@@ -67,7 +68,7 @@ def _rows(name: str) -> dict:
     picks = dict(zip(("TrendPick1", "TrendPick2", "TrendPick3"), DEFAULTS)) | OWN[name]
     ids = {PLAYER_IDS[v] for v in picks.values() if v in PLAYER_IDS}
     others = {p["player_id"] for p in T["FantasyPlayers"][:: 60 if picks.get("order") == "apart" else 120]} - ids
-    rows = {n: T[n] for n in ("TeamSeasons", "Players", "Teams", "Seasons", "Status")}
+    rows = {n: T[n] for n in ("TeamSeasons", "Players", "Teams", "Seasons", "Status", "Scoring")}
     rows["PlayerSeasons"] = [r for r in T["PlayerSeasons"] if r["player_id"] in ids or "TrendReference" in picks]
     rows["TeamMonths"] = [r for r in T["TeamMonths"] if r["team_id"] == TEAM_IDS.get(picks["TrendPick1"])]
     rows["PlayerMonths"] = [r for r in T["PlayerMonths"] if r["player_id"] in ids]
@@ -120,8 +121,8 @@ class Wanted:
         self.ids = [(TEAM_IDS if self.teams else PLAYER_IDS).get(n) for n in self.names]
         stats = dict(TEAM_TRENDS if self.teams else PLAYER_TRENDS)
         self.stat, self.stat2 = case.pick("TrendStat", "Points"), case.pick("TrendStat2", "")
-        self.key = stats[self.stat] or FANTASY
-        self.key2 = (stats[self.stat2] or FANTASY) if self.stat2 else None
+        self.key = stats[self.stat] or case.fantasy
+        self.key2 = (stats[self.stat2] or case.fantasy) if self.stat2 else None
         self.reference = case.pick("TrendReference", "None")
         self.set = {n: case.pick(n, "All") for n in FILTERS if case.pick(n, "All") not in ("", "All")}
         self.filtered = bool(self.set) and not self.teams
@@ -294,7 +295,8 @@ def test_names_marks_and_notes(case, wanted, ws):
         f"    ·    Dashed: {wanted.stat2}{wanted.unit(wanted.key2)}" if wanted.key2 and wanted.ids[0] else "")
     first, second = (ws.cell(r, 2).value or "" for r in (top + 9, top + 10))
     assert first == ("The newest season counts the games played so far.  " if NOW in wanted.seasons else "") + "Grey and slanted: fewer than 5 games.  " + (
-        f"Dashed line, right-hand axis: {wanted.stat2}{wanted.unit(wanted.key2)}, {wanted.names[0]}." if wanted.key2 else "")
+        f"Dashed line, right-hand axis: {wanted.stat2}{wanted.unit(wanted.key2)}, {wanted.names[0]}." if wanted.key2 else "") + (
+        "  Fantasy points: your own points." if case.pick("ScoringPick", "") == MY_POINTS and "Fantasy points" in (wanted.stat, wanted.stat2) else "")
     who = "players" if wanted.reference == "NBA average" else (average or "").removeprefix("Average of ")
     assert second == ("There is no NBA average of wins and losses." if wanted.key == "losses" and wanted.reference != "None" else
                       "" if not average else "Dotted line: all teams together." + " Teams have no position." * (wanted.reference == "Position average") if wanted.teams else

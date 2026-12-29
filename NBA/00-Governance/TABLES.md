@@ -243,6 +243,8 @@ One row per team and final game of all 10 seasons, so each game has two rows. So
 
 The games are those counted in `games`, `wins` and `losses` of `team_seasons.csv`. They come from the schedule, so games without player statistics are included. To find a team's games, match `team_id`, because an abbreviation can change between seasons. None has in the 10 seasons up to 2026-27.
 
+In the workbook, `TeamGames` has two more columns: `result`, `W` or `L`, and `game_order`, which counts up by date over all rows.
+
 ### 2.13 `GameLog` and `PlayerGames`, only in the workbook
 
 Both are read from the files of 2.8. `GameLog` holds every player of the season picked on the Start sheet. `PlayerGames` holds the players of `fantasy_players.csv` over the last seasons, as many as the Start sheet says.
@@ -251,8 +253,21 @@ Both are read from the files of 2.8. `GameLog` holds every player of the season 
 |---|---|
 | The columns of 2.8 | `GameLog` leaves out `game_no`. `PlayerGames` leaves out the IDs of games and teams, position, scores, offensive and defensive rebounds and fouls. |
 | `result` | `W` or `L` |
-| `pra`, `pr`, `pa`, `ra`, `sb`, the percentages, `dd`, `td` | As in 2.1, for the one game. `dd` and `td` are 1 or 0. `PlayerGames` leaves out the percentages, `dd` and `td`. |
+| `pra`, `pr`, `pa`, `ra`, `sb`, `eff`, the percentages, `dd`, `td` | As in 2.1 and 2.14, for the one game. `dd` and `td` are 1 or 0. `PlayerGames` leaves out the percentages, `dd` and `td`. |
 | `game_order` | Counts up by date over all rows. The sheets use it to find the latest games. |
+
+### 2.14 My own points and efficiency, only in the workbook
+
+`PlayerSeasons`, `PlayerMonths`, `PlayerForm` and `DefenseByPosition` have two more columns at the end. `GameLog` and `PlayerGames` have the same without `_pg`.
+
+| Columns | Meaning |
+|---|---|
+| `fp_My own points_pg` | Fantasy points per game with the points typed on the Fantasy sheet, as they were at the last Refresh All. A cell without a number counts 0. Rounded to 6 decimals, so that times `games` it gives the exact season total. |
+| `eff_pg` | Efficiency per game: points + rebounds + assists + steals + blocks, minus missed field goals, missed free throws and turnovers |
+
+The averages in the files are rounded. Times the games and rounded to whole numbers, they give a player's or team's exact totals again. A `LEAGUE` row is the sum of its teams. With ESPN's points typed, the result rounded to 2 decimals equals `fp_ESPN_Points_pg`, apart from 0.01 in fewer than 1 of 100 rows. A statistic that counts but is missing in a file leaves the result blank.
+
+`Scoring` holds the scoring file of section 3: `stat`, `meaning`, a column for each set, and `My own points`, the typed points as they were at the last Refresh All.
 
 ## 3. Fantasy scoring
 

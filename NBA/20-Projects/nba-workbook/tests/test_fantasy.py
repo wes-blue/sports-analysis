@@ -16,11 +16,12 @@ from openpyxl.utils import get_column_letter as letter
 import fill
 import marks
 from league import ESPN, STATS, League, rounded
+from nbaworkbook.queries import OWN
 from nbaworkbook.sheets import data, fantasy
 from nbaworkbook.sheets.style import NO_DATA
 
 T = {name: rows for name, rows in fill.tables().items() if name in (
-    "FantasyPlayers", "Schedule", "Teams", "PlayerForm", "PlayerSeasons", "Seasons", "Status")}
+    "FantasyPlayers", "Schedule", "Teams", "PlayerForm", "PlayerSeasons", "Seasons", "Status", "Scoring")}
 SEASON = max(r["season"] for r in T["FantasyPlayers"])
 GAME_DAYS = sorted({g["game_date"] for g in T["Schedule"] if g["season_type"] == "REG"})
 OPENING, CLOSING = GAME_DAYS[0], GAME_DAYS[-1]
@@ -45,7 +46,8 @@ def slots(*numbers) -> dict:
 
 
 def scoring(**values) -> dict:
-    return {f"Fantasy!C{36 + STATS.index(k)}": v for k, v in values.items()}
+    """Points typed, and chosen on the Start sheet."""
+    return {"ScoringPick": OWN} | {f"Fantasy!C{36 + STATS.index(k)}": v for k, v in values.items()}
 
 
 def drawn(seed: int) -> dict:
@@ -87,6 +89,8 @@ CASES = {
     "all centers": (team(CENTERS[:14]) | {START: MIDDLE, "AddPosition": "C", "AddLong": "Yes"}, None),
     "equal scores": (team([*KNOWN[:14:-1], KNOWN[2], KNOWN[1]][-14:]) | {START: MIDDLE, DAYS: 10}, twins),
     "own points": (team(KNOWN[40:54], TWO) | slots(1, 2, 0, 1, 5) | scoring(pts=0.5, reb=0, tov=-2.5, fga=-1.25, pf=-1.5, dd=5, td=10, ast=-1, stl=2) | {START: OPENING}, None),
+    "own points, as at the refresh": (team(KNOWN[40:54]) | scoring(**fill.MINE) | {START: MIDDLE}, None),
+    "points that do not count": (team(KNOWN[40:54]) | scoring(pts=5, reb=None, ast="x") | {"ScoringPick": "ESPN_Points", START: MIDDLE}, None),
     "no slots": (team(KNOWN[40:50]) | slots(0, 0, 0, 0, 0) | {START: MIDDLE}, None),
     "no points": (team(KNOWN[40:50]) | scoring(**dict.fromkeys(STATS, 0)) | {START: MIDDLE}, None),
     "before the season": (team(KNOWN[:5]) | {START: OPENING - timedelta(days=40)}, None),
@@ -126,8 +130,8 @@ def _calculate(names, folder, rules) -> dict:
     for name, path in zip(names, paths):
         picks, rows = CASES[name][0], dict(tables_of(name))
         ids = {r["player_id"] for r in rows["FantasyPlayers"] if r["player"].lower() in {str(v).replace("\xa0", " ").strip().lower() for v in picks.values()}}
-        for table in ("PlayerForm", "PlayerSeasons"):               # a small file: only the players typed, and one more
-            rows[table] = [r for r in rows[table] if r["player_id"] in ids or r["player"] == KNOWN[0]]
+        for table in ("PlayerForm", "PlayerSeasons"):               # a small file: the players typed, and one more
+            rows[table] = [r for r in rows[table] if r["player_id"] in ids or r["player"] == KNOWN[0] or r.get("split") == "SEASON"]
         fill.write(path, rows, picks, (marks.sheet(rules),))
     folder = fill.calculate(paths[0], folder, *paths[1:]).parent
     return {name: folder / path.name for name, path in zip(names, paths)}
@@ -174,14 +178,14 @@ def check_week(get, x: League) -> None:
     """The days, the three counts per day, and every player's days: P plays, S sits."""
     shown = [d for d in range(14) if d < x.days] if x.show else []
     for d in range(14):
-        c = letter(15 + d)
+        c = letter(16 + d)
         day = x.dates[d]
         for top in (8, 55):
             same(get(f"{c}{top}"), f"{day:%a}" if d in shown else None, (c, top))
             same(get(f"{c}{top + 1}"), str(day.day) if d in shown else None, (c, top + 1))
     counts = {10: [], 11: [], 12: []}
     for d in shown if x.mine else []:
-        c, day = letter(15 + d), x.lineups[d]
+        c, day = letter(16 + d), x.lineups[d]
         games, plays = len(day["games"]), len(day["plays"])
         for row, n in ((10, sum(x.slots) - plays), (11, games), (12, games - plays)):
             same(get(f"{c}{row}"), n if x.teams_on.get(x.dates[d]) else "-", (c, row))
@@ -191,30 +195,30 @@ def check_week(get, x: League) -> None:
     for k in range(16):
         row, r = 13 + k, x.mine[k] if x.show and k < len(x.mine) else None
         if not r:
-            line(get, row, "G", [None] * 22)
+            line(get, row, "G", [None] * 23)
             continue
         on = [d for d in shown if r["i"] in x.lineups[d]["games"]]
         plays = [d for d in on if r["i"] in x.lineups[d]["plays"]]
-        line(get, row, "G", [r["found"]["player"], place(r["where"], r["found"]["team"]), r["score"], len(on), len(plays), len(on) - len(plays), len(plays) * r["score"], r["found"]["missed"]])
-        line(get, row, "O", ["P" if d in plays else "S" if d in on else None for d in range(14)])
+        line(get, row, "G", [r["found"]["player"], place(r["where"], r["found"]["team"]), r["score"], len(on), len(plays), len(on) - len(plays), len(plays) * r["score"], r["found"]["missed"], x.efficiency(r["found"]["player_id"])])
+        line(get, row, "P", ["P" if d in plays else "S" if d in on else None for d in range(14)])
 
 
 def check_drops(get, x: League) -> None:
     for k in range(16):
         r = x.drops[k] if k < len(x.drops) else {}
-        line(get, 34 + k, "G", [r.get(key) for key in ("name", "lost", "score", "season", "last10", "before", "position", "league", "missed")])
-        same(get(f"Q{34 + k}"), r.get("why"), k)
+        line(get, 34 + k, "G", [r.get(key) for key in ("name", "lost", "score", "season", "last10", "before", "position", "league", "missed", "eff")])
+        same(get(f"R{34 + k}"), r.get("why"), k)
 
 
 def check_adds(get, x: League) -> None:
     for k in range(15):
         r = x.adds[k] if k < len(x.adds) else None
         if not r:
-            line(get, 57 + k, "G", [None] * 22)
+            line(get, 57 + k, "G", [None] * 23)
             continue
         days = r["days"]
-        line(get, 57 + k, "G", [r["name"], place(r["where"], r["team"]), r["added"], r["gain"], r["score"], sum(m != "" for m in days), days.count("+"), r["missed"]])
-        line(get, 57 + k, "O", [*days, *[None] * (14 - len(days))])
+        line(get, 57 + k, "G", [r["name"], place(r["where"], r["team"]), r["added"], r["gain"], r["score"], sum(m != "" for m in days), days.count("+"), r["missed"], x.efficiency(r["id"])])
+        line(get, 57 + k, "P", [*days, *[None] * (14 - len(days))])
 
 
 def test_every_night_has_the_best_lineup(case):
@@ -237,6 +241,8 @@ def test_the_cases_cover_what_matters(books):
     assert sum(len(day["games"]) > len(day["plays"]) for x in seen.values() for day in x.lineups) > 100
     assert any(r["score"] < 0 for r in seen["own points"].mine) and any(r["score"] >= 0 for r in seen["own points"].mine)
     assert len({r["score"] for r in seen["equal scores"].mine}) < len(seen["equal scores"].mine)
+    states = {c("E34") or "" for c in books.values()}
+    assert len(states) == 3 and not books["own points, as at the refresh"]("E34") and "not count" in books["points that do not count"]("E34")
     assert not seen["no slots"].adds and not seen["no points"].adds and not seen["after the season"].show and seen["just before"].show_weeks
     before, after = ([r["name"] for r in League(CASES["16 players, 14 days"][0], T).adds], [r["name"] for r in seen["taken"].adds])
     assert not set(before[:6]) & set(after) and after[:9] == before[6:] and len(after) == 15
@@ -272,7 +278,7 @@ def test_column_e_says_what_was_understood(case):
     same(case("E9"), f"until {end:%a, %b} {end.day}" if x.days == days else f"◄ 1 to 14: takes {x.days}", "E9")
     for row, default in [*((29 + i, 3) for i in range(5)), *((36 + i, ESPN[k]) for i, k in enumerate(STATS))]:
         value = x.cell(f"C{row}", default)
-        wrong = "◄ blank counts as 0" if value in ("", None) else "◄ no number: 0" if isinstance(value, str) else None
+        wrong = None if row > 35 and not x.own else "◄ blank counts as 0" if value in ("", None) else "◄ no number: 0" if isinstance(value, str) else None
         if row < 34 and not wrong and (value < 0 or value != int(value)):
             wrong = f"◄ takes {max(0, int(value))}"
         same(case(f"E{row}"), wrong, row)
@@ -295,14 +301,18 @@ def test_messages(case):
     else:
         wanted = "No games on these days."
     same(case("B5"), wanted, "B5")
+    state = "The other sheets still use your old points. Click Refresh All." if x.own and x.points != fill.counted(fill.MINE) else \
+        "These points do not count now. Pick My own points on the Start sheet." if not x.own and x.points != fill.counted(ESPN) else None
+    same(case("E34"), state, "E34")
+    same(case("E35"), f"Counts: {OWN if x.own else 'ESPN_Points'}", "E35")
     drop, used = str(x.cell("DropPick", "")).strip(), sum(r["first"] and not r["out"] for r in x.rows)
     free = x.places - used
-    same(case("O53"), None if not x.show else f"The drop costs {rounded(x.lost(x.drop['i']), 1):.1f} points in 4 weeks." if x.drop else
+    same(case("P53"), None if not x.show else f"The drop costs {rounded(x.lost(x.drop['i']), 1):.1f} points in 4 weeks." if x.drop else
          "That player is not on your team. Nobody is dropped." if drop else f"{free} of {x.places} places are free." if free > 0 else
-         f"Your {x.places} places are full. Pick whom to drop.", "O53")
+         f"Your {x.places} places are full. Pick whom to drop.", "P53")
     most = x.cell("AddMost", "")
-    same(case("O54"), "Score at most: not a number. No limit." if isinstance(most, str) and most else None if not x.show else "Nobody adds points on these days." if not x.adds
-         else "Only stars? Type 30 at Score at most to hide them." if most == "" else None, "O54")
+    same(case("P54"), "Score at most: not a number. No limit." if isinstance(most, str) and most else None if not x.show else "Nobody adds points on these days." if not x.adds
+         else "Only stars? Type 30 at Score at most to hide them." if most == "" else None, "P54")
 
 
 def test_the_three_answers_on_top(case):
@@ -315,17 +325,17 @@ def test_the_three_answers_on_top(case):
     first = x.drops[0] if x.drops else None
     same(case("I4"), first and first["name"], "I4")
     same(case("I5"), first and (f"costs {rounded(first['lost'], 1):.1f} points in 4 weeks" if first["lost"] else "costs nothing in 4 weeks"), "I5")
-    same(case("O3"), "Best player to add" + (" after the drop" if x.drop else ""), "O3")
+    same(case("P3"), "Best player to add" + (" after the drop" if x.drop else ""), "P3")
     add = x.adds[0] if x.adds else None
-    same(case("O4"), add and add["name"], "O4")
+    same(case("P4"), add and add["name"], "P4")
     fills = add and add["days"].count("+")
-    same(case("O5"), add and f"adds {rounded(add['added'], 1):.1f} points, fills {fills} empty slot{'' if fills == 1 else 's'}", "O5")
+    same(case("P5"), add and f"adds {rounded(add['added'], 1):.1f} points, fills {fills} empty slot{'' if fills == 1 else 's'}", "P5")
 
 
 def test_marks(case):
     x, look = case.league, lambda a: case.marks.get(("Fantasy", a), {})
     for d in range(14):
-        c, used = letter(15 + d), x.show and d < x.days
+        c, used = letter(16 + d), x.show and d < x.days
         for row in (8, 9, 55, 56):
             assert look(f"{c}{row}").get("fill") == (BLUE if used else None), (c, row)
         empty = case(f"{c}10")
@@ -337,7 +347,8 @@ def test_marks(case):
     for row in range(34, 50):
         season, ten = case(f"J{row}"), case(f"K{row}")
         known = isinstance(season, (int, float)) and isinstance(ten, (int, float))
-        up, down = known and ten >= 1.1 * season and ten > season, known and ten <= 0.9 * season and ten < season
+        more, less = (1.1, 0.9) if known and season >= 0 else (0.9, 1.1)
+        up, down = known and ten >= more * season and ten > season, known and ten <= less * season and ten < season
         assert look(f"K{row}") == ({"fill": GREEN, "format": '"▲" 0.0'} if up else {"fill": RED, "format": '"▼" 0.0'} if down else {}), row
 
 
@@ -357,9 +368,9 @@ def empty(tmp_path_factory):
 def test_before_the_first_refresh(empty):
     ws = empty[1]["Fantasy"]
     assert ws["B5"].value == NO_DATA
-    for area in ("G10:AB12", "G13:AB28", "G34:AB49", "G57:AB71", "E8:E9", "E11:E26", "E36:E206"):
+    for area in ("G10:AC12", "G13:AC28", "G34:AC49", "G57:AC71", "E34:E34", "E8:E9", "E11:E26", "E36:E206"):
         cells = [c for row in ws[area] for c in row if c.value not in (None, "")]
-        assert [c.value for c in cells] == (["Empty slots", "My players with a game", "Left on the bench"] if area == "G10:AB12" else []), area
+        assert [c.value for c in cells] == (["Empty slots", "My players with a game", "Left on the bench"] if area == "G10:AC12" else []), area
     assert not [c.coordinate for row in empty[1]["FantasyCalc"].iter_rows() for c in row if str(c.value).startswith("#")]
 
 

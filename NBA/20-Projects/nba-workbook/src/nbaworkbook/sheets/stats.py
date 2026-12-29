@@ -7,13 +7,13 @@ PLAYER_STATS = [
     ("MIN", "min_pg"), ("PTS", "pts_pg"), ("REB", "reb_pg"), ("AST", "ast_pg"), ("3PM", "fg3m_pg"),
     ("P+R+A", "pra_pg"), ("P+R", "pr_pg"), ("P+A", "pa_pg"), ("R+A", "ra_pg"), ("STL", "stl_pg"), ("BLK", "blk_pg"),
     ("S+B", "sb_pg"), ("TOV", "tov_pg"), ("FG%", "fg_pct"), ("3P%", "fg3_pct"), ("FT%", "ft_pct"),
-    ("TS%", "ts_pct"), ("FPTS", ""),
+    ("TS%", "ts_pct"), ("EFF", "eff_pg"), ("FPTS", ""),
 ]
 PLAYER_TRENDS = [
     ("Points", "pts_pg"), ("Rebounds", "reb_pg"), ("Assists", "ast_pg"), ("Three-pointers made", "fg3m_pg"),
     ("Points + rebounds + assists", "pra_pg"), ("Points + rebounds", "pr_pg"), ("Points + assists", "pa_pg"),
     ("Rebounds + assists", "ra_pg"), ("Steals", "stl_pg"), ("Blocks", "blk_pg"), ("Steals + blocks", "sb_pg"),
-    ("Turnovers", "tov_pg"), ("Fantasy points", ""), ("Minutes", "min_pg"), ("Games played", "games"),
+    ("Turnovers", "tov_pg"), ("Fantasy points", ""), ("Efficiency", "eff_pg"), ("Minutes", "min_pg"), ("Games played", "games"),
     ("Field goals attempted", "fga_pg"), ("Three-pointers attempted", "fg3a_pg"), ("Free throws attempted", "fta_pg"),
     ("Field goal %", "fg_pct"), ("Three-point %", "fg3_pct"), ("Free throw %", "ft_pct"),
     ("Effective field goal %", "efg_pct"), ("True shooting %", "ts_pct"), ("Plus/minus", "plus_minus_pg"),

@@ -248,7 +248,8 @@ def _list_rows(page: Page) -> None:
     page.mark_ranks((FIRST, RANK, LAST, RANK))
     page.write(LAST + 1, 1, (f"Reached: your number or more.  Color and arrows start at {ENOUGH} games.  ▲ average at least 10% above your number, or reached in at least "
                              f"{OFTEN:.0%} of the games.  ▼ at least 10% below, or at most {SELDOM:.0%}.  Grey: under {SMALL} games."), page.note)
-    page.write(LAST + 2, 1, "Opponent allows: per game, all opposing players at the position together, regular season.  Rank 1 allows the most.  Green: the first 5.  Red: the last 5.", page.note)
+    note = "Opponent allows: per game, all opposing players at the position together, regular season.  Rank 1 allows the most.  Green: the first 5.  Red: the last 5.  "
+    page.write(LAST + 2, 1, (f'="{note}"&ScoringNote', note), page.note)
 
 
 def _grey(page: Page, area: tuple[int, int, int, int], games: str) -> None:

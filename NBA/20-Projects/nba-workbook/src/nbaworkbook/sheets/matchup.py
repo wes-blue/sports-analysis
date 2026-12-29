@@ -1,4 +1,4 @@
-"""The Matchup sheet: who has the edge in each statistic, then every number of both teams."""
+"""The Matchup sheet: who has the edge in each statistic, the past meetings, then every number of both teams."""
 
 from __future__ import annotations
 
@@ -78,6 +78,29 @@ RECORDS = [
                                       for team, split in (("AwayID", "AWAY"), ("HomeID", "HOME")))),
     ("Days off before the game", _rest("away"), _rest("home")),
 ]
+# The games of one team against the other
+AGAINST = {own: f"TeamGames[team_id],{own}ID,TeamGames[opponent_id],{other}ID" for own, other in (("Away", "Home"), ("Home", "Away"))}
+MEETINGS = 10
+
+
+def _wins(more: str = "") -> list[str]:
+    return [f'COUNTIFS({AGAINST[side]},TeamGames[result],"W"{more})' for side in ("Away", "Home")]
+
+
+def _wins_at(own: str, other: str) -> tuple:
+    return (f'=IF({own}ID="","Wins at the {own.lower()} team","Wins at "&{own}Code)', f"Wins at the {own.lower()} team"), *(
+        f'COUNTIFS({AGAINST[side]},TeamGames[result],"W",TeamGames[home_away],"{where}")' for side, where in sorted(((own, "HOME"), (other, "AWAY"))))
+
+
+# Label, away team, home team, number format
+HISTORY = [
+    ("Wins, all games", *_wins(), "0"),
+    ("Wins, regular season", *_wins(',TeamGames[season_type],"REG"'), "0"),
+    ("Wins, playoffs and play-in", *("+".join(pair) for pair in zip(_wins(',TeamGames[season_type],"POST"'), _wins(',TeamGames[season_type],"PLAYIN"'))), "0"),
+    (*_wins_at("Away", "Home"), "0"),
+    (*_wins_at("Home", "Away"), "0"),
+    ("Points per game", *(f"AVERAGEIFS(TeamGames[team_score],{AGAINST[side]})" for side in ("Away", "Home")), "0.0"),
+]
 
 
 def write(page: Page) -> None:
@@ -90,11 +113,13 @@ def write(page: Page) -> None:
     ws.freeze_panes(4, 0)
 
     top = 11
-    detail = top + sum(1 + len(keys) for _, keys in EDGES) + len(RECORDS) + 2
+    meetings = top + sum(1 + len(keys) for _, keys in EDGES) + len(RECORDS) + 2
+    detail = meetings + 5 + len(HISTORY) + MEETINGS + 2
     rows = _detail_rows(detail + 3)
     _picks(page)
-    _names(page, 5, top, detail - 3)
+    _names(page, 5, top, meetings - 3)
     _edges(page, top, rows)
+    _meetings(page, meetings)
     positions = _detail(page, detail, rows)
     _positions(page, positions)
 
@@ -151,6 +176,13 @@ def _group(page: Page, row: int, text: str, first: int, last: int) -> None:
         page.write(row, c, text if c == MID else None, look)
 
 
+def _line(page: Page, row: int, i: int, cells: dict[int, tuple]) -> None:
+    """Row i of a table: column -> content, look. The columns without content get the band."""
+    for c in range(1, 14):
+        content, look = cells.get(c, (None, {}))
+        page.write(row, c, content, page.fmt(**{"align": "center", **band(i), **look}))
+
+
 def _edges(page: Page, top: int, detail: dict[str, int]) -> None:
     """One line per statistic. The numbers and ranks come from the detail below."""
     row, i = top, 0
@@ -161,9 +193,7 @@ def _edges(page: Page, top: int, detail: dict[str, int]) -> None:
 
     def line(cells: dict[int, tuple]) -> None:
         nonlocal row, i
-        for c in range(1, 14):
-            content, look = cells.get(c, (None, {}))
-            page.write(row, c, content, page.fmt(**{"align": "center", **band(i), **look}))
+        _line(page, row, i, cells)
         row, i = row + 1, i + 1
 
     for group, keys in EDGES:
@@ -198,6 +228,46 @@ def _edges(page: Page, top: int, detail: dict[str, int]) -> None:
         cell = xl_rowcol_to_cell(top, c)
         for digit, ending in ((1, "st"), (2, "nd"), (3, "rd")):
             page.rule((top, c, end, c), f"=AND(ISNUMBER({cell}),MOD({cell},10)={digit},{cell}<>{10 + digit})", num_format=f'0"{ending}"')
+
+
+def _meetings(page: Page, row: int) -> None:
+    """The record of the two teams against each other, and their latest games. Teams are matched by their IDs. The hidden
+    columns hold the place of each game: its game_order on the right, its row in TeamGames on the left."""
+    first = row + 4 + len(HISTORY)
+    _bar(page, row, 1, LAST, ('=IFERROR("Past meetings since "&INDEX(Seasons[season_label],MATCH(MIN(TeamGames[season]),Seasons[season],0)),"Past meetings")', "Past meetings"), align="left")
+    _bar(page, row + 1, 1, 6, ("=AwayName", "Away team"), AWAY)
+    _bar(page, row + 1, MID, MID, None)
+    _bar(page, row + 1, 8, 13, ("=HomeName", "Home team"), HOME)
+    _group(page, row + 2, "Record", 1, 13)
+    for i, (label, away, home, form) in enumerate(HISTORY):
+        look = {"bold": True, "num_format": form}
+        away, home = ((f'=IF($A${first + 1}="","",{found})', "") for found in (away, home))
+        _line(page, row + 3 + i, i, {6: (away, look), MID: (label, {}), 8: (home, look)})
+    _group(page, first - 1, f"Last {MEETINGS} meetings, newest first", 1, 13)
+    for i in range(MEETINGS):
+        r = first + i
+        n, before = r + 1, f',TeamGames[game_order],"<"&$R{r}' if i else ""
+        page.write(r, GAP, (f'=IF(AwayID="","",_xlfn.MAXIFS(TeamGames[game_order],{AGAINST["Away"]}{before}))', ""))
+        page.write(r, 0, (f'=IFERROR(MATCH($R{n},TeamGames[game_order],0),"")', ""))
+
+        def of(column: str) -> str:
+            return f"INDEX(TeamGames[{column}],$A{n})"
+        none = '""' if i else 'IF(OR(AwayID="",COUNT(TeamGames[season])=0),"","No past meetings")'
+        place = f'IF({of("home_away")}="HOME","at "&AwayCode,IF({of("home_away")}="AWAY","at "&HomeCode,"neutral site"))'
+        kind = f'IF({of("season_type")}="POST","Playoffs",IF({of("season_type")}="PLAYIN","Play-in",IF({of("season_type")}="CUP","NBA Cup final","")))'
+        score = {"bold": True, "num_format": "0"}
+        _line(page, r, len(HISTORY) + i, {
+            5: ((f'=IF($A{n}="","",IF($G{n}>$I{n},"◄ "&$G{n}-$I{n},""))', ""), {}),
+            6: ((f'=IF($A{n}="","",{of("team_score")})', ""), score),
+            MID: ((f'=IF($A{n}="",{none},TEXT({of("game_date")},"ddd, mmm d, yyyy")&"   "&{place})', ""), {}),
+            8: ((f'=IF($A{n}="","",{of("opponent_score")})', ""), score),
+            9: ((f'=IF($A{n}="","",IF($I{n}>$G{n},$I{n}-$G{n}&" ►",""))', ""), {}),
+            11: ((f'=IF($A{n}="","",{kind})', ""), {"font_color": NOTE, "italic": True})})
+    end = first + MEETINGS
+    for c, color in ((5, AWAY), (9, HOME)):
+        page.rule((first, c, end - 1, c), f'={xl_rowcol_to_cell(first, c)}<>""', bg_color=color, font_color="#FFFFFF", bold=True, bottom=1, bottom_color="#FFFFFF")
+    page.write(end, 1, "Number in the bar: won by how many points.  The Cup final counts only in all games and points per game.  Past meetings say little about the next game.", page.note)
+    page.write(end + 1, 1, "Games on a neutral court count at neither team.  Those of summer 2020 were all in Orlando, but count at the team that the schedule names as home.", page.note)
 
 
 def _detail_rows(first: int) -> dict[str, int]:
@@ -275,7 +345,8 @@ def _positions(page: Page, row: int) -> None:
     for i, (label, key) in enumerate(DEFENSE_STATS):
         page.key(first + i, 0, key)
         page.write(first + i, MID, label, page.fmt(align="center", bold=True, **band(i)))
-    page.write(first + len(DEFENSE_STATS), 1, "Rank 1 allows the most.  Green: among the 5 that allow the most.  Red: the 5 that allow the least.  Turnovers (TOV): the other way round.", page.note)
+    note = "Rank 1 allows the most.  Green: among the 5 that allow the most.  Red: the 5 that allow the least.  Turnovers (TOV): the other way round.  "
+    page.write(first + len(DEFENSE_STATS), 1, (f'="{note}"&ScoringNote', note), page.note)
 
 
-SHEET = Sheet("Matchup", "Two teams: who has the edge in each statistic, then every number, also what each allows to guards, forwards and centers.", write, VALUES)
+SHEET = Sheet("Matchup", "Two teams: who has the edge, their past meetings, then every number, also what each allows to guards, forwards and centers.", write, VALUES)
