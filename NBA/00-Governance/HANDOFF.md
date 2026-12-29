@@ -44,6 +44,7 @@ Rewritten at the end of every session. One page at most.
 - Player, Matchup Props, Props and Fantasy take a player's team from the roster file, not from the latest game.
 - When the workbook refreshes, it leaves out upcoming games of earlier days.
 - LibreOffice does not update chart titles that are linked to a cell, and draws a missing season as zero. Excel does neither.
+- GitHub runs all test files of the workbook in one process. A file that changes the program for its own tests must undo it, or later files fail there although they pass alone.
 - Expect about 40 to 80 MB of git growth per season from daily commits.
 
 ## Unfinished work
