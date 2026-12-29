@@ -1,0 +1,3 @@
+# Never convert line endings: the pipeline records a fingerprint of what it publishes.
+20-Projects/**/data/** -text
+20-Projects/**/config/*.csv -text

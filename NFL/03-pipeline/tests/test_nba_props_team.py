@@ -106,8 +106,8 @@ def test_traded_players_are_with_their_new_team_only(nfl):
 
 
 def test_main_players_are_in_order_and_a_missed_game_is_said(nfl):
-    nfl.tables("today")
-    truth = nfl.truth["today"]
+    nfl.tables("week 15")
+    truth = nfl.truth["week 15"]
     assert [n for _, n in truth.chosen("KC")] == ["Patrick Mahomes", "Kenneth Walker III", "Emmett Johnson", "Josh Downs", "Rashee Rice", "Xavier Worthy", "Travis Kelce", "Justin Tucker"]     # as in the approved picture
     said = [v for t in TEAMS for ref, v in nfl.look("today", team=t).items() if ref[0] == "C" and "(missed " in str(v)]
     assert said and {re.search(r"\(missed (\d+)\)", s)[1] for s in said} <= {"1", "2"}
@@ -127,22 +127,23 @@ def test_there_is_room_for_all_players_of_a_team(files, rules, nfl):  # noqa: F8
 
 # ---------------------------------------------------------------- 3. typed lines
 def test_lines_count_only_with_the_text_of_now(nfl):
-    kc, sf = nfl.tag("today", "KC Chiefs"), nfl.tag("today", "SF 49ers")
+    """After week 15 of 2026, so that names and numbers stay as in the approved picture."""
+    kc, sf = nfl.tag("week 15", "KC Chiefs"), nfl.tag("week 15", "SF 49ers")
     assert re.fullmatch(r"KC, week 16 \(list \d{4,5}\)", kc) and kc != sf
     lines = {1: 1, 2: 0.5, 14: 39.5, 20: 60, 32: 1}
-    plain = nfl.look("today", show="Both teams")
-    right = nfl.look("today", show="Both teams", lines=lines, pick=kc)
+    plain = nfl.look("week 15", show="Both teams")
+    right = nfl.look("week 15", show="Both teams", lines=lines, pick=kc)
     assert right["G5"] == "Your lines count." and right["G9"] == "✓ 14 of 14" and right["U9"] == 1
     same = lambda got: {k: v for k, v in got.items() if k[0] in "EGHIJKLMNOP" and k != "G5" and v != ""} == {k: v for k, v in plain.items() if k[0] in "EGHIJKLMNOP" and v != ""}
     for pick, words in ((None, "do not count yet"), (sf, "another team, week"), (kc.replace("16", "15"), "another team, week"), (kc[:-2] + "x)", "another team, week")):
-        got = nfl.look("today", show="Both teams", lines=lines, pick=pick)
+        got = nfl.look("week 15", show="Both teams", lines=lines, pick=pick)
         assert words in got["G5"] and same(got) and [got[f"U{r}"] for r in (9, 10, 22, 37, 49)] == [0] * 5
-    changed = nfl.look("today", team="SF 49ers", show="Both teams", lines=lines, pick=kc)       # another team, the old text
+    changed = nfl.look("week 15", team="SF 49ers", show="Both teams", lines=lines, pick=kc)       # another team, the old text
     assert "another team" in changed["G5"] and not any(str(changed[f"G{r}"])[0] in "✓✗" for r in range(9, 25))
-    one = nfl.look("today", lines={20: 60})              # only in the block that is not shown
+    one = nfl.look("week 15", lines={20: 60})              # only in the block that is not shown
     assert one["G5"] == ""
     for typed in ("60", -3):
-        assert "not a number" in nfl.look("today", lines={1: typed, 3: 4.5}, pick=kc)["G5"]
+        assert "not a number" in nfl.look("week 15", lines={1: typed, 3: 4.5}, pick=kc)["G5"]
 
 
 def test_a_new_week_and_a_changed_list_change_the_text(nfl, files):  # noqa: F811
@@ -164,9 +165,10 @@ def test_a_new_week_and_a_changed_list_change_the_text(nfl, files):  # noqa: F81
 
 # ---------------------------------------------------------------- 4. marks and colors
 def test_colors(nfl):
-    look = lambda **picks: (nfl.look("today", show="Both teams", **picks), nfl.looks(nfl.all, "nbq_both", "nbq_away1", "nbq_away2", "nba_ranked"))
+    """After week 15 of 2026, so that names and numbers stay as in the approved picture."""
+    look = lambda **picks: (nfl.look("week 15", show="Both teams", **picks), nfl.looks(nfl.all, "nbq_both", "nbq_away1", "nbq_away2", "nba_ranked"))
     fill = lambda color: palette.argb(color)
-    kc = nfl.tag("today", "KC Chiefs")
+    kc = nfl.tag("week 15", "KC Chiefs")
     for team, blue in (("KC Chiefs", 1), ("SF 49ers", 0)):
         got, on = look(team=team)
         for b in (0, 1):
@@ -187,7 +189,7 @@ def test_colors(nfl):
         assert "F" + ref not in on
     got, on = look(lines=lines)
     assert all(("F" + f"{8 + r if r <= 16 else 17 + r}" in on) == (v is not None) for r, v in lines.items())                     # grey: they do not count
-    nfl.look("today")
+    nfl.look("week 15")
     on = nfl.looks(nfl.all, "nbq_both", "nbq_away1", "nbq_away2", "nba_ranked")
     assert all(fill(palette.PAGE) in on[f"{c}{r}"][0] for c in "BCFGP" for r in range(32, 50)) and "B31" not in on
 

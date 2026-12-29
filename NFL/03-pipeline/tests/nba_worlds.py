@@ -33,7 +33,7 @@ class World:
     def tables(self, world: str) -> dict:
         if world not in self.data:
             latest = self.files.about["data_season"]
-            cut = {"today": lambda: self.files, "odd games": lambda: odd_games(self.files), "week 1": lambda: until(self.files, latest, 1), "week 3": lambda: until(self.files, latest, 3),
+            cut = {"today": lambda: self.files, "week 15": lambda: until(self.files, 2026, 15), "odd games": lambda: odd_games(self.files), "week 1": lambda: until(self.files, latest, 1), "week 3": lambda: until(self.files, latest, 3),
                    "playoffs": lambda: until(self.files, latest - 1, 19), "before week 1": lambda: until(self.files, latest - 1, 22),
                    "no coming games": lambda: until(self.files, latest - 1, 22, coming=False)}[world]()
             data = self.data[world] = tables.build(cut, self.rules)

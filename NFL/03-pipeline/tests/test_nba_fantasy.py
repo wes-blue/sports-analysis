@@ -20,7 +20,7 @@ from nflpipe.config import load_config
 from nflpipe.export_xlsx import col_letter
 from nflpipe.nba_tabs import fantasy
 from test_nba_matchup import shown_looks
-from test_one_screens import NFL, constant, equal, files, rules, until  # noqa: F401 (files and rules are fixtures)
+from test_one_screens import NFL, begun, constant, equal, files, rules, until  # noqa: F401 (files and rules are fixtures)
 
 TAB = tab_names.FANTASY
 YEARS = range(2023, 2027)
@@ -29,8 +29,9 @@ YEARS = range(2023, 2027)
 def without_team(files):
     """Two players whose latest game was for a team that the workbook does not know."""
     at = {n: i for i, n in enumerate(files.names)}
-    latest = files.about["data_season"], files.about["data_week"]
-    games = [[*v[:at["team"]], "FA", *v[at["team"] + 1:]] if v[at["player"]] in ("Bijan Robinson", "Tyler Bass") and (v[at["season"]], v[at["week"]]) == latest else v for v in files.games]
+    names, when = ("Bijan Robinson", "Tyler Bass"), lambda v: (v[at["season"]], v[at["week"]])
+    latest = {name: max(when(v) for v in files.games if v[at["player"]] == name) for name in names}        # one of them may have missed the newest week
+    games = [[*v[:at["team"]], "FA", *v[at["team"] + 1:]] if v[at["player"]] in names and when(v) == latest[v[at["player"]]] else v for v in files.games]
     return files._replace(games=games)
 
 
@@ -40,7 +41,7 @@ WORLDS = ("today", "week 1", "week 2", "week 8", "week 17", "week 18", "playoffs
 @pytest.fixture(scope="module")
 def worlds(files, rules):
     latest = files.about["data_season"]
-    make = {"today": lambda: files, "no team": lambda: without_team(files), "playoffs": lambda: until(files, latest - 1, 19), "off-season": lambda: until(files, latest - 1, 22),
+    make = {"today": lambda: files, "after week 15": lambda: until(files, 2026, 15), "week 16 begun": lambda: begun(files, 2026, 15), "no team": lambda: without_team(files), "playoffs": lambda: until(files, latest - 1, 19), "off-season": lambda: until(files, latest - 1, 22),
             "no schedule": lambda: until(files, latest - 1, 22, coming=False), **{f"week {w}": lambda w=w: until(files, latest if w < 15 else latest - 1, w - 1 if w > 1 else 1) for w in (1, 2, 8, 17, 18)}}
     make["week 1"] = lambda: until(files, latest, 1)
     built: dict[str, tuple] = {}
@@ -143,8 +144,8 @@ def test_every_way_to_fill_the_yellow_cells(made, worlds):
 
 def test_the_messages_of_the_season(made, worlds):
     line = lambda world, **picks: look(made, worlds, world, my1="Josh Allen", **picks)[TAB]["B5"]
-    assert line("today") == "The regular season ends after week 18: 3 weeks are left."
-    assert line("today", weeks=3) == "" and line("week 8") == "" and line("week 18") == "The regular season ends after week 18: 1 week is left."
+    assert line("after week 15") == "The regular season ends after week 18: 3 weeks are left."
+    assert line("after week 15", weeks=3) == "" and line("week 8") == "" and line("week 18") == "The regular season ends after week 18: 1 week is left."
     for world in ("playoffs", "no schedule"):
         assert line(world) == "The regular season of 2025 is over. This tab works again when the next schedule is out."
     assert line("off-season") == "Season 2026 has not begun. The scores are from 2025."
@@ -204,17 +205,17 @@ def test_at_most_three_defenses_and_kickers(made, worlds):
 
 def test_who_has_already_played_is_not_the_cheapest(made, worlds):
     """Week 16: the starter of the Thursday game costs nothing any more, and comes last all the same."""
-    truth = worlds("today")[1]
+    truth = worlds("week 16 begun")[1]
     played = [p for p in truth.pool if p["score"] and p["score"] > 5 and truth.game(p, truth.next)[1] == 2]
     others = [p for p in truth.pool if p["score"] and p["score"] > 5 and truth.game(p, truth.next)[1] == 1]
     first = {c: next(p["label"] for p in played if p["position"] == c) for c in ("K", "WR")}
     rest = {c: next(p["label"] for p in others if p["position"] == c) for c in ("QB", "RB")}
-    seen = look(made, worlds, "today", my1=first["K"], my2=rest["QB"], my3=first["WR"], my4=rest["RB"], weeks=1)[TAB]
+    seen = look(made, worlds, "week 16 begun", my1=first["K"], my2=rest["QB"], my3=first["WR"], my4=rest["RB"], weeks=1)[TAB]
     assert {seen["G36"], seen["G37"]} == set(rest.values()) and seen["I4"] == seen["G36"] and seen["I5"].startswith("costs ") and seen["H36"] > 0
     assert {seen["G38"], seen["G39"]} == set(first.values()) and seen["H38"] == seen["H39"] == 0 and all(seen[f"O{r}"].startswith("Already played") == (r > 37) for r in range(36, 40))
-    alone = look(made, worlds, "today", my1=first["K"], weeks=1)[TAB]
+    alone = look(made, worlds, "week 16 begun", my1=first["K"], weeks=1)[TAB]
     assert alone["I4"] == "" and alone["I5"] == "all have already played"
-    later = look(made, worlds, "today", my1=first["K"], first=truth.next + 1)[TAB]
+    later = look(made, worlds, "week 16 begun", my1=first["K"], first=truth.next + 1)[TAB]
     assert later["I4"] == first["K"] and not later["O36"].startswith("Already")
 
 

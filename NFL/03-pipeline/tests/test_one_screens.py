@@ -63,13 +63,29 @@ def until(files, season: int, week: int, coming: bool = True, **changes):
                                                                            "player_built_no": number, "games_built_no": number})
 
 
+def begun(files, season: int, week: int):
+    """After a week, with the first game day of the next one played: its scores are known, its statistics are not."""
+    cut = until(files, season, week)
+    played = {(g["season"], g["week"], g["home"]): g for g in files.schedule}
+    ahead = [g for g in cut.schedule if g["away_score"] is None and g["season"] == season and g["gameday"]]
+    day = min(g["gameday"] for g in ahead)
+    schedule = [{**g, **{k: played[g["season"], g["week"], g["home"]][k] for k in ("away_score", "home_score")}} if g["gameday"] == day else g for g in cut.schedule]
+    assert schedule != cut.schedule                       # the source knows the scores
+    return cut._replace(schedule=schedule)
+
+
 def odd_games(files):
     """The coming games in every form that can happen: no line, spread 0, neutral site, no date, no time, every kind of roof."""
     forms = [{"away_spread": None, "home_spread": None, "total_line": None, "roof": None}, {"away_spread": 0, "home_spread": 0, "total_line": 44, "roof": "dome"},
              {"neutral": 1, "away_spread": 7, "home_spread": -7, "roof": "closed"}, {"gametime": None, "roof": "open", "total_line": None},
              {"gameday": None, "gametime": None}, {"away_rest": None}]
-    todo = iter(forms)
-    out = [{**g, **next(todo, {})} if g["away_score"] is None and g["week"] == 16 else g for g in files.schedule]
+    ahead = [(g["season"], g["week"]) for g in files.schedule if g["away_score"] is None]
+    if ahead.count(min(ahead, default=None)) < len(forms):       # too few games are left in this week, or none at all
+        files = until(files, 2026, 15)
+        ahead = [(g["season"], g["week"]) for g in files.schedule if g["away_score"] is None]
+    coming, todo = min(ahead), iter(forms)
+    out = [{**g, **next(todo, {})} if g["away_score"] is None and (g["season"], g["week"]) == coming else g for g in files.schedule]
+    assert next(todo, None) is None
     return files._replace(schedule=out)
 
 
