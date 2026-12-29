@@ -76,6 +76,7 @@ def build_season(season: int, raw_dir: Path, config: settings.Config, current: i
         "player_months": tab.player_rows(s, config.scoring, monthly=True),
         "team_seasons": tab.team_rows(s, monthly=False),
         "team_months": tab.team_rows(s, monthly=True),
+        "team_games": tab.team_game_rows(s),
         "defense_by_position": tab.defense_rows(s, config.scoring),
         "player_games": tab.player_game_rows(s, config.scoring),
         "seasons": [[str(season), settings.season_label(season), str(int(season == current)),

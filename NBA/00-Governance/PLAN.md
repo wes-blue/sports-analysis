@@ -1,6 +1,6 @@
 # NBA plan
 
-Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026-12-26. Stages 6 and 7 were built without a stop in between and tested by the owner once. The owner asked for Stage 8 on 2026-12-26; the draft sheet moved to Stage 9. Refer to any item by number and letter, for example 6B.
+Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026-12-26. Stages 6 and 7 were built without a stop in between and tested by the owner once. The owner asked for Stage 8 on 2026-12-26 and for Stage 9 on 2026-12-28, after seeing pictures of each change; the draft sheet moved to Stage 10. Refer to any item by number and letter, for example 6B.
 
 **Goal:** NBA statistics refreshed daily by GitHub Actions and loaded into Excel with Refresh All, for player, team, player props, fantasy league and 10-season trend analysis.
 
@@ -13,7 +13,8 @@ Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026
 | 6 | Easier to read, better Matchup and Trends | Done |
 | 7 | New Props and Fantasy sheets: workbook 1.001.00 holds 6 and 7 | Done, passed the owner's Excel test on 2026-12-26 |
 | 8 | New Matchup Props sheet: workbook 1.002.03 | Done. 1.002.00 listed wrong players in Excel, 1.002.01 the right ones, 1.002.02 and 1.002.03 are easier to read |
-| 9 | Draft sheet, for September 2027 | Approved |
+| 9 | Six ideas from the NFL project and the owner: workbook 1.003.00, then five extras | 9A and 9B in progress, 9C planned |
+| 10 | Draft sheet, for September 2027 | Approved |
 
 ## Stage 1. Foundation: done
 
@@ -175,17 +176,41 @@ All other sheets stay as they are. The owner chose by form: all three views, pos
 - Independent review of numbers and of Excel safety, then the owner's Excel test. The owner decides which views stay: all three.
 - *Done when: the owner can compare both teams' players at a glance and Refresh All works.*
 
-## Stage 9. Draft and new season (September and October 2027)
+## Stage 9. Six ideas and five extras (workbook 1.003.00)
 
-**9A. Draft sheet**
+All sheets stay. The owner saw each of the six as a picture, before and after, and approved them on 2026-12-28.
+
+**9A. New data**
+- `team_games`: one row per team and game over 10 seasons, for the past meetings.
+- `defense_by_position` gets shots, free throws, fouls, both kinds of rebounds, double-doubles and triple-doubles, to calculate fantasy points allowed with the owner's own points.
+- The same checks and second calculation as for the other tables. Merged first, so that the data is there when the owner tests the workbook.
+
+**9B. The six ideas**
+1. League scoring everywhere: "Fantasy scoring" on Start offers ESPN's points (the default) and "My own points", the ones typed on Fantasy. The choice counts on every sheet at once. After typing other points, Refresh All brings them to the other sheets. The points stay in the owner's file.
+2. Past meetings on Matchup: the record of the two teams since 2017-18 and their last 10 games.
+3. Few-games warning on Player: under 5 games a row is grey, without arrows.
+4. Data status on Start: up to date, or how many finished games are missing.
+5. Dictionary: a red sheet that explains every column of the data sheets.
+6. Efficiency (EFF: points + rebounds + assists + steals + blocks - missed shots - missed free throws - turnovers) on Player, Trends, Props and Fantasy, and season totals of fantasy points on Player.
+- Independent review, then the owner's Excel test. *Done when: every number matches its separate calculation and Refresh All works in the owner's Excel.*
+
+**9C. Five extras, next**
+1. Matchup Props: fantasy points, true shooting % and EFF, for this season and the past ones. Needs shots, free throws and fouls in `player_history`.
+2. Trends: teams game by game, as players have it. Uses `team_games`, with a few more columns.
+3. Props: grey also for the home or away average when it rests on few games. Today only the season's games count.
+4. "Games through" with the date on every analysis sheet, so nobody has to go back to Start.
+5. Dictionary: also the short names on the sheets, such as P+R+A, TS%, EFF and net rating.
+
+## Stage 10. Draft and new season (September and October 2027)
+
+**10A. Draft sheet**
 - Value of each player over the best one left at the position, share of games played in three seasons, and clashes with the picks made so far.
 
-**9B. New season**
+**10B. New season**
 - Watch the change to 2027-28 in October.
 
 **Later, if the owner asks**
 - Category leagues.
-- Player efficiency, an idea of the owner's from 2026-12-27, not decided yet. Player and Trends already show true shooting %, and Matchup has the teams' ratings. Missing: one figure for a player's whole game, and any efficiency on Matchup Props, Props and Fantasy. Averages over past seasons would need shots added to `player_history`.
 
 ## Who does the work
 
@@ -193,10 +218,10 @@ All other sheets stay as they are. The owner chose by form: all three views, pos
 |---|---|---|
 | Lead: planning, decisions, integration | Top tier | High |
 | Data and pipeline (Stage 2) | Top tier | High |
-| New data files (7A, 8A) | Top tier | High |
-| Automation and Excel (Stages 3, 4, 6, 7B to 7D, 8B and 9) | Top tier | Medium |
+| New data files (7A, 8A, 9A) | Top tier | High |
+| Automation and Excel (Stages 3, 4, 6, 7B to 7D, 8B, 9B, 9C and 10) | Top tier | Medium |
 | Documents | Mid tier | Low |
-| Independent review (5A, 6E, 7E, 8C) | Top tier, not the builders | High |
+| Independent review (5A, 6E, 7E, 8C, 9B) | Top tier, not the builders | High |
 
 ## What to expect
 

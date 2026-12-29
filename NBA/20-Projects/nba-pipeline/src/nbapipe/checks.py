@@ -17,6 +17,7 @@ KEYS = {
     "team_seasons": ("season", "season_type", "team_id"),
     "team_months": ("season", "season_type", "year_month", "team_id"),
     "team_form": ("team_id", "split"),
+    "team_games": ("game_id", "team_id"),
     "defense_by_position": ("season", "season_type", "team_id", "position"),
     "player_games": ("season", "game_id", "player_id"),
     "upcoming_games": ("game_id",),
@@ -136,6 +137,7 @@ def _check_totals(checks: Checks, columns, tables) -> None:
             if add_up(months, c, only) != add_up(seasons, c, only):
                 checks.fail("Values in range", f"{c} in {months} do not add up to {seasons}")
     _check_games(checks, columns, tables)
+    _check_team_games(checks, columns, tables)
     _check_history(checks, columns, tables)
     for table in ("player_form", "team_form"):
         cols = columns[table]
@@ -175,6 +177,36 @@ def _check_games(checks: Checks, columns, tables) -> None:
     for r in tables["seasons"]:
         if r[cols.index("season")] in final and int(r[cols.index("games")]) != final[r[cols.index("season")]]:
             checks.fail("Values in range", "schedule and seasons do not have the same number of final games")
+
+
+def _check_team_games(checks: Checks, columns, tables) -> None:
+    """Both teams of a game tell the same story, and every team's games and wins are those of team_seasons."""
+    rows = [dict(zip(columns["team_games"], r)) for r in tables["team_games"]]
+    if rows != sorted(rows, key=lambda r: (r["game_date"], int(r["game_id"]), int(r["team_id"]))):
+        checks.fail("Values in range", "team_games is not in order of date, game and team")
+
+    swapped = {"team_id": "opponent_id", "team": "opponent", "team_score": "opponent_score"}
+    swapped |= {b: a for a, b in swapped.items()}
+    sides = {"HOME": "AWAY", "AWAY": "HOME", "NEUTRAL": "NEUTRAL"}
+    games: dict[str, list[dict[str, str]]] = {}
+    found: dict[tuple, list[int]] = {}
+    for r in rows:
+        games.setdefault(r["game_id"], []).append(r)
+        total = found.setdefault((r["season"], r["season_type"], r["team_id"]), [0, 0])
+        total[0] += 1
+        total[1] += int(r["team_score"]) > int(r["opponent_score"])
+    for gid, two in games.items():
+        mirrored = {c: two[-1][swapped.get(c, c)] for c in two[-1]}
+        mirrored["home_away"] = sides.get(mirrored["home_away"], "?")
+        if len(two) != 2 or two[0] != mirrored:
+            checks.fail("Values in range", f"team_games: the rows of game {gid} are not two that mirror each other")
+
+    cols = columns["team_seasons"]
+    at = [cols.index(c) for c in ("season", "season_type", "team_id", "games", "wins")]
+    seasons = {tuple(r[i] for i in at[:3]): [int(r[i]) for i in at[3:]]
+               for r in tables["team_seasons"] if r[at[2]] != "0"}
+    for k in sorted(k for k in seasons.keys() | found.keys() if seasons.get(k) != found.get(k))[:5]:
+        checks.fail("Values in range", f"team_games do not add up to team_seasons for {' '.join(k)}")
 
 
 def _check_history(checks: Checks, columns, tables) -> None:

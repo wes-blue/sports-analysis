@@ -55,6 +55,8 @@ def test_publish_then_nothing_new(options):
     assert [r["is_current"] for r in table(options, "seasons")] == ["1", "0"]
     assert len(table(options, "upcoming_games")) == 30
     assert [r["final"] for r in table(options, "schedule")] == ["1"] * 60 + ["0"] * 30
+    days = [r["game_date"] for r in table(options, "team_games")]          # both seasons, the oldest first
+    assert len(days) == 240 and days == sorted(days)
     assert len(table(options, "fantasy_players")) == 330
     history = table(options, "player_history")
     assert len({r["player_id"] for r in history}) == 240                   # without the 90 who never played
@@ -77,6 +79,22 @@ def test_a_new_program_or_source_file_is_recorded_without_new_data(options, raw,
     assert run(options).code == NOTHING_NEW
     after = snapshot(options.data_dir)
     assert {n for n in after if after[n] != before[n]} == {"sources.csv", "status.csv"}
+
+
+def test_a_new_table_and_new_columns_are_published_without_new_data(options, monkeypatch):
+    """The first update with a new program finds the files of the old one."""
+    run(options)
+    good = snapshot(options.data_dir)
+    (options.data_dir / "team_games.csv").unlink()
+    path = options.data_dir / "defense_by_position.csv"
+    path.write_text("".join(line.rsplit(",", 10)[0] + "\n" for line in path.read_text().splitlines()))
+    assert path.read_text().split("\n", 1)[0].endswith(",fp_ESPN_Points_pg")
+    monkeypatch.setattr("nbapipe.run.VERSION", "9.0.0")
+    result = run(options)
+    assert (result.code, result.checks.ok) == (PUBLISHED, True), result.checks.lines()
+    assert set(result.changed) == {"team_games.csv", "defense_by_position.csv", "status.csv"}
+    now = snapshot(options.data_dir)
+    assert now.pop("status.csv") != good.pop("status.csv") and now == good
 
 
 def test_dry_run_publishes_nothing(options):
@@ -341,6 +359,19 @@ def finished(options, config):
     ("player_games", lambda rows: rows[0].__setitem__(16, "31"), "Values in range", "do not add up"),
     ("player_games", lambda rows: rows[0].__setitem__(10, "?") or rows[0].__setitem__(16, "900"),
      "Values in range", "player_games: min is 900"),
+    ("team_games", lambda rows: rows.append(rows[-1]), "No duplicates", "team_games: 202700060"),
+    ("team_games", lambda rows: rows.pop(), "Values in range", "the rows of game 202700060 are not two that mirror"),
+    ("team_games", lambda rows: rows.__delitem__(slice(0, 2)), "Values in range", "add up to team_seasons for 2026 REG 1"),
+    ("team_games", lambda rows: rows[0].__setitem__(9, "99"), "Values in range", "game 202600001 are not two"),
+    ("team_games", lambda rows: rows[0].__setitem__(6, "NEUTRAL"), "Values in range", "game 202600001 are not two"),
+    ("team_games", lambda rows: rows[0].__setitem__(1, "POST"), "Values in range", "game 202600001 are not two"),
+    ("team_games", lambda rows: rows[0].__setitem__(8, "T9"), "Values in range", "game 202600001 are not two"),
+    ("team_games", lambda rows: [r.__setitem__(slice(9, 11), r[:8:-1]) for r in rows[:2]],
+     "Values in range", "add up to team_seasons for 2026 REG 1"),                      # the wrong team won
+    ("team_games", lambda rows: rows.insert(0, rows.pop()), "Values in range", "not in order"),
+    ("team_games", lambda rows: rows.extend([rows.pop(0) for _ in range(120)]), "Values in range", "not in order"),
+    ("defense_by_position", lambda rows: rows[0].__setitem__(-3, "-1"), "Values in range", "fta_pg is -1"),
+    ("defense_by_position", lambda rows: rows[0].__setitem__(-1, "-1"), "Values in range", "td is -1"),
     ("schedule", lambda rows: rows.pop(0), "Values in range", "same number of final games"),
     ("schedule", lambda rows: rows.append(rows[-1]), "No duplicates", "schedule"),
     ("fantasy_players", lambda rows: rows.append(rows[0]), "No duplicates", "fantasy_players: 100 appears"),

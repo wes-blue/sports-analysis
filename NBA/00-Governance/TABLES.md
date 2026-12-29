@@ -68,6 +68,7 @@ The list comes from comparing every player's games in all 10 seasons with Basket
 | `team_seasons.csv` | a team, season and season type | 10 |
 | `team_months.csv` | the same, per calendar month | 10 |
 | `team_form.csv` | a team and a split | Current |
+| `team_games.csv` | a team and a final game | 10 |
 | `defense_by_position.csv` | a team, season, season type and opposing position | 10 |
 | `player_games/player_games_<season>.csv` | a player and a game played | 10, one file each |
 | `upcoming_games.csv` | a scheduled game in the next 7 days | Current |
@@ -143,6 +144,10 @@ What a team's opponents produced, by the opposing player's position group.
 | `pts_pg`, `reb_pg`, `ast_pg`, `fg3m_pg`, `stl_pg`, `blk_pg`, `tov_pg`, `pra_pg` | Allowed per game to all players in the group together |
 | `fg_pct`, `fg3_pct` | Shooting allowed |
 | `fp_<scoring>_pg` | Fantasy points allowed per game |
+| `oreb_pg`, `dreb_pg`, `pf_pg`, `fgm_pg`, `fga_pg`, `fg3a_pg`, `ftm_pg`, `fta_pg` | Allowed per game, like the columns above |
+| `dd`, `td` | Double-doubles and triple-doubles of the group's players in all `box_games` together, not per game |
+
+With the last ten columns, fantasy points allowed can be calculated with any scoring.
 
 A team has a row for all three groups, with zeros when no opponent played at that position. Position is the source's listing, not who guarded whom. In 2024-25 the source stopped listing point guard, shooting guard, small forward and power forward for most players, and moved some forwards to guard. Compare a team with the `LEAGUE` row of the same season, not with its own figure from another season.
 
@@ -230,7 +235,15 @@ All season types count, for any team the player was on. The games are those of 2
 
 In the workbook, `PlayerHistory` has one more column, `key`: the player ID and the split in one text, such as `1966|HOME`, so that one look-up finds a row.
 
-### 2.12 `GameLog` and `PlayerGames`, only in the workbook
+### 2.12 `team_games.csv`
+
+One row per team and final game of all 10 seasons, so each game has two rows. Sorted by date, game and team ID, the oldest first, so that a new day adds lines at the end. It feeds the past meetings on the Matchup sheet.
+
+`season`, `season_type`, `game_id`, `game_date`, `team_id`, `team`, `home_away`, `opponent_id`, `opponent`, `team_score`, `opponent_score`, all as in 2.8
+
+The games are those counted in `games`, `wins` and `losses` of `team_seasons.csv`. They come from the schedule, so games without player statistics are included. To find a team's games, match `team_id`, because an abbreviation can change between seasons. None has in the 10 seasons up to 2026-27.
+
+### 2.13 `GameLog` and `PlayerGames`, only in the workbook
 
 Both are read from the files of 2.8. `GameLog` holds every player of the season picked on the Start sheet. `PlayerGames` holds the players of `fantasy_players.csv` over the last seasons, as many as the Start sheet says.
 
@@ -260,7 +273,7 @@ A failed check stops the update and keeps the last good files.
 | One game a day | No team has two final games on one date |
 | No missing games | Every final game has two team rows and players on both sides |
 | Points add up | Each team's player points equal the final score, and so do its team statistics (2 x FGM + 3PM + FTM) |
-| Values in range | Percentages from 0 to 1 (`efg_pct` and `ts_pct` up to 1.5), no negative counts, makes never above attempts, overtime that fits the players' minutes, and a known position for at least 99% of a season's player lines. Points in the paint, on fast breaks and off turnovers are each no more than the team's score. Months, single games and `player_history.csv` add up to the same totals. |
+| Values in range | Percentages from 0 to 1 (`efg_pct` and `ts_pct` up to 1.5), no negative counts, makes never above attempts, overtime that fits the players' minutes, and a known position for at least 99% of a season's player lines. Points in the paint, on fast breaks and off turnovers are each no more than the team's score. Months, single games and `player_history.csv` add up to the same totals. In `team_games.csv` the two rows of a game mirror each other, and each team's games and wins are those of `team_seasons.csv`. |
 | No shrinking | No season has fewer games or box scores than at the last update, or over 1% fewer player lines. Each team also has at least as many games up to the date of the last update as it had then, so new games cannot hide lost ones. |
 | Second method | Every row, recalculated by separately written code, matches |
 
