@@ -19,3 +19,5 @@ The import itself, the time of a recalculation and of a refresh, links inside th
 ## First try by the owner (2026-12-30)
 
 The file opened and the script started. A second click on Refresh data replaced the progress message and nothing brought it back. The script now shows the running step again on a second click, has NFL > Show progress, and goes on with the tables that are left when Google stopped it. Only `Refresh-script.txt` changed; the workbook stays the one handed over. Tested with a stand-in for Google Sheets, not in Google Sheets.
+
+Asked by the owner the same day: progress inside the longest step. Each table is now written in blocks of 5,000 rows; the message counts the rows written, and a stopped refresh goes on inside a table.

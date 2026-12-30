@@ -292,6 +292,7 @@ function readRules(choice, rows) {
 }
 
 // ---------------------------------------------------------------- Google Sheets
+var BLOCK = 5000;                                            // rows written at a time; the progress is shown after each block
 var LIMIT = 6;                                               // Google stops a script after so many minutes
 
 function onOpen() {
@@ -313,7 +314,7 @@ function minutes(ms) {
 function progressText(saved, running, now) {
   if (!saved) return 'No refresh has been started yet. Click NFL > Refresh data.';
   if (running) return 'Still running, for ' + minutes(now - saved.start) + ' now. ' + saved.text + ' You do not need to click again.';
-  if (saved.state === 'running') return 'The last refresh did not finish: Google stops a script after ' + LIMIT + ' minutes. Click NFL > Refresh data: it goes on with the tables that are left.';
+  if (saved.state === 'running') return 'The last refresh did not finish: Google stops a script after ' + LIMIT + ' minutes. Click NFL > Refresh data: it goes on where it stopped.';
   return saved.text;
 }
 
@@ -345,10 +346,15 @@ function refreshData() {
     info.getRange('C1:D1').setValues([['Written from', 'Last refresh']]);
     known.forEach(function (line, i) {
       if (String(line[2]) === made) return;
-      tell('Step ' + (i + 3) + ' of 8: writing the table ' + line[0] + ' (' + tables[line[0]].length + ' rows).' + (line[0] === 'PlayerGames' ? ' This is the longest step and can take some minutes.' : ''), start);
-      info.getRange(i + 2, 3).setNumberFormat('@').setValue('not finished');
+      var mark = info.getRange(i + 2, 3), from = rowsDone(line[2], made), rows = tables[line[0]];
+      var report = function (done) {
+        tell(blockText(i + 3, line[0], done, rows.length, Date.now() - start), start);
+        mark.setValue('rows ' + done + ' done|' + made);
+      };
+      mark.setNumberFormat('@');
+      report(from);
       SpreadsheetApp.flush();
-      var last = writeTable(book.getSheetByName(line[0]), line[0], tables[line[0]], Number(line[1]));
+      var last = writeTable(book.getSheetByName(line[0]), line[0], rows, Number(line[1]), from, report);
       info.getRange(i + 2, 2).setValue(last);
       SpreadsheetApp.flush();
       info.getRange(i + 2, 3).setValue(made);
@@ -365,8 +371,20 @@ function refreshData() {
   }
 }
 
-/** Writes the rows from row 2 on. The formulas read up to row `last`; rows added before that row are read too. */
-function writeTable(sheet, name, rows, last) {
+/** How many rows of a table a stopped refresh had written already, from the same data and rules. */
+function rowsDone(mark, made) {
+  var m = /^rows (\d+) done\|/.exec(String(mark));
+  return m && String(mark).slice(m[0].length) === made ? Number(m[1]) : 0;
+}
+
+/** For example: Step 3 of 8: PlayerGames, 25,000 of 70,978 rows written (35%), after 1 min 10 s. */
+function blockText(step, name, done, all, ms) {
+  var comma = function (n) { return String(n).replace(/\B(?=(\d{3})+$)/g, ','); };
+  return 'Step ' + step + ' of 8: ' + name + ', ' + comma(done) + ' of ' + comma(all) + ' rows written (' + Math.floor(100 * done / all) + '%), after ' + minutes(ms) + '.';
+}
+
+/** Writes the rows from row 2 on, in blocks; `from` rows are there already. The formulas read up to row `last`; rows added before that row are read too. */
+function writeTable(sheet, name, rows, last, from, report) {
   var columns = COLUMNS[name], need = rows.length + 1;
   if (need > last) {
     var more = need - last + (last > 1000 ? SPARE : 50);
@@ -375,9 +393,11 @@ function writeTable(sheet, name, rows, last) {
     remember(name, last);
   }
   columns.forEach(function (c, i) { if (TEXT[c]) sheet.getRange(2, i + 1, last - 1, 1).setNumberFormat('@'); });          // so that "8:15" and "20261229" stay text
-  for (var i = 0; i < rows.length; i += 10000) {
-    var part = rows.slice(i, i + 10000);
+  for (var i = from; i < rows.length; i += BLOCK) {
+    var part = rows.slice(i, i + BLOCK);
     sheet.getRange(i + 2, 1, part.length, columns.length).setValues(part);
+    SpreadsheetApp.flush();                                  // really written, before it is counted
+    report(i + part.length);
   }
   if (last > need) sheet.getRange(need + 1, 1, last - need, columns.length).clearContent();
   return last;
