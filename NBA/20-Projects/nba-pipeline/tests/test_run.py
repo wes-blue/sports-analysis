@@ -4,6 +4,7 @@ import csv
 import http.client
 import http.server
 import threading
+from collections import Counter
 from datetime import date
 from pathlib import Path
 
@@ -95,6 +96,22 @@ def test_a_new_table_and_new_columns_are_published_without_new_data(options, mon
     assert set(result.changed) == {"team_games.csv", "defense_by_position.csv", "status.csv"}
     now = snapshot(options.data_dir)
     assert now.pop("status.csv") != good.pop("status.csv") and now == good
+
+
+def test_the_files_of_version_1_4_get_their_new_columns(options):
+    """team_games.csv then had no statistics, and player_history.csv only those up to turnovers."""
+    run(options)
+    good = snapshot(options.data_dir)
+    for name, keep in (("team_games", lambda i: i < 11), ("player_history", lambda i: i < 4 or (i - 4) % 18 < 9)):
+        path = options.data_dir / f"{name}.csv"
+        with path.open(encoding="utf-8", newline="") as f:
+            rows = [[v for i, v in enumerate(r) if keep(i)] for r in csv.reader(f)]
+        path.write_text("".join(",".join(r) + "\n" for r in rows))
+    assert rows[0][-1] == "past9_tov" and len(rows[0]) == 40
+    result = run(options)
+    assert (result.code, sorted(result.changed)) == (PUBLISHED, ["player_history.csv", "team_games.csv"])
+    now = snapshot(options.data_dir)
+    assert all(now[n] == good[n] for n in good if n not in ("status.csv", "sources.csv"))
 
 
 def test_dry_run_publishes_nothing(options):
@@ -366,10 +383,23 @@ def finished(options, config):
     ("team_games", lambda rows: rows[0].__setitem__(6, "NEUTRAL"), "Values in range", "game 202600001 are not two"),
     ("team_games", lambda rows: rows[0].__setitem__(1, "POST"), "Values in range", "game 202600001 are not two"),
     ("team_games", lambda rows: rows[0].__setitem__(8, "T9"), "Values in range", "game 202600001 are not two"),
-    ("team_games", lambda rows: [r.__setitem__(slice(9, 11), r[:8:-1]) for r in rows[:2]],
+    ("team_games", lambda rows: [r.__setitem__(slice(9, 11), r[10:8:-1]) for r in rows[:2]],
      "Values in range", "add up to team_seasons for 2026 REG 1"),                      # the wrong team won
     ("team_games", lambda rows: rows.insert(0, rows.pop()), "Values in range", "not in order"),
     ("team_games", lambda rows: rows.extend([rows.pop(0) for _ in range(120)]), "Values in range", "not in order"),
+    ("team_games", lambda rows: rows[0].__setitem__(11, "50"), "Values in range", "impossible totals for T1 in game 202600001"),
+    ("team_games", lambda rows: rows[0].__setitem__(11, "43"), "Values in range", "impossible totals for T1 in game 202600001"),
+    ("team_games", lambda rows: rows[0].__setitem__(11, "53"), "Values in range", "game 202600001 are not two"),
+    ("team_games", lambda rows: [r.__setitem__(11, "53") for r in rows[:2]], "Values in range", "for 2026 REG 1: pace"),
+    ("team_games", lambda rows: rows[0].__setitem__(13, ""), "Values in range", "impossible totals for T1 in game 202600001"),
+    ("team_games", lambda rows: rows[0].__setitem__(slice(11, 25), [""] * 14), "Values in range", "impossible totals for T1"),
+    ("team_games", lambda rows: rows[0].__setitem__(slice(11, 28), [""] * 17), "Values in range", "game 202600001 are not two"),
+    ("team_games", lambda rows: [r.__setitem__(slice(11, 28), [""] * 17) for r in rows[:2]],
+     "Values in range", "for 2026 REG 1: box_games"),
+    ("team_games", lambda rows: rows[0].__setitem__(25, rows[0][9] + "0"), "Values in range", "paint_pts is 1"),
+    ("team_games", lambda rows: rows[0].__setitem__(25, str(int(rows[0][9]) + 1)), "Values in range", "impossible totals for T1"),
+    ("team_games", lambda rows: rows[0].__setitem__(26, "-1"), "Values in range", "impossible totals for T1"),
+    ("team_games", lambda rows: rows[0].__setitem__(27, "0"), "Values in range", "for 2026 REG 1: pts_off_tov_pg"),
     ("defense_by_position", lambda rows: rows[0].__setitem__(-3, "-1"), "Values in range", "fta_pg is -1"),
     ("defense_by_position", lambda rows: rows[0].__setitem__(-1, "-1"), "Values in range", "td is -1"),
     ("schedule", lambda rows: rows.pop(0), "Values in range", "same number of final games"),
@@ -380,7 +410,7 @@ def finished(options, config):
     ("player_history", lambda rows: rows[0].__setitem__(5, "200000"), "Values in range", "now_min is 200000"),
     ("player_history", lambda rows: rows[0].__setitem__(24, "1"), "Values in range", "for 100 ALL"),
     ("player_history", lambda rows: rows.pop(1), "Values in range", "agree with player_games for 100 HOME"),
-    ("player_history", lambda rows: rows.append(["2027", "101", "X", "T1", *["0"] * 36]), "Values in range", "for 101 T1"),
+    ("player_history", lambda rows: rows.append(["2027", "101", "X", "T1", *["0"] * 72]), "Values in range", "for 101 T1"),
 ])
 def test_a_wrong_table_fails_a_check(finished, table, change, check, message):
     columns, tables = finished
@@ -390,6 +420,53 @@ def test_a_wrong_table_fails_a_check(finished, table, change, check, message):
     change(tables[table])
     checks.check_tables(bad, columns, tables)
     assert any(message in m for m in bad.failures[check]), bad.lines()
+
+
+def test_one_more_or_less_in_any_total_is_found(finished):
+    """Without the second method: every total of a team's game counts in team_seasons, and every one of a player's
+    history in player_games."""
+    columns, tables = finished
+
+    def messages(check, row, i, more):
+        found, good = checks.Checks(), row[i]
+        row[i] = str(int(good) + more)
+        check(found, columns, tables)
+        row[i] = good
+        return found.failures["Values in range"]
+    row = tables["team_games"][-1]
+    for i, column in enumerate(columns["team_games"][11:], start=11):
+        for more in (1, -1):
+            found = messages(checks._check_team_games, row, i, more)
+            text = "impossible totals" if column in ("minutes", "reb", "oreb", "dreb") else "to team_seasons for 2027 REG 0: "
+            assert any(text in m for m in found), (column, more, found)
+    row = tables["player_history"][0]
+    assert len(row) == 76
+    for i in range(4, 76):
+        assert messages(checks._check_history, row, i, 1) == ["player_history does not agree with player_games for 100 ALL"]
+    assert messages(checks._check_team_games, tables["team_games"][-1], 11, 0) == messages(checks._check_history, row, 4, 0) == []
+
+
+@pytest.mark.parametrize("tens, dd, td", [(1, 0, 0), (2, 1, 0), (3, 1, 1), (4, 1, 1), (5, 1, 1)])
+def test_double_doubles_and_triple_doubles_in_the_history(finished, tens, dd, td):
+    """A game with ten or more in so many of the five statistics, against the history that belongs to it."""
+    columns, tables = finished
+    game = dict(zip(columns["player_games"], tables["player_games"][-1]))
+    player, five, more = game["player_id"], ("pts", "reb", "ast", "stl", "blk"), Counter()
+    for i, stat in enumerate(five):
+        more[stat] = (10 if i < tens else 9) - int(game[stat])
+    before = sum(int(game[stat]) >= 10 for stat in five)
+    more["dd"], more["td"] = dd - (before > 1), td - (before > 2)
+    tables["player_games"][-1] = [str(int(v) + more[c]) if c in five else v for c, v in game.items()]
+    where = {"ALL", game["home_away"], next(t[1] for t in tables["teams"] if t[0] == game["opponent_id"])}
+    rows = [r for r in tables["player_history"] if r[1] == player and r[3] in where]
+    assert len(rows) == 3
+    for row in rows:
+        for stat, n in more.items():
+            i = columns["player_history"].index(f"now_{stat}")
+            row[i] = str(int(row[i]) + n)
+    found = checks.Checks()
+    checks._check_history(found, columns, tables)
+    assert found.ok, found.lines()
 
 
 def test_a_changed_scoring_file_applies_to_every_season(options, config_dir):

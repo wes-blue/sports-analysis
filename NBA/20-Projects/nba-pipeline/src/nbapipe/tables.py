@@ -12,8 +12,8 @@ from datetime import date, timedelta
 from math import fsum
 
 from .clean import EXTRAS, IX, STATS, TEAM_LINE, Game, PlayerLine, RosterPlayer, Season, TeamLine
-from .settings import (DEFENSE_MORE, GAME_STATS, HISTORY_PARTS, HISTORY_STATS, MIX_STATS, SEASON_TYPES, SPLITS, UPCOMING_DAYS,
-                       season_label)
+from .settings import (DEFENSE_MORE, GAME_STATS, HISTORY_PARTS, HISTORY_STATS, MIX_STATS, SEASON_TYPES, SPLITS,
+                       TEAM_GAME_STATS, UPCOMING_DAYS, season_label)
 
 Row = list[str]
 Scoring = dict[str, dict[str, float]]
@@ -288,14 +288,22 @@ def team_game_rows(season: Season) -> list[Row]:
     """One row per team and final game, in order of date, game and team."""
     abbr = {t: names[0] for t, names in season.team_names.items()}
     rows = []
-    for g in sorted(season.games, key=lambda g: (g.day, int(g.game_id))):
-        for team_id in sorted(g.ids, key=int):
-            side = g.side(team_id)
-            opponent = g.ids[1 - side]
-            rows.append([str(season.season), g.season_type, g.game_id, g.day.isoformat(), team_id, abbr[team_id],
-                         "NEUTRAL" if g.neutral else ("HOME", "AWAY")[side], opponent, abbr[opponent],
-                         str(g.scores[side]), str(g.scores[1 - side])])
+    for t in sorted(season.teams, key=lambda t: (t.game.day, int(t.game.game_id), int(t.team_id))):
+        g, side = t.game, t.game.side(t.team_id)
+        opponent = g.ids[1 - side]
+        rows.append([str(season.season), g.season_type, g.game_id, g.day.isoformat(), t.team_id, abbr[t.team_id],
+                     "NEUTRAL" if g.neutral else ("HOME", "AWAY")[side], opponent, abbr[opponent],
+                     str(t.points), str(t.opp_points)] + team_game_stats(t))
     return rows
+
+
+def team_game_stats(t: TeamLine) -> Row:
+    """The TEAM_GAME_STATS columns: the team's own totals, blank without a box score."""
+    if t.stats is None:
+        return [""] * len(TEAM_GAME_STATS)
+    values = t.stats | {"minutes": t.minutes, "reb": t.stats["oreb"] + t.stats["dreb"], "paint_pts": t.stats["paint"],
+                        "fastbreak_pts": t.stats["fastbreak"], "pts_off_tov": t.stats["offtov"]}
+    return [show(values[c], 0) for c in TEAM_GAME_STATS]
 
 
 def defense_rows(season: Season, scoring: Scoring) -> list[Row]:

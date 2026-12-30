@@ -9,11 +9,11 @@ Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026
 | Stage | Result | Status |
 |---|---|---|
 | 1 to 4 | Data files, daily update, workbook 1.000.00 | Done |
-| 5 | Review and launch | Done, except watching the daily runs (5D) |
+| 5 | Review and launch | Done |
 | 6 | Easier to read, better Matchup and Trends | Done |
 | 7 | New Props and Fantasy sheets: workbook 1.001.00 holds 6 and 7 | Done, passed the owner's Excel test on 2026-12-26 |
 | 8 | New Matchup Props sheet: workbook 1.002.03 | Done. 1.002.00 listed wrong players in Excel, 1.002.01 the right ones, 1.002.02 and 1.002.03 are easier to read |
-| 9 | Six ideas from the NFL project and the owner: workbook 1.003.00, then five extras | 9A done, 9B waits for the owner's Excel test, 9C planned |
+| 9 | Six ideas from the NFL project and the owner: workbook 1.003.00. Then five extras and the Tonight sheet: workbook 1.004.00 | 9A and 9B done: Refresh All worked in the owner's Excel on 2026-12-29. 9C and 9D are being built |
 | 10 | Draft sheet, for September 2027 | Approved |
 
 ## Stage 1. Foundation: done
@@ -69,7 +69,7 @@ Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026
 
 **3A. Daily run**
 - October to June: every day. July: Monday, Wednesday and Friday. August and September: Sunday. (Decided by the owner on 2026-12-27.)
-- Start at 4:17 am, 8:17 am and 1:17 pm US Eastern, an hour later in daylight saving time. A start that finds nothing new at the source stops within seconds.
+- Start every hour from 7:47 to 11:47 am and once at 4:47 pm US Eastern, an hour later in daylight saving time. (Decided by the owner on 2026-12-30: GitHub delayed or skipped the three starts there were before.) A start that finds nothing new at the source stops within seconds.
 - Publish only when there is new data and all checks pass; otherwise keep the last good files.
 
 **3B. Alerts and upkeep**
@@ -109,6 +109,7 @@ Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026
 
 **5D. Watch the daily runs**
 - *Done when: seven daily runs in a row succeed without help, at least one of them with new data.*
+- Done: every run from 2026-12-25 to 2026-12-29 succeeded, several of them started by the schedule and with new games. On 2026-12-29 a start that found nothing new stopped after two seconds.
 
 ## Stage 6. Readable workbook: done
 
@@ -194,12 +195,19 @@ All sheets stay. The owner saw each of the six as a picture, before and after, a
 6. Efficiency (EFF: points + rebounds + assists + steals + blocks - missed shots - missed free throws - turnovers) on Player, Trends, Props and Fantasy, and season totals of fantasy points on Player.
 - Independent review, then the owner's Excel test. *Done when: every number matches its separate calculation and Refresh All works in the owner's Excel.*
 
-**9C. Five extras, next**
+**9C. Five extras: workbook 1.004.00**
 1. Matchup Props: fantasy points, true shooting % and EFF, for this season and the past ones. Needs shots, free throws and fouls in `player_history`.
 2. Trends: teams game by game, as players have it. Uses `team_games`, with a few more columns.
 3. Props: grey also for the home or away average when it rests on few games. Today only the season's games count.
 4. "Games through" with the date on every analysis sheet, so nobody has to go back to Start.
 5. Dictionary: also the short names on the sheets, such as P+R+A, TS%, EFF and net rating.
+- The new columns come first, in pipeline 1.5.0. The owner merges them before the workbook, so that the data is there.
+- From the owner's test of 1.003.00: names pasted from a web page are found even with invisible characters or accents, and the choice of "My own points" moves from Start to Fantasy, above the points.
+
+**9D. Tonight sheet: workbook 1.004.00**
+- Every player who plays on a day, with averages, form and what the opponent allows to the position. Yellow cells for day, game, position, statistic to sort by and smallest minutes.
+- Two layouts with a switch: one list, or game by game. The owner chose both from pictures on 2026-12-30.
+- Independent review of 9C and 9D, then the owner's Excel test. *Done when: every number matches its separate calculation, Refresh All works in the owner's Excel, and it does not take much longer than with 1.003.00 (1 to 2 minutes).*
 
 ## Stage 10. Draft and new season (September and October 2027)
 
