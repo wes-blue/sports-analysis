@@ -101,12 +101,12 @@ def test_an_empty_result_is_a_text(parts):
     assert len(cells) > 5000 and all(' t="str"' in c for c in cells)
     # Sorting on two sheets, a key for each name of the data, and three steps for each cell to type a name in
     typed = sum(len(t.cells) for sheet in SHEETS for t in sheet.typed)
-    assert typed == 1 + 2 + 12 + 3 + 1 + 16 + 150
+    assert typed == 1 + 2 + 16 + 12 + 3 + 1 + 16 + 150
     assert sum(b.count(b'<f t="array"') for b in parts.values()) == 120 + names.ACTIVE + names.EVERYONE + 3 * typed
 
 
 def test_no_data_and_no_personal_details_inside(file, parts):
-    assert file.stat().st_size < 800_000
+    assert file.stat().st_size < 900_000
     for n, b in parts.items():
         if n.startswith("xl/worksheets/sheet") and b"<tableParts" in b:
             assert re.findall(rb'<row r="(\d+)"', b) == [b"1"], n

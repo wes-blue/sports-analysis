@@ -128,18 +128,26 @@ class Page:
             room = {"num_format": "@_)"} if side == "right" else {}
             self.write(row, c, content, self.fmt(bg_color=color, font_color="white", bold=True, align=side, **edge, **room, **more))
 
-    def pick(self, name: str, row: int, col: int, value, source=None, message: str = "", last: int | None = None, least: float = 0, refuse: bool = True) -> None:
+    def pick(self, name: str, row: int, col: int, value, source=None, message: str = "", last: int | None = None, least: float = 0, refuse: bool = True, **more) -> None:
         """A yellow cell, known to the formulas by its name, with a list to pick from. Without a source: a number from `least` up.
-        `refuse`: Excel takes only what is in the list. Not for names of players: names.py also finds those spelled another way.
+        `more`: for its look. `refuse`: Excel takes only what is in the list. Not for names of players: names.py also finds those spelled another way.
         A number stays a number: in a cell with the text format, Excel would store even a picked one as text."""
         self.name(name, row, col)
-        look = {"bg_color": INPUT, "border": 1, "border_color": INPUT_EDGE, "bold": True}
+        numbers = not source or isinstance(value, int) or isinstance(source, list) and any(isinstance(one, int) for one in source)
+        look = {"bg_color": INPUT, "border": 1, "border_color": INPUT_EDGE, "bold": True, **more}
         self.write(row, col, self.book.picks.get(name, value),
                    self.fmt(**look, align="left" if source else "center",
-                            num_format="General" if isinstance(value, int) or not source else "@"), last)
+                            num_format="General" if numbers else "@"), last)
         rule = ({"validate": "list", "source": source, "ignore_blank": True, "error_title": "Not in the list", "error_message": message, "show_error": refuse} if source
                 else {"validate": "decimal", "criteria": ">=", "value": least, "error_title": "Not a number", "error_message": message})
         self.ws.data_validation(row, col, row, col, rule)
+
+    def link(self, row: int, col: int, to: tuple[int, int, int, int], look, text: str, tip: str = "", last: int | None = None) -> None:
+        """A link to cells of this sheet, first and last row and column. Excel selects them and brings them into view."""
+        if last is not None:
+            self.ws.merge_range(row, col, row, last, "", look)
+        cells = ":".join(xl_rowcol_to_cell(r, c) for r, c in (to[:2], to[2:]))
+        self.ws.write_url(row, col, f"internal:{quote_sheetname(self.ws.get_name())}!{cells}", look, text, tip or None)
 
     def key(self, row: int, col: int, key: str) -> None:
         """The column to look up, in a hidden row or column. An empty key means the chosen fantasy scoring."""

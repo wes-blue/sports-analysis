@@ -212,7 +212,7 @@ _FANTASY_ROWS = "Table.SelectRows(Table.Combine(List.Transform(Newest, each Read
 _GAME_POINTS = _POINTS + """    PerGame = (points, decimals) => let Sum = Total(points) in (row) => Number.Round(Sum(row), decimals),
 """ + _MINE
 _GAMES = """,
-    // The rows are in order of date here, so game_order counts up from the oldest. The newest is shown first.
+    // The rows are in order of date here, so game_order counts up from the oldest. @SORTED@
     Ordered = @ORDER@,
     Calculated = List.Accumulate(
         {
@@ -222,7 +222,13 @@ _GAMES = """,
         (rows, new) => Table.AddColumn(rows, new{0}, new{1}, new{2})
     ),
     Fantasy = List.Select(Columns, each Text.StartsWith(_, "fp_")) & {"fp_@OWN@"},
-    Result = Table.ReverseRows(Table.SelectColumns(Calculated, @RESULT@))"""
+    Result = @LAST@"""
+# GameLog: the newest game first. PlayerGames: the games of a player together, which the Milestones sheet counts on
+_NEWEST_FIRST = ("The newest is shown first.", "Table.ReverseRows(Table.SelectColumns(Calculated, @RESULT@))")
+_BY_PLAYER = ("The games of a player\n    // stand together, the newest first.", """Table.Sort(
+        Table.SelectColumns(Calculated, @RESULT@),
+        {{"player_id", Order.Ascending}, {"game_order", Order.Descending}}
+    )""")
 _TENS = "List.Count(List.Select({[pts], [reb], [ast], [stl], [blk]}, each _ <> null and _ >= 10))"
 _NEW = {
     "result": 'if [team_score] = null or [opponent_score] = null then null else if [team_score] > [opponent_score] then "W" else "L"',
@@ -260,13 +266,13 @@ def _table(source: str, columns: list[str], end: str = "Typed", more: str = "", 
     return f"let\n{_READ}{before}    Source = {source},\n{types}{more}\nin\n    {end}"
 
 
-def _games(name: str, columns: list[str], published: list[str], before: str, source: str) -> Query:
+def _games(name: str, columns: list[str], published: list[str], before: str, source: str, order: tuple[str, str]) -> Query:
     at = columns.index("fp_")
     first, last = columns[:at], columns[at + 1:]
     new = [f'            {{"{c}", each {how}, {"type text" if c in TEXT else "Int64.Type" if c in WHOLE else "type number"}}}'
            for c, how in _NEW.items() if c in (*columns, "dd", "td", f"fp_{OWN}")]          # double-doubles can bring points
     more = (_GAMES.replace("@ORDER@", _ORDER.replace("@TABLE@", "Typed")).replace("@NEW@", ",\n".join(new))
-            .replace("@OWN@", OWN).replace("@RESULT@", f"{{{_listed(first)}}} & Fantasy" + (f" & {{{_listed(last)}}}" if last else "")))
+            .replace("@SORTED@", order[0]).replace("@LAST@", order[1]).replace("@OWN@", OWN).replace("@RESULT@", f"{{{_listed(first)}}} & Fantasy" + (f" & {{{_listed(last)}}}" if last else "")))
     fantasy = [c for c in published if c.startswith("fp_")] + [f"fp_{OWN}"]
     return Query(name, first + fantasy + last, _table(source, published, "Result", more, before + _points(_GAME_POINTS, "")))
 
@@ -340,7 +346,7 @@ def queries(branch: str = "main", pipeline: Path = PIPELINE) -> list[Query]:
         '    Names = Table.Distinct(Table.SelectColumns(PlayerSeasons, {"player", "player_id"})),\n'
         '    Sorted = Table.Sort(Names, {{"player", Order.Ascending}})\nin\n    Sorted'))
     games = header(max((data / "player_games").glob("*.csv")))
-    found["GameLog"] = _games("GameLog", GAME_LOG, games, _ONE_SEASON, _ONE_SEASON_ROWS)
-    found["PlayerGames"] = _games("PlayerGames", PLAYER_GAMES, games, _FANTASY, _FANTASY_ROWS)
+    found["GameLog"] = _games("GameLog", GAME_LOG, games, _ONE_SEASON, _ONE_SEASON_ROWS, _NEWEST_FIRST)
+    found["PlayerGames"] = _games("PlayerGames", PLAYER_GAMES, games, _FANTASY, _FANTASY_ROWS, _BY_PLAYER)
     folder = FOLDER.format(branch=branch)
     return [Query(q.name, q.columns, q.text.replace("@FOLDER@", folder)) for q in map(found.get, ORDER)]

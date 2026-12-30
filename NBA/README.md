@@ -6,11 +6,11 @@ NBA statistics for ten seasons. They update daily on GitHub from October to June
 
 ## Status
 
-The [data files](20-Projects/nba-pipeline/data/) update by themselves. Workbook 1.004.00 is new: a sheet with every player of tonight's games, fantasy points on Matchup Props, teams game by game on Trends, and pasted names that are found even with accents or hidden characters. The earlier sheets passed their test in desktop Excel, the new parts have not been tested there yet. A draft sheet for fantasy leagues is planned for September 2027: see the [plan](00-Governance/PLAN.md). [`status.csv`](20-Projects/nba-pipeline/data/status.csv) shows how recent the data is.
+The [data files](20-Projects/nba-pipeline/data/) update by themselves. Workbook 1.005.00 is new: a sheet of milestones, such as 20+ points in 7 of the last 10 games, for the main players of a game, and a sheet with every player of tonight's games. The earlier sheets passed their test in desktop Excel, the new parts have not been fully tested there yet. A draft sheet for fantasy leagues is planned for September 2027: see the [plan](00-Governance/PLAN.md). [`status.csv`](20-Projects/nba-pipeline/data/status.csv) shows how recent the data is.
 
 ## The workbook
 
-**[Download NBA-Analysis-1.004.00.xlsx](https://github.com/wes-blue/sports-analysis/raw/main/NBA/30-Deliverables/NBA-Analysis-1.004.00.xlsx)** (about 0.7 MB, no data inside). It needs desktop Excel 2019 or newer, or Microsoft 365, on Windows.
+**[Download NBA-Analysis-1.005.00.xlsx](https://github.com/wes-blue/sports-analysis/raw/main/NBA/30-Deliverables/NBA-Analysis-1.005.00.xlsx)** (about 0.7 MB, no data inside). It needs desktop Excel 2019 or newer, or Microsoft 365, on Windows.
 
 1. Open it. If Excel shows a yellow bar, click **Enable Editing**, then **Enable Content**.
 2. On the **Data** tab, click **Refresh All**. Do this whenever you want the newest data.
@@ -23,6 +23,7 @@ The [data files](20-Projects/nba-pipeline/data/) update by themselves. Workbook 
 | Player | Recent form against the season average, the next opponent's defense, past seasons and the latest games |
 | Matchup | Two teams: who has the edge in each statistic, their past meetings since 2017-18, then every number, and what each allows to guards, forwards and centers |
 | Matchup Props | Every player of the two teams in a game, by position: 12 statistics, fantasy points, efficiency and true shooting % this season and in past seasons, at home, away and against this opponent, next to the team's and the NBA's average. Three views. |
+| Milestones | The main players of a game: for each statistic ten steps, such as 20+ points, and how often the player reached each one. Marked: the step of the average, and a safer one. |
 | Tonight | Every player who plays on a day: averages, recent form and what the opponent allows to the position. One list with the best first, or game by game. |
 | Props | Up to 12 players, each with a statistic and a number of yours: how often they reached it this season, lately and against the opponent |
 | Trends | Up to three players or teams over ten seasons, one of them game by game and month by month. Filters for home or away, opponent, starts and results. |

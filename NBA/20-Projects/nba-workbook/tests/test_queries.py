@@ -63,7 +63,7 @@ def history():
 
     def newest(seasons):
         kept = [r for r in rows if r["season"] > int(SEASONS[0]["season"]) - seasons]
-        return [r | {"game_order": len(kept) - i} for i, r in enumerate(kept)]
+        return [r | {"game_order": r["game_order"] - len(rows) + len(kept)} for r in kept]
     return newest
 
 
@@ -96,7 +96,9 @@ def test_game_log_holds_the_picked_season(results, case):
 @pytest.mark.parametrize("case", CASES)
 def test_player_games_holds_the_picked_number_of_seasons(results, history, case):
     expected = history(CASES[case][2])
-    assert len({r["season"] for r in expected}) == CASES[case][2] and expected[-1]["game_order"] == 1
+    assert len({r["season"] for r in expected}) == CASES[case][2] and min(r["game_order"] for r in expected) == 1
+    # The Milestones sheet reads the games of a player from one place, the newest first
+    assert all((a["player_id"], -a["game_order"]) < (b["player_id"], -b["game_order"]) for a, b in zip(expected, expected[1:]))
     check(QUERIES["PlayerGames"], results[case]["PlayerGames"], expected)
 
 

@@ -19,7 +19,7 @@ from nbaworkbook.sheets.fantasy import POOL
 from nbaworkbook.sheets.style import NO_DATA
 
 NAME, ROWS, FIRST = "Tonight", 400, 10
-WHITE, NAVY, TINT = "FFFFFF", "1D2B4F", "B8CCE4"       # below the list, the heading of a game, the heading of a team
+WHITE, NAVY, TINT = "FFFFFF", "1D2B4F", "4A74AC"       # below the list, the heading of a game, the heading of a team
 STATS = {"MIN": "min_pg", "PTS": "pts_pg", "REB": "reb_pg", "AST": "ast_pg", "3PM": "fg3m_pg", "P+R+A": "pra_pg", "P+R": "pr_pg", "P+A": "pa_pg", "R+A": "ra_pg",
          "STL": "stl_pg", "BLK": "blk_pg", "S+B": "sb_pg", "TOV": "tov_pg", "FG%": "fg_pct", "3P%": "fg3_pct", "FT%": "ft_pct", "TS%": "ts_pct", "EFF": "eff_pg", "FPTS": FANTASY}
 SUMS = {"P+R": ("pts_pg", "reb_pg"), "P+A": ("pts_pg", "ast_pg"), "R+A": ("reb_pg", "ast_pg"), "S+B": ("stl_pg", "blk_pg")}

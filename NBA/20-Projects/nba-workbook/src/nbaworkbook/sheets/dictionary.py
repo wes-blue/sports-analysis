@@ -10,7 +10,7 @@ from __future__ import annotations
 from fnmatch import fnmatchcase as fnmatch
 
 from ..queries import OWN, PARTS, Query
-from . import fantasy, matchup, matchup_props, props
+from . import fantasy, matchup, matchup_props, milestones, props
 from .stats import DEFENSE_STATS, PLAYER_STATS, PLAYER_TRENDS, TEAM_STATS, TEAM_TRENDS, is_share
 from .style import GROUP, LINE, NAVY, RED_TAB, Page, Sheet, band
 
@@ -148,6 +148,7 @@ MORE = {
 }
 SHOWN = {       # sheet -> the short names it has
     "Player": [s for s, _ in PLAYER_STATS], "Matchup": [s for s, _ in DEFENSE_STATS], "Matchup Props": ["MIN", *(s for s, _ in matchup_props.STATS)],
+    "Milestones": ["MIN", *milestones.SHORT],
     "Tonight": [s for s, _ in PLAYER_STATS],
     "Props": [s for s, key in PLAYER_STATS if not is_share(key)], "Fantasy": ["EFF", *(text.split("  ")[0] for text, _ in fantasy.SCORING)],
 }
@@ -169,25 +170,29 @@ TEAM_WORDS = [
     ("Plus/minus", "Points scored minus points allowed while the player is on court"),
     ("Double-doubles, Triple-doubles", "Games with 10 or more in two, or in three, of these: points, rebounds, assists, steals, blocks"),
 ]
-EVERY = "Player, Matchup, Matchup Props, Tonight, Props, Fantasy"
+EVERY = "Player, Matchup, Matchup Props, Milestones, Tonight, Props, Fantasy"
 WORDS = [
     ("Games, teams and positions", [
-        ("G, F, C", "Guard, forward, center. G/F: plays both", "Matchup Props, Tonight, Fantasy"),
+        ("G, F, C", "Guard, forward, center. G/F: plays both", "Matchup Props, Milestones, Tonight, Fantasy"),
         ("PG, SG, SF, PF, UTIL", "Lineup slots: point guard, shooting guard, small forward, power forward, and any position", "Fantasy"),
         ("BOS, LAL, NY ...", "Short names of the teams. The Teams sheet lists all 30", EVERY),
-        ("vs, at, @", "vs: at home against. at and @: away against", "Player, Matchup, Tonight, Props"),
+        ("vs, at, @", "vs: at home against. at and @: away against", "Player, Matchup, Milestones, Tonight, Props"),
         ("W, L, W-L", "Won, lost, and both: 20-11 is 20 games won and 11 lost", "Player, Matchup"),
-        ("ET", "US Eastern time", "Player, Matchup, Matchup Props, Tonight"),
+        ("ET", "US Eastern time", "Player, Matchup, Matchup Props, Milestones, Tonight"),
         ("Back-to-back", "The second of two games on two days in a row", "Player"),
         ("Rank", "Matchup: 1 is the best of the 30 teams. In what a team allows to a position: 1 allows the most", "Player, Matchup, Tonight, Props"),
         (f"{props.MINUTES}+ MIN", f"Players with {props.MINUTES} minutes or more per game", "Matchup Props, Props"),
-        ("vs opp.", "Games against the other player's team: now is this season, past the seasons before", "Matchup Props"),
+        ("vs opp.", "Games against the other team of the game. On Matchup Props: now is this season, past the seasons before", "Matchup Props, Milestones"),
         ("vs your number", "The average minus the number you typed", "Props"),
     ]),
     ("Marks and colors", [
         ("▲, ▼", "At least 10% above or below. The note at the table says compared with what", "Player, Matchup Props, Tonight, Props, Fantasy"),
         ("◄ 5, 6 ►", "The team on that side is better, by so many places in the ranking. Past meetings: it won by so many points", "Matchup"),
         ("even, style", f"even: fewer than {matchup.EVEN} places apart. style: neither good nor bad", "Matchup"),
+        ("20+  7/10", "20 or more, reached in 7 of the 10 games that count", "Milestones"),
+        ("green step, dashed step", "The highest step that the average reaches, and a safer one: reached more often, in at least 60% of the games", "Milestones"),
+        ("same", "No lower step was reached more often than the green one", "Milestones"),
+        ("✓ yes, ✗ no", "Whether the player you typed takes the place of the main player. If not, the red line on top says why", "Milestones"),
         ("►", "At home or away: where the next game is", "Props"),
         ("◄", "Please look here. The words behind it say what is missing or unclear", "Props, Fantasy"),
         ("P, S, +, -", "Plays, sits, fills an empty slot, and no NBA games", "Fantasy"),
@@ -195,7 +200,7 @@ WORDS = [
         ("●, ▬, · · ·, – –", "Game by game: one game, the rolling average, the average of the season, and your number", "Trends"),
         ("■, □", "In the chart: this season, and the average you picked", "Matchup Props"),
         ("Green, red", "Good and bad. Of a rank: the first 5 and the last 5 of the 30 teams", EVERY),
-        ("Grey", f"From fewer than {props.SMALL} games: too few to compare", "Player, Matchup Props, Tonight, Props, Trends"),
+        ("Grey", f"From fewer than {props.SMALL} games: too few to compare", "Player, Matchup Props, Milestones, Tonight, Props, Trends"),
         ("Average", "The same average can differ by 0.1 between two sheets: the published averages are already rounded once", EVERY),
         ("few games", f"{props.SMALL} to {props.ENOUGH - 1} games: too few for a percentage", "Props"),
         ("Yellow", "Cells for you: pick from the list, or type", "Start and all sheets with a blue tab"),

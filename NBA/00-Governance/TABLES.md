@@ -258,7 +258,7 @@ In the workbook, `TeamGames` has two more columns: `result`, `W` or `L`, and `ga
 
 ### 2.13 `GameLog` and `PlayerGames`, only in the workbook
 
-Both are read from the files of 2.8. `GameLog` holds every player of the season picked on the Start sheet. `PlayerGames` holds the players of `fantasy_players.csv` over the last seasons, as many as the Start sheet says.
+Both are read from the files of 2.8. `GameLog` holds every player of the season picked on the Start sheet. `PlayerGames` holds the players of `fantasy_players.csv` over the last seasons, as many as the Start sheet says. In `GameLog` the newest game comes first. In `PlayerGames` the games of a player stand together, the newest first: the Milestones sheet counts on it.
 
 | Columns | Meaning |
 |---|---|

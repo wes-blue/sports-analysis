@@ -13,7 +13,7 @@ Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026
 | 6 | Easier to read, better Matchup and Trends | Done |
 | 7 | New Props and Fantasy sheets: workbook 1.001.00 holds 6 and 7 | Done, passed the owner's Excel test on 2026-12-26 |
 | 8 | New Matchup Props sheet: workbook 1.002.03 | Done. 1.002.00 listed wrong players in Excel, 1.002.01 the right ones, 1.002.02 and 1.002.03 are easier to read |
-| 9 | Six ideas from the NFL project and the owner: workbook 1.003.00. Then five extras and the Tonight sheet: workbook 1.004.00 | 9A and 9B done: Refresh All worked in the owner's Excel on 2026-12-29. 9C and 9D are built and reviewed, the owner's Excel test is open |
+| 9 | Six ideas from the NFL project and the owner: workbook 1.003.00. Then five extras and the Tonight sheet: workbook 1.004.00. Then the Milestones sheet: workbook 1.005.00 | 9A and 9B done: Refresh All worked in the owner's Excel on 2026-12-29. 9C to 9E are built and reviewed, the owner's Excel test is open |
 | 10 | Draft sheet, for September 2027 | Approved |
 
 ## Stage 1. Foundation: done
@@ -177,7 +177,7 @@ All other sheets stay as they are. The owner chose by form: all three views, pos
 - Independent review of numbers and of Excel safety, then the owner's Excel test. The owner decides which views stay: all three.
 - *Done when: the owner can compare both teams' players at a glance and Refresh All works.*
 
-## Stage 9. Six ideas, five extras and the Tonight sheet (workbooks 1.003.00 and 1.004.00)
+## Stage 9. Six ideas, five extras, Tonight and Milestones (workbooks 1.003.00 to 1.005.00)
 
 All sheets stay. The owner saw each of the six as a picture, before and after, and approved them on 2026-12-28.
 
@@ -208,6 +208,13 @@ All sheets stay. The owner saw each of the six as a picture, before and after, a
 - Every player who plays on a day, with averages, form and what the opponent allows to the position. Yellow cells for day, game, position, statistic to sort by and smallest minutes.
 - Two layouts with a switch: one list, or game by game. The owner chose both from pictures on 2026-12-30.
 - Independent review of 9C and 9D, then the owner's Excel test. *Done when: every number matches its separate calculation, Refresh All works in the owner's Excel, and it does not take much longer than with 1.003.00 (1 to 2 minutes).*
+
+**9E. Milestones sheet: workbook 1.005.00**
+- The owner asked on 2026-12-30 for an NBA version of the tab "Player Milestones" of the NFL workbook, on a sheet of its own.
+- The 8 main players of both teams of a game, and 13 statistics. For each, ten steps such as 20+ with how often the player reached them. Green: the step of the chosen average. Dashed: the next lower step that the player reached more often, and in at least 60% of the games.
+- Yellow cells: game, which average counts (for all or for one row), how far back games against the opponent go, the size of the steps for points, and another player instead of a main one.
+- Tonight, game by game: the heading of each team stands out from the rows, as the owner asked after the first test.
+- Independent review, then the owner's Excel test. *Done when: every number matches its separate calculation and Refresh All works in the owner's Excel.*
 
 ## Stage 10. Draft and new season (September and October 2027)
 

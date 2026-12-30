@@ -18,11 +18,12 @@ from xlsxwriter.utility import xl_range_abs, xl_rowcol_to_cell
 from .fantasy import LEAGUE, P_ID, POOL
 from .props import SUMS
 from .stats import LESS_IS_BETTER, PLAYER_STATS, is_share
-from .style import BLUE, GROUP, LINE, LONG, NAVY, NO_DATA, WARNING, Column, Page, Sheet, Value, band, clock, number
+from .style import BLUE, LINE, LONG, NAVY, NO_DATA, WARNING, Column, Page, Sheet, Value, band, clock, number
 
 ROWS = 400                                  # in ten seasons, at most 391 players had 15 minutes per game
 GAMES, TEAMS, DAYS = 15, 30, 8              # games on one day, teams of the NBA, days with games in UpcomingGames
 FAINT = "#7F8896"
+TEAM_ROW = "#4A74AC"                        # the heading of a team: between the navy of a game and the tint of the rows
 FEW = 5                                     # under 5 games: grey, no mark
 LEAST = 15                                  # minutes per game, unless another number is typed
 PER_TEAM, MOST = 8, 20                      # players per team, game by game, unless another number up to MOST is typed
@@ -357,7 +358,7 @@ def _marks(page: Page) -> None:
     LibreOffice shows only the first rule that is true, so a rule for each number format comes before the plain ones."""
     # First the rows without a player: the headings of the games and the teams, and nothing at all below the list
     key = f"${xl_rowcol_to_cell(FIRST, KEY)}"
-    for which, color, look in ((f"N({key})<0", NAVY, {"font_color": "#FFFFFF"}), (f"AND(N({key})>={UNIT},MOD(N({key}),{UNIT})=0)", GROUP, {}), (f'{key}=""', "#FFFFFF", {})):
+    for which, color, look in ((f"N({key})<0", NAVY, {"font_color": "#FFFFFF"}), (f"AND(N({key})>={UNIT},MOD(N({key}),{UNIT})=0)", TEAM_ROW, {"font_color": "#FFFFFF"}), (f'{key}=""', "#FFFFFF", {})):
         plain = {**look, "bg_color": color, "bottom": 1, "bottom_color": color}
         for c in sorted(GROUPS):
             page.rule((FIRST, c, LAST, c), f"={which}", **plain, left=1, left_color=color)

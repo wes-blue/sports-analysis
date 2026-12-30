@@ -1,6 +1,6 @@
 # NBA workbook
 
-Builds [`NBA-Analysis-1.004.00.xlsx`](../../30-Deliverables/NBA-Analysis-1.004.00.xlsx). The workbook ships without data. **Data > Refresh All** loads the published files.
+Builds [`NBA-Analysis-1.005.00.xlsx`](../../30-Deliverables/NBA-Analysis-1.005.00.xlsx). The workbook ships without data. **Data > Refresh All** loads the published files.
 
 To use the workbook, see its Start sheet or [the project page](../../README.md#the-workbook).
 
@@ -9,7 +9,7 @@ To use the workbook, see its Start sheet or [the project page](../../README.md#t
 | File | Holds |
 |---|---|
 | `src/nbaworkbook/queries.py` | One Power Query per published file (`TeamGames` adds who won, the order of the games, and what the pace and the ratings need from the opponent's row), and two that read the files of single games: `GameLog` for one season, `PlayerGames` for the players of today over several seasons. `Scoring` reads the scoring file. The queries also calculate the points for "My own points", and the efficiency. `PlayerHistory` keeps only what Matchup Props needs: it turns shots, free throws, fouls and double-doubles into the totals for `FPTS`, `EFF` and `TS%`, and leaves those columns out. Every column gets its type by name. |
-| `src/nbaworkbook/sheets/` | The sheets: one module each for Start, Player, Matchup, Matchup Props, Tonight, Props, Trends and Fantasy (with its sheet of calculations), `dictionary.py` for the Dictionary, `data.py` for the data sheets, `lists.py` for the hidden Lists sheet with helper cells, `stats.py` for the statistics each sheet shows, `names.py` to find the player a typed name means, and `style.py` for the colors and shared helpers |
+| `src/nbaworkbook/sheets/` | The sheets: one module each for Start, Player, Matchup, Matchup Props, Milestones, Tonight, Props, Trends and Fantasy (with its sheet of calculations), `dictionary.py` for the Dictionary, `data.py` for the data sheets, `lists.py` for the hidden Lists sheet with helper cells, `stats.py` for the statistics each sheet shows, `names.py` to find the player a typed name means, and `style.py` for the colors and shared helpers |
 | `src/nbaworkbook/package.py` | Adds the queries to the file, in the form Excel writes them |
 
 **To add a sheet:**
@@ -36,6 +36,8 @@ A name must not equal the name of a table, or Excel rejects the file. A test che
 - The queries read the typed points at every Refresh All and multiply them with the statistics. The result is the column `fp_My own points_pg` (`fp_My own points` for single games, `now_fp_My own points` and so on for the totals in `PlayerHistory`), which every sheet finds like a published one.
 - The Fantasy sheet uses typed points at once, the other sheets after Refresh All. Until then, Start, Player and Fantasy say so: they compare the yellow cells with the table `Scoring`, which holds the points of the last refresh.
 - `EFF` is the efficiency: PTS + REB + AST + STL + BLK, minus missed field goals, missed free throws and turnovers.
+
+**Milestones.** `PlayerGames` holds the games of a player together, the newest first. So the sheet looks up each player once and counts in a few hundred rows instead of 100,000. When somebody sorts that table, the sheet shows no numbers and says how to undo it: Data > Clear on `PlayerGames`, then Refresh All, because Excel keeps a sort at a refresh.
 
 **Shares and ratings.** A percentage, a rate, the pace or a rating of several games is never the average of their values: the parts are added up first, then divided. `TEAM_GAMES` in `sheets/trends.py` lists the parts for teams. A game without statistics counts as won or lost, but not in an average.
 
