@@ -3013,10 +3013,10 @@
       "title": "Q-036: is the safer step right now, and what comes next: friends or the release?",
       "detail": "NFL-Analysis-4.002.00.20261229 changes only the safer step of Player Milestones. Stage 7 (one or two friends) and stage 8 (release) are left.",
       "rating": "Medium",
-      "response": "Asked in chat. Claude recommends the friends first.",
+      "response": "Outcome: on 2026-12-29 the owner put the friends' test and the release in the parking lot (D-077).",
       "owner": "User",
       "target_version": "3.006",
-      "status": "Open"
+      "status": "Closed"
     }
   ],
   "controls": [
