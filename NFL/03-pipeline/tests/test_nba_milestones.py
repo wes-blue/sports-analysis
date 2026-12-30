@@ -114,7 +114,7 @@ def test_the_main_players_as_in_the_approved_picture(nfl):
     assert got[f"B{row('Passing yards', 0)}"] == "Brock Purdy" and round(got[f"F{row('Passing yards', 0)}"], 1) == 299.2 and "290+  3/5" in at(row("Passing yards", 0))
     r = row("Rushing yards", 1)
     assert got[f"B{r}"] == "Christian McCaffrey" and at(r)[3:5] == ["50+  3/5", "60+  2/5"] and (got[f"AD{r}"], got[f"AE{r}"]) == (5, 4)
-    assert [got[f"{c}10"] for c in LISTED] == ["Brock Purdy", "SF", "Passing yards", "290+", "3 of 5", "290+", "3 of 5"]
+    assert [got[f"{c}10"] for c in LISTED] == ["Brock Purdy", "SF", "Passing yards", "290+", "3 of 5", "250+", "4 of 5"]
 
 
 # ---------------------------------------------------------------- 2. swaps and own choices
@@ -189,11 +189,12 @@ def changed(nfl, name: str, column: str, values: list[int], world="week 15"):
 
 
 @pytest.mark.parametrize("values, green, safer", [
-    ([60, 60, 60, 60, 60], "60+  5/5", "60+  5/5"),                                             # the average exactly on a step
-    ([100, 100, 100, 0, 0], "60+  3/5", "60+  3/5"),                                            # exactly 60%
+    ([60, 60, 60, 60, 60], "60+  5/5", "same"),                                             # the average exactly on a step
+    ([100, 100, 100, 0, 0], "60+  3/5", "same"),                                            # exactly 60%
     ([200, 100, 10, 5, 0], "60+  2/5", "10+  3/5"),                                             # safer far below green
-    ([299, 0, 0, 0, 0], "50+  1/5", None), ([59, 60, 60, 60, 60], "50+  5/5", "50+  5/5"),      # 59.8 is not 60, though it is shown as 59.8
-    ([-3, -2, 0, -5, 1], None, None), ([500, 500, 500, 500, 500], "500+  5/5", "500+  5/5"), ([500, 500, 0, 0, 0, 0, 0, 0, 0, 0], "200+  2/5", None)])
+    ([299, 0, 0, 0, 0], "50+  1/5", None), ([59, 60, 60, 60, 60], "50+  5/5", "same"),      # 59.8 is not 60, though it is shown as 59.8
+    ([92, 81, 75, 64, 58], "70+  3/5", "60+  4/5"), ([90, 80, 72, 71, 12], "60+  4/5", "10+  5/5"),      # the next step that he reached more often
+    ([-3, -2, 0, -5, 1], None, None), ([500, 500, 500, 500, 500], "500+  5/5", "same"), ([500, 500, 0, 0, 0, 0, 0, 0, 0, 0], "200+  2/5", None)])
 def test_average_and_share_at_the_limits(nfl, values, green, safer):
     nfl.tables("week 15")
     truth = nfl.truth["week 15"]
@@ -208,7 +209,7 @@ def test_average_and_share_at_the_limits(nfl, values, green, safer):
             assert got[f"B{r}"] == name
             assert (shown[got[f"AD{r}"] - 1] if got[f"AD{r}"] else None) == green
             k = got[f"AE{r}"]
-            assert (shown[k - 1] if k else None) == safer or k == 0 and safer
+            assert (shown[k - 1] if k else None) == (safer if safer != "same" else None) or k == 0 and safer
             line = next(x for x in range(10, 92) if got[f"U{x}"] == name and got[f"W{x}"] == "Receiving yards")
             assert got[f"Z{line}"] == (safer.split()[0] if safer else "none") and got[f"X{line}"] == (green.split()[0] if green else "none")
 
@@ -240,7 +241,7 @@ def test_steps_for_any_numbers():
         if x["green"]:
             assert x["first"] <= x["green"] < x["first"] + shown - 1 and x["green"] * x["step"] <= average < (x["green"] + 1) * x["step"]
             assert not x["safe"] or x["first"] <= x["safe"] or x["green"] + 1 - x["safe"] >= shown
-        assert x["first"] >= 1 and x["safe"] <= x["green"] and x["step"] == {"10": 10, "1": 1}.get(steps, 5 if max(averages) < 40 else 10)
+        assert x["first"] >= 1 and (not x["safe"] or not x["green"] or x["safe"] < x["green"] and x["reached"](x["safe"]) > x["reached"](x["green"])) and x["step"] == {"10": 10, "1": 1}.get(steps, 5 if max(averages) < 40 else 10)
 
 
 def test_never_met_and_few_games(nfl):
@@ -298,7 +299,7 @@ def test_looks(nfl):
             line = on.get(f"U{r}", [])
             assert (fill(palette.AWAY_TINT) in "".join(line[:1]) or fill(palette.LIGHT[palette.AWAY_TINT]) in "".join(line[:1])) == (got[f"V{r}"] == "SF")
             assert ("<bottom " in "".join(on.get(f"Y{r}", [])[:1])) == (got[f"AL{r}"] == 1)
-    assert both > 20 and apart > 20
+    assert both == 0 and apart > 20                      # the safer step is never the green one
     got = nfl.look("week 15", game=u["game"], swaps={1: "x", 15: nfl.truth["week 15"].order("KC", "WR")[4]})
     on = nfl.looks(nfl.all)
     assert bad(on["H10"][0]) and good(on["O14"][0]) and "H11" not in on

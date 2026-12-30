@@ -398,7 +398,7 @@ From nflverse to the workbook's PivotTables, in order. "Where" says where each s
 
 ## RAID log
 
-135 items. By status: Closed 76, Accepted 29, Open 30.
+136 items. By status: Closed 77, Accepted 29, Open 30.
 
 | ID | Type | Title | Detail | Rating | Response | Owner | Version | Status |
 |---|---|---|---|---|---|---|---|---|
@@ -536,7 +536,8 @@ From nflverse to the workbook's PivotTables, in order. "Where" says where each s
 | RAID-132 | Question | Q-032: how far should the NFL workbook follow the NBA workbook? | The owner asked for a review of the NBA project in this repository and whether NFL can be structured like that. It can. The choice decides whether scoring can still be changed in Excel. | High | Outcome: D-070. New tabs that copy the NBA sheets are added next to the present ones, which stay unchanged; the owner compares and decides. | User | 3.006 | Closed |
 | RAID-133 | Question | Q-033: which design does the owner keep, and does the workbook with both work in Excel? | TEST5 did not refresh in the owner's Excel, probably because of a kept copy of an earlier download; TEST6 asks for a new address every ten minutes. NFL-Workbook-TEST6.xlsx has the present tabs and five NBA-style tabs. A full recalculation takes longer than in TEST3 (LibreOffice 3 s against 0.4 s), and scatter charts and color scales are new, not yet seen in Excel. | High | Outcome: both designs stay, tabs get clear names (D-071). TEST6 refreshes in the owner's Excel in under a minute without triangles. | User | 3.006 | Closed |
 | RAID-134 | Question | Q-034: do the new look, the new Game Bets and Props Team work in the owner's Excel? | NFL-Analysis-4.000.00.20261228 (TEST8 with the rows and lines of D-073) is checked by tests and in LibreOffice only. Uncertain in Excel: signs, widths of the links in row 1, borders of the hidden second block on Props Team, bold lines in unused rows of lists. | High | Outcome: on 2026-12-28 it opens without a repair message, refreshes, and the rows, lines and Props Team work; no display problems. | User | 3.006 | Closed |
-| RAID-135 | Question | Q-035: does the new tab Player Milestones work in the owner's Excel, and has it the right statistics? | NFL-Analysis-4.001.00.20261229 is checked by tests and in LibreOffice only. Uncertain in Excel: the lists of Swap for (they depend on the game), dashed lines, links within the tab, names in row 1 on two lines, speed after a new game is chosen. | High | Test steps sent in chat. The friends' test and the release wait for the answer (D-075). | User | 3.006 | Open |
+| RAID-135 | Question | Q-035: does the new tab Player Milestones work in the owner's Excel, and has it the right statistics? | NFL-Analysis-4.001.00.20261229 is checked by tests and in LibreOffice only. Uncertain in Excel: the lists of Swap for (they depend on the game), dashed lines, links within the tab, names in row 1 on two lines, speed after a new game is chosen. | High | Outcome: on 2026-12-29 it opens, refreshes, and all boxes and swaps work, fast; the safer step was changed to lie left of green (D-076). | User | 3.006 | Closed |
+| RAID-136 | Question | Q-036: is the safer step right now, and what comes next: friends or the release? | NFL-Analysis-4.002.00.20261229 changes only the safer step of Player Milestones. Stage 7 (one or two friends) and stage 8 (release) are left. | Medium | Asked in chat. Claude recommends the friends first. | User | 3.006 | Open |
 
 ## Controls
 

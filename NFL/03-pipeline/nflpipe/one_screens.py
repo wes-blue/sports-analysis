@@ -1941,7 +1941,7 @@ WORDS = (
     ("PPR", '"Points per reception": fantasy points for every catch. Full PPR is 1, half PPR is 0.5.', 18),
     ("Push", "The result lands exactly on the line. The bet is returned.", 18),
     ("Result v spread", "The real winning margin compared with the spread, per game. +2.0 is 2 points better than the spread asked for.", 18),
-    ("Safer step", f"On {tab_names.MILESTONES}: the highest milestone, not above the one his average reaches (or the first one, if it reaches none), that he reached in at least 60% of the games that count. History, not a promise.", 30.75),
+    ("Safer step", f"On {tab_names.MILESTONES}: the next milestone below the one his average reaches that he reached more often, in at least 60% of the games that count. History, not a promise.", 30.75),
     ("Spread", "The points by which the favorite must win. HOU -7 and PHI +7 are the two sides of the same spread.", 18),
     ("Target", "A pass thrown to this player, caught or not.", 18),
 )

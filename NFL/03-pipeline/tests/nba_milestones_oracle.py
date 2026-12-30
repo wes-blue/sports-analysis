@@ -37,7 +37,7 @@ def numbers(values: list[int], averages: list[Fraction], average: Fraction | Non
     step = int(steps) if " " not in steps else 5 if max(averages) < 40 else 10
     reached = lambda k: sum(v >= k * step for v in values)
     green = next((k for k in range(1000, 0, -1) if values and k * step <= average), 0)
-    safe = next((k for k in range(max(green, 1), 0, -1) if values and Fraction(reached(k), len(values)) >= Fraction(6, 10)), 0)
+    safe = next((k for k in range(max(green, 1), 0, -1) if values and Fraction(reached(k), len(values)) >= Fraction(6, 10) and not (green and reached(k) <= reached(green))), 0)
     first = 1 if shown < 10 else max(1, math.floor((min(averages) + max(averages)) / 2 / step) - 4)
     if green:
         while first + shown - 1 < green + 1:             # green, and one step above it
@@ -131,7 +131,8 @@ class Milestones(TeamTruth):
             place = lambda k: k - x["first"] + 1 if k >= x["first"] and k else 0
             out |= {f"AB{r}": 1, f"AC{r}": which + 1, f"AD{r}": place(x["green"]), f"AE{r}": place(x["safe"])} | {f"A{c}{r}": len(w) for c, w in zip("FGHIJ", values)}
             words = lambda k: ("–", "–") if not v else ("none", "–") if not k else (f"{k * x['step']}+", f"{x['reached'](k)} of {len(v)}")
-            picks.append((name, team, title, *words(x["green"]), *words(x["safe"]), s))
+            same = x["green"] and not x["safe"] and Fraction(x["reached"](x["green"]), len(v)) >= Fraction(6, 10)
+            picks.append((name, team, title, *words(x["green"]), *(("same", words(x["green"])[1]) if same else words(x["safe"])), s))
         for k in range(82):
             r, line = TOP + k, picks[k] if k < len(picks) else ("",) * 7 + (99,)
             out |= {f"{c}{r}": v for c, v in zip(("U", "V", "W", "X", "Y", "Z", "AA"), line)}

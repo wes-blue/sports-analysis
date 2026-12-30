@@ -222,14 +222,17 @@ def _calc(page: Page) -> Calc:
         line(f"v{j}", f"Game {j}", lambda g, at=at, j=j: f'IF({{n}}<{j},"",' + add(g, lambda c: f"INDEX(PlayerGames[{c}],{at})") + ")")
     values = f"{{v1}}:{{v{GAMES}}}"
     line("g", "Green: so many steps (0 = none)", "IF({n}=0,0,MAX(0,INT({a}/{step})))")
-    line("s", "Safer: so many steps (0 = none)", f"IF({{n}}=0,0,MAX(0,MIN(MAX(1,{{g}}),INT(LARGE({values},INT((6*{{n}}+9)/10))/{{step}}))))")          # the smallest whole number that is at least 60% of n
+    line("hg", "Reached green", f'IF({{g}}=0,0,COUNTIF({values},">="&{{g}}*{{step}}))')
+    line("k", "Games a safer step needs", "MAX({hg}+1,INT((6*{n}+9)/10))")               # more often than green, and at least 60% of n
+    line("s", "Safer: so many steps (0 = none)", f"IF({{n}}=0,0,IF({{k}}>{{n}},0,MAX(0,MIN(MAX(1,{{g}}),INT(LARGE({values},{{k}})/{{step}})))))")
     line("mid", "First step around the averages", lambda g: "1" if g.shown < 10 else f"MAX(1,INT(ROUND((MIN({{a1}}:{{a5}})+MAX({{a1}}:{{a5}}))/2/{{step}},9))-{g.shown // 2 - 1})")
     line("first", "First step", lambda g: f"IF({{g}}=0,IF({{s}}=0,{{mid}},1),MAX(1,MIN(MAX({{mid}},{{g}}+{2 - g.shown}),IF(AND({{s}}>0,{{s}}>={{g}}+{2 - g.shown}),{{s}},{{g}}))))")
-    line("hg", "Reached green", f'IF({{g}}=0,0,COUNTIF({values},">="&{{g}}*{{step}}))')
     line("hs", "Reached safer", f'IF({{s}}=0,0,COUNTIF({values},">="&{{s}}*{{step}}))')
     for k, hits, name in (("g", "hg", "green"), ("s", "hs", "safer")):           # the texts of the pick list
-        line("t" + k, f"Text: {name}", f'IF({{n}}=0,"–",IF({{{k}}}=0,"none",{{{k}}}*{{step}}&"+"))')
-        line("r" + k, f"Text: reached {name}", f'IF({{{k}}}=0,"–",{{{hits}}}&" of "&{{n}})')
+        none, dash = ('"none"', '"–"') if k == "g" else ('IF({same},"same","none")', 'IF({same},{hg}&" of "&{n},"–")')          # same: no step to the left was reached more often than green
+        same = "AND({g}>0,10*{hg}>=6*{n})"
+        line("t" + k, f"Text: {name}", f'IF({{n}}=0,"–",IF({{{k}}}=0,{none.replace("{same}", same)},{{{k}}}*{{step}}&"+"))')
+        line("r" + k, f"Text: reached {name}", f'IF({{{k}}}=0,{dash.replace("{same}", same)},{{{hits}}}&" of "&{{n}})')
     line("no", "Its number, if there is a player", 'IF({on}=0,"",{line})')
     return Calc(team, man, row, choices)
 
@@ -267,7 +270,7 @@ def _head(page: Page, calc: Calc) -> None:
     page.set_row(LEGEND, 21)
     sample = page.fmt(bg_color=palette.CARD, align="center", valign="vcenter")
     page.write(LEGEND, PLAYER, "80+  2/5:  80 or more, reached in 2 of 5 games", text)
-    for c, look, words in ((6, _GREEN, "his average reaches it; see how often"), (11, _SAFE, "safer: the highest step up to green, reached in at least 60% of these games")):
+    for c, look, words in ((6, _GREEN, "his average reaches it; see how often"), (11, _SAFE, "safer: the next step to the left that he reached more often than green, in at least 60% of these games")):
         page.write(LEGEND, c, "80+  2/5" if c == 6 else "60+  4/5", sample, 7 if c == 6 else None)
         page.rule((LEGEND, c, LEGEND, 7 if c == 6 else c), "=TRUE", **look)
         page.write(LEGEND, 8 if c == 6 else 12, words, page.fmt(indent=1, valign="vcenter"))
@@ -399,6 +402,7 @@ def _notes(page: Page) -> None:
             "Green is his average, not the likely number: one very good game lifts an average, so he often misses a green step. Look at how often he reached it.",
             "3 of 5 is a small sample, not a probability of 60%. A few games say little about the next one. Slanted: fewer than 3 games.",
             "Average below the first step: no green. The safer step can then be the first one, such as 1+ touchdown in 3 of 5 games.",
+            "\"same\" in the pick list: no lower step was reached more often than green, for example when he reached green in 5 of 5 games. A safer step too far to the left for the ten steps shown is only in the pick list.",
             f"Main players: the most chances (passes, runs, targets, kicks) in the last {WEEKS} games of the team, among those who played in its last {LATELY} games, as on {tab_names.PROPS_TEAM}. This workbook knows nothing about injuries: use Swap for.",
             "Season and Last 3, 5, 7: games he played, regular season and playoffs. A player without any statistic in a game is not in the data for it.",
             "Against opponent: all games against this team in the seasons that you choose, also with an earlier team. The present season counts as one of them.",
