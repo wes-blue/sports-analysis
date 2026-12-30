@@ -140,8 +140,10 @@ def test_the_charts_stand_on_a_card_in_the_same_colors(parts):
 
 def test_every_tab_is_one_click_away(parts, sheets, looks):
     """The tabs of one_screens.py, My Scoring, Glossary and Checks: one cell for each link, wide enough for its words (Calibri 9: a digit
-    of the default font is 7 pixels wide, a letter of the links 5.2 on average and at most 6)."""
+    of the default font is 7 pixels wide, a letter of the links 5.2 on average and at most 6). The words may stand on two lines: the
+    row has room for them, and the look breaks lines."""
     strings = ["".join(re.findall(r"<t[^>]*>([^<]*)</t>", x)) for x in re.findall(r"<si>(.*?)</si>", parts["xl/sharedStrings.xml"], re.S)]
+    styles = re.findall(r"<xf [^>]*?(?:/>|>.*?</xf>)", re.search(r"<cellXfs.*?</cellXfs>", parts["xl/styles.xml"], re.S)[0], re.S)
     for tab in (tab_names.HOME, tab_names.MATCHUP, tab_names.BETS, tab_names.PROPS_ONE, tab_names.HISTORY, tab_names.SCORING, tab_names.GLOSSARY, tab_names.CHECKS):
         sheet = sheets[tab]
         width = {}
@@ -151,8 +153,12 @@ def test_every_tab_is_one_click_away(parts, sheets, looks):
         assert list(shown.values()) == list(tab_names.NAVIGATION), tab
         targets = dict(re.findall(r"""<hyperlink ref="([A-Z]+)1" location="'([^"]+)'!""", sheet))
         assert targets == {a: t for a, t in shown.items() if t != tab}
+        at = {a: int(s) for a, s in re.findall(r'<c r="([A-Z]+)1" s="(\d+)"', sheet)}
         for a, text in shown.items():
-            assert width[LETTERS[a]] * 7 + 5 >= len(text) * 5.4 + 4, (tab, text)
+            fits = lambda words: width[LETTERS[a]] * 7 + 5 >= len(words) * 5.4 + 4
+            if not fits(text):
+                assert "wrapText" in styles[at[a]] and float(re.search(r'<row r="1" ht="([\d.]+)"', sheet)[1]) >= 2 * 9 * 1.35, (tab, text)
+                assert any(fits(text[:i]) and fits(text[i + 1:]) for i in range(len(text)) if text[i] == " "), (tab, text)
 
 
 def test_the_version_name_follows_the_rule_and_is_inside_the_file(parts):

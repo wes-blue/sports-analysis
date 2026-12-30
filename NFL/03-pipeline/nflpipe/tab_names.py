@@ -9,7 +9,7 @@ from typing import NamedTuple
 
 HOME = "Home"
 MATCHUP, STRENGTHS, BETS = "Team Matchup", "Team Strengths", "Game Bets"
-PROPS_ONE, PROPS_LIST, PROPS_TEAM = "Props 1 Player", "Props 12 Players", "Props Team"
+PROPS_ONE, PROPS_LIST, PROPS_TEAM, MILESTONES = "Props 1 Player", "Props 12 Players", "Props Team", "Player Milestones"
 HISTORY, FORM, TRENDS = "Player History", "Player Form", "Trend Charts"
 FANTASY, SCORING = "My Fantasy Team", "My Scoring"
 GLOSSARY, CHECKS = "Glossary", "Checks"
@@ -22,11 +22,11 @@ class Group(NamedTuple):
     tabs: tuple[str, ...]
 
 
-GROUPS = (Group("Teams", "FF2F5D9B", (MATCHUP, STRENGTHS, BETS)), Group("Props", "FFB8500B", (PROPS_ONE, PROPS_LIST, PROPS_TEAM)), Group("Players", "FF2E7D32", (HISTORY, FORM, TRENDS)),
+GROUPS = (Group("Teams", "FF2F5D9B", (MATCHUP, STRENGTHS, BETS)), Group("Props", "FFB8500B", (PROPS_ONE, PROPS_LIST, PROPS_TEAM, MILESTONES)), Group("Players", "FF2E7D32", (HISTORY, FORM, TRENDS)),
           Group("Fantasy", "FF6B3FA0", (FANTASY, SCORING)), Group("Help", "FF5F6368", (GLOSSARY, CHECKS)))
 HOME_COLOR, DATA_COLOR = "FF1F3864", "FFD0D0D0"
 ORDER = (HOME, *(t for g in GROUPS for t in g.tabs))     # from left to right; the tabs with the tables follow
-NAVIGATION = tuple(t for t in ORDER if t not in (GLOSSARY, CHECKS))         # the links in row 1: as many as there are cells
+NAVIGATION = tuple(t for t in ORDER if t not in (GLOSSARY, CHECKS))         # the links in row 1, one in a cell
 
 # What each tab answers: the question on Home, and a few words below its title (they fit the width of column B)
 QUESTIONS = {
@@ -37,6 +37,7 @@ QUESTIONS = {
     PROPS_ONE: ("One player in depth: how often did he go over his line?", "One player's line in depth"),
     PROPS_LIST: ("Up to 12 players at once: who reaches his line, and who does not?", "Up to 12 lines at once"),
     PROPS_TEAM: ("Pick a team: what do its main players usually reach, and against whom do they play?", "A team's main players at once"),
+    MILESTONES: ("How often does each player of a game reach numbers such as 80+ yards?", "Numbers to reach, by player"),
     HISTORY: ("How did a player do, by season and by week?", "One player by season and week"),
     FORM: ("How is a player doing now, and what does his next opponent allow?", "Recent form and next opponent"),
     TRENDS: ("Who is getting better? Up to three players or teams in one chart.", "Three players or teams over time"),

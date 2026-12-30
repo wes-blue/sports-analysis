@@ -75,15 +75,16 @@ def test_team_strengths_starts_again_below_each_group(drawn, first, last, middle
 
 
 CUTS = [                                                 # tab, first row of the headings, last row, columns with a bold line on their left, all columns
-    (tab_names.HOME, 28, 43, "EGI", "BI"), (tab_names.MATCHUP, 7, 13, "C", "BI"), (tab_names.MATCHUP, 15, 28, "CEGI", "BI"), (tab_names.MATCHUP, 30, 39, "CDG", "BI"),
+    (tab_names.HOME, 29, 44, "EGI", "BI"), (tab_names.MATCHUP, 7, 13, "C", "BI"), (tab_names.MATCHUP, 15, 28, "CEGI", "BI"), (tab_names.MATCHUP, 30, 39, "CDG", "BI"),
     (tab_names.MATCHUP, 41, 46, "CEGI", "BI"), (tab_names.MATCHUP, 49, 64, "CF", "BH"), (tab_names.MATCHUP, 66, 79, "CEGI", "BI"), (tab_names.MATCHUP, 82, 93, "CEGI", "BI"),
     (tab_names.MATCHUP, 98, 119, "CEGI", "BI"), (tab_names.STRENGTHS, 11, 34, "HI", "BN"), (tab_names.STRENGTHS, 38, 72, "HIM", "DM"), (tab_names.STRENGTHS, 77, 107, "HIM", "DM"),
     (tab_names.BETS, 10, 12, "GK", "BO"), (tab_names.BETS, 25, 30, "DGM", "BO"), (tab_names.BETS, 40, 57, "EGKM", "BO"), (tab_names.BETS, 61, 72, "GK", "BO"),
     (tab_names.BETS, 77, 97, "EGK", "BO"), (tab_names.PROPS_ONE, 25, 36, "CEGI", "BI"), (tab_names.PROPS_ONE, 38, 41, "CF", "BF"), (tab_names.PROPS_ONE, 43, 63, "DFI", "BI"),
     (tab_names.PROPS_ONE, 65, 72, "DFI", "BI"), (tab_names.PROPS_TEAM, 7, 24, "EGIL", "BP"), (tab_names.HISTORY, 23, 33, "DG", "BI"), (tab_names.HISTORY, 38, 52, "DEG", "BI"),
     (tab_names.FANTASY, 8, 30, "IO", "GP"), (tab_names.FANTASY, 34, 53, "HO", "GY"), (tab_names.FANTASY, 60, 76, "IO", "GP"), (tab_names.SCORING, 7, 10, "C", "BI"),
-    (tab_names.SCORING, 14, 17, "EG", "BI"), (tab_names.GLOSSARY, 4, 22, "C", "BI"), (tab_names.CHECKS, 4, 16, "CFH", "BI"), (tab_names.CHECKS, 19, 22, "C", "BI"),
-    (tab_names.CHECKS, 25, 29, "C", "BI")]
+    (tab_names.SCORING, 14, 17, "EG", "BI"), (tab_names.GLOSSARY, 4, 24, "C", "BI"), (tab_names.CHECKS, 4, 16, "CFH", "BI"), (tab_names.CHECKS, 19, 22, "C", "BI"),
+    (tab_names.CHECKS, 25, 29, "C", "BI"), (tab_names.MILESTONES, 9, 19, "CH", "BH"), (tab_names.MILESTONES, 9, 19, "IKO", "IO"), (tab_names.MILESTONES, 46, 52, "DJ", "BS"),
+    (tab_names.MILESTONES, 68, 84, "DJ", "BS"), (tab_names.MILESTONES, 9, 91, "WXZ", ("U", "AA"))]
 
 
 @pytest.mark.parametrize("tab, head, last, cuts, columns", CUTS)
@@ -126,7 +127,7 @@ def test_two_yellows_on_neighbouring_rows(drawn):
             if fill in yellow and below in yellow:
                 assert fill != below or tab == tab_names.PROPS_TEAM and r >= 9, (tab, r, c)
                 pairs.add(tab)
-    assert pairs >= {tab_names.PROPS_LIST, tab_names.PROPS_TEAM, tab_names.TRENDS, tab_names.FANTASY, tab_names.SCORING, tab_names.STRENGTHS}
+    assert pairs >= {tab_names.PROPS_LIST, tab_names.PROPS_TEAM, tab_names.MILESTONES, tab_names.TRENDS, tab_names.FANTASY, tab_names.SCORING, tab_names.STRENGTHS}
     # The rows of one player have one color, the next player has the other
     for first in (9, 34):
         colors = [drawn[tab_names.PROPS_TEAM][first + i, LETTERS["F"]][0] for i in range(16)]
@@ -145,7 +146,7 @@ def test_two_greens_and_two_reds_on_checks(drawn, sheets, looks):
 def test_unused_rows_of_lists_stay_clean(sheets, parts):
     """The rule that covers them comes before all others and draws no line and no stripe."""
     dxfs = re.findall(r"<dxf>.*?</dxf>", parts["xl/styles.xml"], re.S)
-    for tab, areas in {tab_names.HOME: ["B29:I44"], tab_names.MATCHUP: ["B84:I94", "B100:I125"], tab_names.PROPS_ONE: ["B44:I63", "B66:I91"], tab_names.BETS: ["B26:O30", "B78:O103"],
+    for tab, areas in {tab_names.HOME: ["B30:I45"], tab_names.MATCHUP: ["B84:I94", "B100:I125"], tab_names.PROPS_ONE: ["B44:I63", "B66:I91"], tab_names.BETS: ["B26:O30", "B78:O103"],
                        tab_names.HISTORY: ["B24:I35", "K24:N35", "B39:I60", "K39:N60"]}.items():
         rules = [(int(p), ref, int(d), f) for ref, body in re.findall(r'<conditionalFormatting sqref="([^"]+)">(.*?)</conditionalFormatting>', sheets[tab], re.S)
                  for d, p, f in re.findall(r'dxfId="(\d+)" priority="(\d+)"[^>]*><formula>(.*?)</formula>', body)]

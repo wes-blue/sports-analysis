@@ -690,7 +690,7 @@ def marks(w: Workshop, s: Screen, areas, counts: tuple[str, str], unmarked=()) -
         s.conditions.append((f"I{first}:I{last}", f'ISNUMBER(SEARCH("(few)",$I{first}))', k.FEW))
 
 
-BESIDE_COLUMNS = ("P", "Q")
+BESIDE_COLUMNS = ("Q", "R")                              # beside the links in row 1
 
 
 def games_beside(w: Workshop, s: Screen, first: int, last: int, counts: tuple[str, str]) -> None:
@@ -698,13 +698,13 @@ def games_beside(w: Workshop, s: Screen, first: int, last: int, counts: tuple[st
     for r in range(first, last + 1):
         for a, x in zip(BESIDE_COLUMNS, counts):
             s.f(f"{a}{r}", f"Lists!${x}{r}", w.looks.page)
-    s.widths, s.hidden = [*s.widths[:14], *(s.widths[14:15] or [1.71]), 9, 9], range(16, 18)
+    s.widths, s.hidden = [*s.widths[:14], *(s.widths[14:16] + [1.71] * 2)[:2], 9, 9], range(17, 19)
 
 
-def tick(x: str, y: str, sign: int, row: int, gap: float, limit: int, count: str = "P") -> str:
+def tick(x: str, y: str, sign: int, row: int, gap: float, limit: int, count: str = BESIDE_COLUMNS[0]) -> str:
     """Condition for "✓" in column ``x``: two numbers, enough games, and ``x`` better than ``y`` by at least ``gap``."""
     high, low = (x, y) if sign > 0 else (y, x)
-    return f"IF(AND(ISNUMBER(${x}{row}),ISNUMBER(${y}{row}),${count}{row}>={limit},$Q{row}>={limit}),ROUND(${high}{row}-${low}{row},9)>={gap},FALSE)"
+    return f"IF(AND(ISNUMBER(${x}{row}),ISNUMBER(${y}{row}),${count}{row}>={limit},${BESIDE_COLUMNS[1]}{row}>={limit}),ROUND(${high}{row}-${low}{row},9)>={gap},FALSE)"
 
 
 def won_by(k: Skin, column: str, first: int, last: int, away: str, home: str, until: str = "") -> list[tuple[str, str, int]]:
@@ -998,9 +998,9 @@ def matchup(w: Workshop) -> None:
     f3, l3 = R3 + 3, R3 + 6
     games_beside(w, s, f3, l3, (na, nb))
     for a, b in ("EF", "GH"):
-        s.conditions += [(f"{x}{f3}:{x}{l3}", tick(x, y, 1, f3, 5, FEW_MEETINGS, "Q"), k.TICK) for x, y in ((a, b), (b, a))]
-    s.conditions += [(f"D{f3}:D{l3}", f"AND($P{f3}>0,$P{f3}<{FEW_MEETINGS})", k.FEW),
-                     (f"E{f3}:H{l3}", f"AND($Q{f3}>0,$Q{f3}<{FEW_MEETINGS})", k.FEW),
+        s.conditions += [(f"{x}{f3}:{x}{l3}", tick(x, y, 1, f3, 5, FEW_MEETINGS, BESIDE_COLUMNS[1]), k.TICK) for x, y in ((a, b), (b, a))]
+    s.conditions += [(f"D{f3}:D{l3}", "AND(${0}{1}>0,${0}{1}<{2})".format(BESIDE_COLUMNS[0], f3, FEW_MEETINGS), k.FEW),
+                     (f"E{f3}:H{l3}", "AND(${0}{1}>0,${0}{1}<{2})".format(BESIDE_COLUMNS[1], f3, FEW_MEETINGS), k.FEW),
                      (f"I{f3}:I{l3}", f'ISNUMBER(SEARCH("(few)",$I{f3}))', k.FEW)]
 
     # ---- the short version
@@ -1933,6 +1933,7 @@ WORDS = (
     ("(few)", "Fewer than 5 games, or fewer than 3 when two teams met. One game can change such a number a lot.", 18),
     ("Line", "The number a betting app offers, for example 99.5 receiving yards. You bet on over or under.", 18),
     ("Middle game", "Sort his games from low to high: this is the one in the middle (the median). One huge game cannot push it up.", 18),
+    ("Milestone", f"A round number that a player reaches or not, such as 80+ rushing yards: 80 or more. {tab_names.MILESTONES} shows five or ten of them for each player and statistic, and how often he reached each one.", 30.75),
     ("Neutral site", "A stadium that is home to neither team, for example the games in Europe and the Super Bowl.", 18),
     ("Offense", "QB, RB, WR, TE and K of a team added together.", 18),
     ("Over/under", "The line for the points of both teams added together. Also called the total.", 18),
@@ -1940,6 +1941,7 @@ WORDS = (
     ("PPR", '"Points per reception": fantasy points for every catch. Full PPR is 1, half PPR is 0.5.', 18),
     ("Push", "The result lands exactly on the line. The bet is returned.", 18),
     ("Result v spread", "The real winning margin compared with the spread, per game. +2.0 is 2 points better than the spread asked for.", 18),
+    ("Safer step", f"On {tab_names.MILESTONES}: the highest milestone, not above the one his average reaches (or the first one, if it reaches none), that he reached in at least 60% of the games that count. History, not a promise.", 30.75),
     ("Spread", "The points by which the favorite must win. HOU -7 and PHI +7 are the two sides of the same spread.", 18),
     ("Target", "A pass thrown to this player, caught or not.", 18),
 )

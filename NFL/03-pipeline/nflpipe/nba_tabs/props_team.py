@@ -1,7 +1,7 @@
 """``Props Team``: pick a team, and its main players fill in with their statistics; with a second yellow cell also those of its next opponent.
 
-The hidden sheet finds the players in three steps. ``KEY`` has a number for every player who may be listed (team, then place in Player
-Lists) and does not depend on a yellow cell. A choice then reads the players of two teams, about 20 each, adds up their chances and puts
+The hidden sheet finds the players in three steps. ``nba_may`` in Player Lists has a number for every player who may be listed (team, then
+place) and does not depend on a yellow cell. A choice then reads the players of two teams, about 20 each, adds up their chances and puts
 them in order. The 16 rows of a block read only the games of their own player. All counts mean the same as on ``Props 12 Players``.
 
 A typed line belongs to a row, and the player in that row can change. So lines count only while ``My lines are for`` has the text of
@@ -15,7 +15,7 @@ from .. import rows as ruled
 from ..one_screens import NUMBER
 from . import shared
 from .props import ENOUGH, OFTEN, SELDOM
-from .shared import BLUE, FEW, GREY, PLAYERS, TEAMS, WARNING, Column, Page, Tab, band, cell, span
+from .shared import BLUE, CHOSEN, FEW, GREY, KEYS, LATELY, TEAMS, WARNING, WEEKS, Column, Page, Tab, band, cell, span
 
 ONE, BOTH = "One team", "Both teams"
 # Position: how many players, and the rows of each: (label, column of the tables)
@@ -25,7 +25,6 @@ MAIN = (("QB", 1, (("Passing yards", "passing_yards"), ("Passing TDs", "passing_
 # How often the ball came to him; extra points count only for the choice of the kicker
 CHANCES = {"QB": ("attempts", "carries"), "RB": ("carries", "targets"), "WR": ("carries", "targets"), "TE": ("carries", "targets"), "K": ("fg_made", "fg_missed")}
 CHOSEN_BY = {**CHANCES, "K": ("fg_made", "fg_missed", "pat_made")}
-WEEKS, LATELY = 4, 3                                     # chances count in the last 4 weeks the team played; he must have played in its last 3
 CANDIDATES = 45                                          # of one team in its last 3 weeks; the most since 2017 are checked in the tests
 SLOTS = [(p, n + 1) for p, count, _ in MAIN for n in range(count)]                                          # the 8 players of a block
 LINES = [(s, j, *stat) for s, (p, _) in enumerate(SLOTS) for j, stat in enumerate(next(x[2] for x in MAIN if x[0] == p))]       # its 16 rows
@@ -38,7 +37,7 @@ POSITION, PLAYER, STATISTIC, OWN, MINE, SEASON, LAST5, MEAN, MEAN5, PLACE, CHANC
 N_SEASON, N_LAST, N_PLACE, N_MET, COUNTS = range(16, 21)                  # hidden: conditional formats may read only cells of their own tab
 WIDTHS = (6, 33, 17, 9.5, 9.5, 11.5, 9.5, 9.5, 9.5, 9.5, 9.5, 9.5, 11, 9.5, 8)
 STARTS = (OWN, SEASON, MEAN, CHANCE, MET_MEAN, ALLOWS)   # the first column of each group
-BIG, KEYS = 10 ** 8, 10 ** 4                             # position, then chances, then place from A to Z, in one number
+BIG = 10 ** 8                                            # position, then chances, then place from A to Z, in one number
 
 
 def write(page: Page) -> None:
@@ -76,21 +75,29 @@ def _rule(page: Page, *args, **look) -> tuple[str, str, int]:
 
 
 # ---------------------------------------------------------------- the hidden sheet
+def ranked(page: Page, name: str, t: dict[str, str]) -> tuple[Column, Column]:
+    """The players of a team: a number to sort them by (position, chances, then A to Z; the first is the highest), and their place in Player
+    Lists. The last four digits of the number are KEYS - 1 - the line. ``t``: the cells with the code of the team, the week from which its
+    games count (``since``), the players of the teams before it (``before``) and its own (``n``)."""
+    known: dict[str, Column] = {}
+    games = lambda c: span(c, "{f}", "{l}")
+
+    def add(k: str, head: str, formula: str) -> None:
+        known[k] = page.column(head, ["=" + formula.format(k=k_, **t, **{x: f"${c.letter}{{r}}" for x, c in known.items()}) for k_ in range(1, CANDIDATES + 1)])
+    # str.format leaves "{r}", which comes from a value, for page.column
+    add("i", f"{name}, its players: place in the list", f"IF({{k}}>{{n}},0,MOD(SMALL(nba_may,{{before}}+{{k}}),{KEYS}))")
+    add("f", "First row in PlayerGames", "IF({i}=0,1,INDEX(nba_first,{i}))")
+    add("l", "Last row", "IF({i}=0,1,INDEX(nba_last,{i}))")
+    add("p", "Position: number", "IF({i}=0,0,MATCH(INDEX(nba_position,{i}),nba_codes,0))")
+    want = f'{games("season")},g_cur,{games("team")},{{code}},{games("week")},">="&{{since}}'
+    total = lambda p: "+".join(f"SUMIFS({games(c)},{want})" for c in CHOSEN_BY[p])
+    add("sum", f"Chances in the last {WEEKS} games of the team", f'IF({{i}}=0,0,IF({{p}}=1,{total("QB")},IF({{p}}={len(CHOSEN)},{total("K")},{total("RB")})))')
+    add("order", "Position, chances, place", f'IF({{i}}=0,"",{{p}}*{BIG}+{{sum}}*{KEYS}+{KEYS}-1-{{k}})')
+    return known["order"], known["i"]
+
+
 def _calc(page: Page) -> tuple[dict[str, Column], dict[str, Column], dict[str, Column]]:
     column, value = page.column, page.value
-    codes = column("Position", [p for p, _, _ in MAIN]).area
-    # Every team: its latest weeks with statistics, in the season of the tabs. Nothing here depends on a yellow cell
-    fp = span("fp_games_ago", "INDEX(t_first,{t})", "INDEX(t_first,{t})+INDEX(t_games,{t})-1", "TeamGames")
-    since = {}
-    for n in (WEEKS, LATELY):
-        at = f"INDEX(t_first,{{t}})+MATCH({n},{fp},0)-1"
-        since[n] = column(f"Week from which its last {n} games count", [
-            f'=IF(has_data,IFERROR(IF(INDEX(TeamGames[season],{at})=g_cur,INDEX(TeamGames[week],{at}),0),0),0)'.replace("{t}", str(t)) for t in range(1, TEAMS + 1)])
-    # In one number: the team, and the place of the player in Player Lists
-    key = column("Players who may be listed", [
-        f"=IF({i}>nba_count,\"\",IF(INDEX(nba_season,{i})<>g_cur,\"\",IFERROR(IF(INDEX(PlayerGames[week],INDEX(nba_first,{i}))<{since[LATELY].pick(f'MATCH(INDEX(nba_team,{i}),t_code,0)')},\"\","
-        f"MATCH(INDEX(nba_team,{i}),t_code,0)*{KEYS}+0*MATCH(INDEX(nba_position,{i}),{codes},0)+{i}),\"\")))" for i in range(1, PLAYERS + 1)]).area
-
     # The team, its next game and the opponent
     value("nbq_t", f"=IF(has_data,IFERROR(MATCH({page.typed('nbq_look', 'nbq_team')},t_label,0),0),0)", "The team: number (0 = none)")
     value("nbq_g", "=IF(nbq_t=0,0,INDEX(t_next,nbq_t))", "Its next game: row in Upcoming (0 = none)")
@@ -107,33 +114,15 @@ def _calc(page: Page) -> tuple[dict[str, Column], dict[str, Column], dict[str, C
             ("t", "Team: number", ("=nbq_t", "=nbq_o")), ("o", "Opponent: number", ("=nbq_o", "=IF(nbq_o=0,0,nbq_t)")),
             ("code", "Team", ('=IF({t}=0,"",INDEX(t_code,{t}))',) * 2), ("rival", "Opponent", ('=IF({o}=0,"",INDEX(t_code,{o}))',) * 2),
             ("place", "Where", ('=IF(nbq_o=0,"",IF(nbq_neutral,"Neutral",IF(nbq_home,"Home","Away")))', '=IF(nbq_o=0,"",IF(nbq_neutral,"Neutral",IF(nbq_home,"Away","Home")))')),
-            ("since", f"Week from which its last {WEEKS} games count", (f"=IF({{t}}=0,0,{since[WEEKS].pick('{t}')})",) * 2),
-            ("before", "Players of the teams before it", (f'=COUNTIF({key},"<"&{{t}}*{KEYS})',) * 2),
-            ("n", "Its players", (f'=IF({{t}}=0,0,MIN({CANDIDATES},COUNTIF({key},"<"&({{t}}+1)*{KEYS})-{{before}}))',) * 2),
+            ("since", f"Week from which its last {WEEKS} games count", (f"=IF({{t}}=0,0,INDEX(nba_since,{{t}}))",) * 2),
+            ("before", "Players of the teams before it", (f'=COUNTIF(nba_may,"<"&{{t}}*{KEYS})',) * 2),
+            ("n", "Its players", (f'=IF({{t}}=0,0,MIN({CANDIDATES},COUNTIF(nba_may,"<"&({{t}}+1)*{KEYS})-{{before}}))',) * 2),
             ("tf", "First row in TeamGames", ("=IF({t}=0,1,INDEX(t_first,{t}))",) * 2), ("tl", "Last row", ("=IF({t}=0,1,{tf}+INDEX(t_games,{t})-1)",) * 2)):
         team[k] = column(head, [f.format(**{x: f"${c.letter}{r}" for x, c in team.items()}) for r, f in enumerate(formulas, 3)])
 
     # The players of both teams, and the main ones among them
     games = lambda c: span(c, "{f}", "{l}")
-    orders, places = [], []
-    for b in (0, 1):
-        t = {k: f"${c.letter}${3 + b}" for k, c in team.items()}
-        known: dict[str, Column] = {}
-
-        def add(k: str, head: str, formula: str) -> Column:
-            known[k] = column(head, ["=" + formula.format(k=k_, **t, **{x: f"${c.letter}{{r}}" for x, c in known.items()}) for k_ in range(1, CANDIDATES + 1)])
-            return known[k]
-        # str.format leaves "{r}", which comes from a value, for page.column
-        add("i", f"Team {b + 1}, its players: place in the list", f"IF({{k}}>{{n}},0,MOD(SMALL({key},{{before}}+{{k}}),{KEYS}))")
-        add("f", "First row in PlayerGames", "IF({i}=0,1,INDEX(nba_first,{i}))")
-        add("l", "Last row", "IF({i}=0,1,INDEX(nba_last,{i}))")
-        add("p", "Position: number", f"IF({{i}}=0,0,MATCH(INDEX(nba_position,{{i}}),{codes},0))")
-        want = f'{games("season")},g_cur,{games("team")},{{code}},{games("week")},">="&{{since}}'
-        total = lambda p: "+".join(f"SUMIFS({games(c)},{want})" for c in CHOSEN_BY[p])
-        add("sum", f"Chances in the last {WEEKS} games of the team", f'IF({{i}}=0,0,IF({{p}}=1,{total("QB")},IF({{p}}={len(MAIN)},{total("K")},{total("RB")})))')
-        order = add("order", "Position, chances, place", f'IF({{i}}=0,"",{{p}}*{BIG}+{{sum}}*{KEYS}+{KEYS}-1-{{k}})')
-        orders.append(order)
-        places.append(known["i"])
+    orders, places = zip(*(ranked(page, f"Team {b + 1}", {k: f"${c.letter}${3 + b}" for k, c in team.items()}) for b in (0, 1)))
 
     slot: dict[str, Column] = {}
 

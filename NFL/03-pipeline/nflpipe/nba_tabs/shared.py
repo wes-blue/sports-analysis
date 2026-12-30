@@ -12,7 +12,8 @@
    Every name starts with the prefix of the tab. Never write to ``Lists`` or ``Player Lists``, but read their names freely:
    ``g_cur`` (season), ``g_next``, ``g_live``, ``has_data``; ``t_label``, ``t_code``, ``t_first``, ``t_games`` (32 teams, rows of TeamGames);
    ``nba_players`` (all players, A to Z, also D/ST: the source of a yellow cell), ``nba_first`` and ``nba_last`` (rows of each in
-   PlayerGames, newest game first), ``nba_position``, ``nba_team``, ``nba_season`` (latest), ``nba_games`` (coming games).
+   PlayerGames, newest game first), ``nba_position``, ``nba_team``, ``nba_season`` (latest), ``nba_games`` (coming games), ``nba_may``
+   (players who may be listed for their team; ``props_team.ranked`` puts those of one team in order).
    A player: ``page.value("nbp_n", "=IFERROR(MATCH(nbp_typed,nba_players,0),0)", ...)``, his games: ``span("receptions", "INDEX(nba_first,nbp_n)",
    "INDEX(nba_last,nbp_n)")``. ``page.typed`` first makes the entry safe: ``*`` and ``?`` would find any name.
 4. Speed: use such spans. A SUMIFS over all of PlayerGames costs about 1 ms, so at most some dozens may follow a yellow cell. Nothing
@@ -56,6 +57,9 @@ TYPE_A_NAME = "Pick a name from the list, or type the full name. Microsoft 365 s
 FEW = 5                                                                 # fewer games than this: grey and slanted
 TEAMS = len(screens.TEAMS)
 SHARED = tab_names.PLAYER_LISTS
+CHOSEN = ("QB", "RB", "WR", "TE", "K")                                  # the positions that the tabs with chosen players know
+WEEKS, LATELY = 4, 3                                                    # chances count in the last 4 weeks a team played; a player must have played in its last 3
+KEYS = 10 ** 4                                                          # more than the players in Player Lists
 PLAYERS = screens.PLAYERS                                               # as many as Lists keeps ready
 NUMBER = screens.NUMBER                                                 # a criterion that every number meets and an empty cell does not
 
@@ -205,15 +209,15 @@ class Shop:
         return self.st._index(self.st.xfs, xml)
 
     def dxf(self, **o) -> int:
-        """A conditional look: the options that differ from the cell."""
-        font = "<b/>" * bool(o.get("bold")) + ('<b val="0"/>' if o.get("bold") is False else "") + "<i/>" * bool(o.get("italic")) + (f'<color rgb="{argb(o["font_color"])}"/>' if "font_color" in o else "")
+        """A conditional look: the options that differ from the cell. A line is thin, or with 3 dashed: Excel offers no thick ones here."""
+        font = "<b/>" * bool(o.get("bold")) + ('<b val="0"/>' if o.get("bold") is False else "") + "<i/>" * bool(o.get("italic")) + "<u/>" * bool(o.get("underline")) + (f'<color rgb="{argb(o["font_color"])}"/>' if "font_color" in o else "")
         xml = "<dxf>" + (f"<font>{font}</font>" if font else "")
         if "num_format" in o:
             known = self.st.formats.setdefault(o["num_format"], 164 + len(self.st.formats))
             xml += f'<numFmt numFmtId="{known}" formatCode={quoteattr(o["num_format"])}/>'
         if "bg_color" in o:
             xml += f'<fill><patternFill patternType="solid"><fgColor rgb="{argb(o["bg_color"])}"/><bgColor rgb="{argb(o["bg_color"])}"/></patternFill></fill>'
-        sides = "".join(f'<{s} style="thin"><color rgb="{argb(o.get(s + "_color", "black"))}"/></{s}>' for s in ("left", "right", "top", "bottom") if o.get(s))
+        sides = "".join(f'<{s} style="{"dashed" if o[s] == 3 else "thin"}"><color rgb="{argb(o.get(s + "_color", "black"))}"/></{s}>' for s in ("left", "right", "top", "bottom") if o.get(s))
         xml += (f"<border>{sides}</border>" if sides else "") + "</dxf>"
         return len(book.DXFS) + self.st._index(self.st.extra_dxfs, xml)
 
@@ -302,7 +306,7 @@ class Page:
         """The highlighted rows (without ``high``: every second one) and the lines of a table whose cells are written; see ``rows.py``."""
         name = lambda c: col_letter(c + 1)
         ruled.draw(self.grid, self.shop.st, ruled.Table(
-            head + 1, first + 1, last + 1, f"{name(left)}:{name(right)}", "".join(map(name, cuts)), ruled.every_second(first + 1, last + 1) if high is None else {r + 1 for r in high}, strong, closed))
+            head + 1, first + 1, last + 1, f"{name(left)}:{name(right)}", tuple(map(name, cuts)), ruled.every_second(first + 1, last + 1) if high is None else {r + 1 for r in high}, strong, closed))
 
     def two_yellows(self, first: int, last: int, left: int, right: int | None = None) -> None:
         """Yellow cells below each other, outside a table: every second one darker, so it is clear to which row each belongs."""
@@ -449,6 +453,18 @@ def lists(shop: Shop) -> None:
     label = column("Player", [if_there(f'{p}{{r}}&IF(OR({p}{{r}}={p}{r - 1},{p}{{r}}={p}{r + 1})," ("&{q}{{r}}&")","")') for r in range(3, 3 + PLAYERS)])
     for name_, c in (("nba_players", label), ("nba_first", first), ("nba_last", last), ("nba_position", more[0]), ("nba_team", more[1]), ("nba_season", more[2])):
         shop.name(name_, f"{c.at(3)}:INDEX({c.area},MAX(1,nba_count))", "nba")
+    # Every team: its latest weeks with statistics, in the season of the tabs
+    codes = column("Position", CHOSEN, "nba_codes").area
+    fp = span("fp_games_ago", "INDEX(t_first,{t})", "INDEX(t_first,{t})+INDEX(t_games,{t})-1", "TeamGames")
+    since = {}
+    for count, name_ in ((WEEKS, "nba_since"), (LATELY, "nba_lately")):
+        there = f"INDEX(t_first,{{t}})+MATCH({count},{fp},0)-1"
+        since[count] = column(f"Week from which its last {count} games count", [
+            f'=IF(has_data,IFERROR(IF(INDEX(TeamGames[season],{there})=g_cur,INDEX(TeamGames[week],{there}),0),0),0)'.replace("{t}", str(t)) for t in range(1, TEAMS + 1)], name_)
+    # Players whose latest game was for the team in one of its last 3 games, in one number: the team, and the place of the player from A to Z
+    column("Players who may be listed", [
+        f"=IF({i}>nba_count,\"\",IF(INDEX(nba_season,{i})<>g_cur,\"\",IFERROR(IF(INDEX(PlayerGames[week],INDEX(nba_first,{i}))<{since[LATELY].pick(f'MATCH(INDEX(nba_team,{i}),t_code,0)')},\"\","
+        f"MATCH(INDEX(nba_team,{i}),t_code,0)*{KEYS}+0*MATCH(INDEX(nba_position,{i}),{codes},0)+{i}),\"\")))" for i in n], "nba_may")
 
 
 # ---------------------------------------------------------------- the values of the formulas

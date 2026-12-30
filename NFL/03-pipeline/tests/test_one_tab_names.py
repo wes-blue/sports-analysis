@@ -41,9 +41,9 @@ def links(sheet: str) -> dict[str, str]:
 
 
 def test_the_approved_order_and_colors(sheets):
-    assert list(sheets)[:14] == ["Home", "Team Matchup", "Team Strengths", "Game Bets", "Props 1 Player", "Props 12 Players", "Props Team", "Player History", "Player Form", "Trend Charts",
+    assert list(sheets)[:15] == ["Home", "Team Matchup", "Team Strengths", "Game Bets", "Props 1 Player", "Props 12 Players", "Props Team", "Player Milestones", "Player History", "Player Form", "Trend Charts",
                                  "My Fantasy Team", "My Scoring", "Glossary", "Checks"] == list(tab_names.ORDER)
-    assert list(sheets)[14:20] == book.DATA_TABS
+    assert list(sheets)[15:21] == book.DATA_TABS
     for group in tab_names.GROUPS:
         assert {re.search(r'<tabColor rgb="(\w+)"', sheets[t])[1] for t in group.tabs} == {group.color}
     assert len({g.color for g in tab_names.GROUPS} | {tab_names.HOME_COLOR, tab_names.DATA_COLOR}) == 7

@@ -207,7 +207,7 @@ def test_empty_and_wrong_boxes_ask_for_a_choice(tabs, worlds):
     assert bar(see(season=2001), tab_names.HISTORY)[0] == "Josh Allen has no regular season 2001 in this workbook: choose another one in box 4"
     assert bar(see(season=None), tab_names.HISTORY)[0] == "Choose a season in box 4"
     for tab in (tab_names.MATCHUP, tab_names.BETS):                 # nothing below the bar claims a number
-        assert not [v for ref, v in see(game=None)[tab].items() if isinstance(v, (int, float)) and int(re.sub(r"\D", "", ref)) > 5 and ref[0] not in ("QRST" if tab == tab_names.BETS else "PQ")]
+        assert not [v for ref, v in see(game=None)[tab].items() if isinstance(v, (int, float)) and int(re.sub(r"\D", "", ref)) > 5 and ref[0] not in ("QRST" if tab == tab_names.BETS else "QR")]
     for wrong in ("nothing", None):                      # the heading beside the box says what to do
         seen = see(show=wrong)[tab_names.MATCHUP]
         assert seen["B29"] == "2  Choose what to show in the box →" and seen["C32"] == "–"
@@ -305,7 +305,7 @@ def test_the_check_marks_and_few(tabs, worlds):
         for rows, gap, least, better in ((range(17, 29), 1, 5, {"EF": 1, "GH": -1}), (range(68, 80), 5, 5, {"CD": 1, "EF": -1, "GH": 1}), (range(84, 95), 5, 5, {"CD": 1, "EF": -1, "GH": 1}),
                                          (range(43, 47), 5, 3, {"EF": 1, "GH": 1})):
             for r in rows:
-                n = values[f"P{r}"], values[f"Q{r}"]
+                n = values[f"Q{r}"], values[f"R{r}"]
                 for (a, b), sign in better.items():
                     x, y = get(f"{a}{r}"), get(f"{b}{r}")
                     if x is not None and y is not None and (n[1] if least == 3 else min(n)) >= least and round(abs(x - y), 9) >= gap:
@@ -508,7 +508,7 @@ def test_before_the_first_refresh(tabs):
         assert bar(values, tab) == ["There are no numbers in this workbook yet", "Click Data > Refresh All. It takes a minute or two."]
         errors = {ref: v for ref, v in values[tab].items() if isinstance(v, screens.ExcelError)}
         assert not errors, tab
-        numbers = [ref for ref, v in values[tab].items() if isinstance(v, (int, float)) and int(re.sub(r"\D", "", ref)) > 5 and ref[0] not in ("QRST" if tab == tab_names.BETS else "PQ")]
+        numbers = [ref for ref, v in values[tab].items() if isinstance(v, (int, float)) and int(re.sub(r"\D", "", ref)) > 5 and ref[0] not in ("QRST" if tab == tab_names.BETS else "QR")]
         assert not numbers, tab
     tabs.load({t: [] for t in book.LOADED}, rules=screens.UP_TO_DATE)
     assert bar(tabs.values(), tab_names.MATCHUP)[0] == "Some tables are empty: click Data > Refresh All"

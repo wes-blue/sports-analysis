@@ -52,7 +52,7 @@ DATA_TABS = ["PlayerGames", "PlayerSeasons", "TeamGames", "DefenseRanks", "Upcom
 FRONT_TABS = [tab_names.HOME, tab_names.MATCHUP, tab_names.BETS, tab_names.PROPS_ONE, tab_names.HISTORY]                  # those of one_screens.py before My Scoring
 # The owner's naming rule (D-074): <Project-Title>-<Major>.<Minor>.<Bugfix>.<Date>. Change both on every file that is handed over:
 # new content raises Minor (Bugfix back to 00), a correction raises Bugfix, a materially different workbook raises Major.
-VERSION, RELEASED = "4.000.00", "20261228"
+VERSION, RELEASED = "4.001.00", "20261229"
 TITLE = f"NFL-Analysis-{VERSION}.{RELEASED}"             # the file name without .xlsx, the title in the file properties, and a line on Home
 COLUMN_TYPE = {tables.WHOLE: 3, tables.NUMBER: 5, tables.TEXT: 6, tables.DATE: 9}                     # Excel's codes
 
@@ -461,15 +461,15 @@ class Looks:
 
 def frame(sheet: Sheet, looks: Looks, name: str, tabs: list[str], last: str, title: str = "B") -> None:
     """Row 1: the tab's name with what it answers, up to column ``title``, and links to the tabs that exist, one in each cell up to
-    column ``last``. If there is one more link than cells, it gets a column of its own beside the bar. Row 2: the dark bar."""
+    column ``last``. Links without a cell get columns of their own beside the bar, at most two. Row 2: the dark bar."""
     sheet.page = looks.page
     sheet.span("B", title, 1, Title(name, "\n" + tab_names.QUESTIONS[name][1], (SECTION_TEXT, 9)), looks.title)
     right, links = _col(last), tab_names.NAVIGATION
     cells = [c for c in range(_col(title) + 1, right + 1) if c not in sheet.hidden and sheet.widths[c - 1] > 5]
-    if len(links) > len(cells):
-        cells.append(right + 1)
-        sheet.widths[right:right + 1] = [12]
-        sheet.put(f"{col_letter(right + 1)}2", None, looks.bar)
+    for c in range(right + 1, right + 1 + min(2, len(links) - len(cells))):
+        cells.append(c)
+        sheet.widths[c - 1:c] = [12]
+        sheet.put(f"{col_letter(c)}2", None, looks.bar)
     if len(links) > len(cells):
         raise ValueError(f"{len(links)} links do not fit in row 1 of {name}")
     for c, tab in zip(cells, [*links, *[None] * (len(cells) - len(links))]):

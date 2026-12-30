@@ -2995,6 +2995,17 @@
       "owner": "User",
       "target_version": "3.006",
       "status": "Closed"
+    },
+    {
+      "id": "RAID-135",
+      "type": "Question",
+      "title": "Q-035: does the new tab Player Milestones work in the owner's Excel, and has it the right statistics?",
+      "detail": "NFL-Analysis-4.001.00.20261229 is checked by tests and in LibreOffice only. Uncertain in Excel: the lists of Swap for (they depend on the game), dashed lines, links within the tab, names in row 1 on two lines, speed after a new game is chosen.",
+      "rating": "High",
+      "response": "Test steps sent in chat. The friends' test and the release wait for the answer (D-075).",
+      "owner": "User",
+      "target_version": "3.006",
+      "status": "Open"
     }
   ],
   "controls": [

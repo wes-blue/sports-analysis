@@ -18,13 +18,13 @@ _CARD, _INPUT = palette.argb(palette.CARD), palette.argb(palette.INPUT)
 
 
 class Table(NamedTuple):
-    """Rows as Excel counts them; ``columns`` as in "B:I"; ``cuts``: the columns with a bold line on their left, as in "CEG"."""
+    """Rows as Excel counts them; ``columns`` as in "B:I"; ``cuts``: the columns with a bold line on their left, as in "CEG" or ("C", "AA")."""
 
     head: int                                            # the first row of the headings; the same as ``first`` if there are none
     first: int
     last: int
     columns: str
-    cuts: str = ""
+    cuts: Collection[str] = ""
     high: Collection[int] = ()                           # the highlighted rows
     strong: bool = False                                 # the darker of the two highlights: for single rows that stand out
     closed: bool = False                                 # a bold line on the right of the last column
@@ -40,12 +40,20 @@ def shade(color: str, strong: bool = False) -> str:
     return (palette.STRONG if strong else palette.LIGHT).get(color, color)
 
 
+def _number(column: str) -> int:
+    """1 for A, 27 for AA."""
+    n = 0
+    for x in column:
+        n = n * 26 + ord(x) - 64
+    return n
+
+
 def draw(grid, st, *tables: Table) -> None:
     """``grid``: a sheet with ``cells``; ``st``: its styles."""
     for t in tables:
         shades = {palette.argb(a): palette.argb(b) for a, b in (palette.STRONG if t.strong else palette.LIGHT).items()}
-        left, right = (ord(x) - 64 for x in t.columns.split(":"))
-        cuts = {ord(x) - 64 for x in t.cuts}
+        left, right = map(_number, t.columns.split(":"))
+        cuts = set(map(_number, t.cuts))
         for r in range(t.head, t.last + 1):
             for c, (value, look) in list(grid.cells.get(r, {}).items()):
                 if not left <= c <= right:
@@ -70,7 +78,7 @@ def two_yellows(grid, st, *boxes: tuple[int, int, str]) -> None:
     """Boxes below each other outside a table: every second one in the darker yellow. ``boxes``: first row, last row, columns."""
     second = palette.argb(palette.INPUT_2)
     for first, last, columns in boxes:
-        left, right = (ord(x) - 64 for x in columns.split(":"))
+        left, right = map(_number, columns.split(":"))
         for r in every_second(first, last):
             for c, (value, look) in grid.cells.get(r, {}).items():
                 if left <= c <= right and st.fill_of(look) == _INPUT:

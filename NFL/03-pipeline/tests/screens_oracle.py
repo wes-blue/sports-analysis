@@ -147,7 +147,7 @@ class World:
         self.bets_game = None
         out = {"Home": self.home(), tab_names.MATCHUP: self.matchup(p), tab_names.PROPS_ONE: self.props(p), tab_names.BETS: self.bets(p), tab_names.HISTORY: self.players(p), tab_names.GLOSSARY: {
             "B2": "What the words mean\nIn alphabetical order"}}
-        for tab, rows, columns in ((tab_names.MATCHUP, (*range(17, 29), *range(43, 47), *range(68, 80), *range(84, 95)), "PQ"), (tab_names.BETS, range(42, 58), "QRST"), (tab_names.BETS, (10, 11, 12, 18, 24), "ST")):
+        for tab, rows, columns in ((tab_names.MATCHUP, (*range(17, 29), *range(43, 47), *range(68, 80), *range(84, 95)), "QR"), (tab_names.BETS, range(42, 58), "QRST"), (tab_names.BETS, (10, 11, 12, 18, 24), "ST")):
             for r in rows:                               # hidden: numbers of games for the check marks and "(few)", and which records are green or red
                 for c in columns:
                     out[tab].setdefault(f"{c}{r}", 0)
@@ -266,7 +266,7 @@ class World:
             for i, (label, x, y) in enumerate(self.groups(a, h, neutral, counted)):
                 r = top + i
                 out[f"B{r}"], out[f"I{r}"] = label, self.counts(len(x), len(y), label != "Last 3 games")
-                out[f"P{r}"], out[f"Q{r}"] = len(x), len(y)
+                out[f"Q{r}"], out[f"R{r}"] = len(x), len(y)
                 for column, pair in zip(columns, ("CD", "EF", "GH")):
                     for c, games in zip(pair, (x, y)):
                         out[f"{c}{r}"] = DASH if not games else self.record(games) if column is None else avg(g[column] for g in games)
@@ -279,7 +279,7 @@ class World:
             r = 84 + i
             x, y = ([g for g in self.of_team[t] if g["season"] == season and g["fp_off"] is not None] for t in (a, h))
             out[f"B{r}"], out[f"I{r}"] = season, self.counts(len(x), len(y))
-            out[f"P{r}"], out[f"Q{r}"] = len(x), len(y)
+            out[f"Q{r}"], out[f"R{r}"] = len(x), len(y)
             for column, pair in zip(("fp_off", "fpa_off", "fp_dst"), ("CD", "EF", "GH")):
                 for c, games in zip(pair, (x, y)):
                     out[f"{c}{r}"] = avg(g[column] for g in games) if games else DASH
@@ -312,7 +312,7 @@ class World:
         for r, (label, venue) in enumerate((("All meetings", None), (f"   at {h}", "Away"), (f"   at {a}", "Home"), ("   at a neutral site", "Neutral")), 43):
             x = [g for g in scored if venue in (None, g["venue"])]
             y = [g for g in with_fp if venue in (None, g["venue"])]
-            out[f"P{r}"], out[f"Q{r}"] = len(x), len(y)
+            out[f"Q{r}"], out[f"R{r}"] = len(x), len(y)
             w, l, t = (sum(g["result"] == k for g in x) for k in "WLT")
             out.update({f"B{r}": label, f"C{r}": f"{a} {w}, {h} {l}" + (f", tie {t}" if t else "") if x else DASH, f"I{r}": f"{len(x)}{few(len(x), 3)}" if x else "none",
                         f"D{r}": f"{f1(avg(g['points_for'] for g in x))}{DASH}{f1(avg(g['points_against'] for g in x))}" if x else DASH})
