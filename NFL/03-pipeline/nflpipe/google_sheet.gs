@@ -3,6 +3,7 @@
  *
  * To set it up once: Extensions > Apps Script, replace everything there with this text, save, and load the spreadsheet again.
  * Then use the menu NFL > Refresh data. The script reads three public files and writes only to this spreadsheet.
+ * NFL > Show progress tells which step is running.
  *
  * @OnlyCurrentDoc
  */
@@ -291,33 +292,73 @@ function readRules(choice, rows) {
 }
 
 // ---------------------------------------------------------------- Google Sheets
+var LIMIT = 6;                                               // Google stops a script after so many minutes
+
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('NFL').addItem('Refresh data', 'refreshData').addToUi();
+  SpreadsheetApp.getUi().createMenu('NFL').addItem('Refresh data', 'refreshData').addItem('Show progress', 'showProgress').addToUi();
+}
+
+/** Shows a step at the bottom right and remembers it, so that a second click can show it again. */
+function tell(text, start, state) {
+  PropertiesService.getDocumentProperties().setProperty('NFL', JSON.stringify({ text: text, start: start, state: state || 'running' }));
+  SpreadsheetApp.getActive().toast(text, 'NFL', state === 'done' ? 15 : -1);
+}
+
+function minutes(ms) {
+  var s = Math.round(ms / 1000);
+  return s < 60 ? s + ' seconds' : Math.floor(s / 60) + ' min ' + s % 60 + ' s';
+}
+
+/** The words for a click while a refresh is running, or for the menu Show progress. */
+function progressText(saved, running, now) {
+  if (!saved) return 'No refresh has been started yet. Click NFL > Refresh data.';
+  if (running) return 'Still running, for ' + minutes(now - saved.start) + ' now. ' + saved.text + ' You do not need to click again.';
+  if (saved.state === 'running') return 'The last refresh did not finish: Google stops a script after ' + LIMIT + ' minutes. Click NFL > Refresh data: it goes on with the tables that are left.';
+  return saved.text;
+}
+
+function savedProgress() {
+  return JSON.parse(PropertiesService.getDocumentProperties().getProperty('NFL') || 'null');
+}
+
+function showProgress() {
+  var lock = LockService.getDocumentLock(), free = lock.tryLock(500);
+  if (free) lock.releaseLock();
+  SpreadsheetApp.getActive().toast(progressText(savedProgress(), !free, Date.now()), 'NFL', -1);
 }
 
 function refreshData() {
-  var book = SpreadsheetApp.getActive(), start = Date.now(), say = function (text) { book.toast(text, 'NFL', -1); };
-  var lock = LockService.getDocumentLock();
-  if (!lock.tryLock(1000)) { say('A refresh is already running.'); return; }
+  var book = SpreadsheetApp.getActive(), start = Date.now(), lock = LockService.getDocumentLock();
+  if (!lock.tryLock(500)) { book.toast(progressText(savedProgress(), true, start), 'NFL', -1); return; }
   try {
+    tell('Step 1 of 8: loading the data from GitHub.', start);
     var sheet = book.getSheetByName(RULES_SHEET), rules = readRules(sheet.getRange(RULES_CHOICE).getValue(), sheet.getRange(RULES_TABLE).getValues());
-    say('Loading the data from GitHub ...');
     var stamp = '?t=' + Math.floor(Date.now() / 600000);                                               // a new address every ten minutes
     var files = UrlFetchApp.fetchAll(['player_games.csv.gz', 'games.csv', 'about.csv'].map(function (f) { return BASE + f + stamp; }));
     var games = Utilities.ungzip(files[0].getBlob().setContentType('application/x-gzip')).getDataAsString('UTF-8');
-    say('Scoring all games with your rules ...');
+    tell('Step 2 of 8: scoring all games with your rules.', start);
     var tables = buildTables(games, files[1].getContentText('UTF-8'), files[2].getContentText('UTF-8'), rules);
-    var info = book.getSheetByName(INFO), known = info.getRange(2, 1, Object.keys(COLUMNS).length, 2).getValues();
+    // Column C of the sheet INFO: from which data and rules a table was written. A table that is up to date is not written again,
+    // so a refresh that Google stopped goes on where it was.
+    var made = files[2].getContentText('UTF-8').trim().split('\n').pop().trim() + '|' + rulesId(rules.filter(function (r) { return r.points !== 0; }));
+    var info = book.getSheetByName(INFO), known = info.getRange(2, 1, Object.keys(COLUMNS).length, 3).getValues(), written = 0;
+    info.getRange('C1:D1').setValues([['Written from', 'Last refresh']]);
     known.forEach(function (line, i) {
-      say('Writing ' + line[0] + ' (' + (i + 1) + ' of ' + known.length + ') ...');
+      if (String(line[2]) === made) return;
+      tell('Step ' + (i + 3) + ' of 8: writing the table ' + line[0] + ' (' + tables[line[0]].length + ' rows).' + (line[0] === 'PlayerGames' ? ' This is the longest step and can take some minutes.' : ''), start);
+      info.getRange(i + 2, 3).setNumberFormat('@').setValue('not finished');
+      SpreadsheetApp.flush();
       var last = writeTable(book.getSheetByName(line[0]), line[0], tables[line[0]], Number(line[1]));
       info.getRange(i + 2, 2).setValue(last);
+      SpreadsheetApp.flush();
+      info.getRange(i + 2, 3).setValue(made);
+      written++;
     });
-    info.getRange('C2').setValue(new Date());
+    info.getRange('D2').setValue(new Date());
     SpreadsheetApp.flush();
-    book.toast('Done in ' + Math.round((Date.now() - start) / 1000) + ' seconds.', 'NFL', 10);
+    tell(written ? 'Done in ' + minutes(Date.now() - start) + '. Google may need a little longer to recalculate the tabs.' : 'Everything is up to date already: no new data and no changed rules.', start, 'done');
   } catch (e) {
-    say('The refresh stopped: ' + e.message);
+    tell('The refresh stopped: ' + e.message, start, 'stopped');
     throw e;
   } finally {
     lock.releaseLock();
@@ -331,6 +372,7 @@ function writeTable(sheet, name, rows, last) {
     var more = need - last + (last > 1000 ? SPARE : 50);
     sheet.insertRowsBefore(last, more);
     last += more;
+    remember(name, last);
   }
   columns.forEach(function (c, i) { if (TEXT[c]) sheet.getRange(2, i + 1, last - 1, 1).setNumberFormat('@'); });          // so that "8:15" and "20261229" stay text
   for (var i = 0; i < rows.length; i += 10000) {
@@ -339,4 +381,9 @@ function writeTable(sheet, name, rows, last) {
   }
   if (last > need) sheet.getRange(need + 1, 1, last - need, columns.length).clearContent();
   return last;
+}
+
+function remember(name, last) {
+  SpreadsheetApp.getActive().getSheetByName(INFO).getRange(Object.keys(COLUMNS).indexOf(name) + 2, 2).setValue(last);
+  SpreadsheetApp.flush();
 }

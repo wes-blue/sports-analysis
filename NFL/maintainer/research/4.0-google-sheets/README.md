@@ -15,3 +15,7 @@ Both are made by `python -m nflpipe.google_sheet <workbook.xlsx> --out <folder>`
 ## Not checked: only Google Sheets can show it
 
 The import itself, the time of a recalculation and of a refresh, links inside the workbook, charts, drop-down lists, highlights that use `INDIRECT`. Google Sheets does not draw borders in highlights, so the safer step also has a light violet fill.
+
+## First try by the owner (2026-12-30)
+
+The file opened and the script started. A second click on Refresh data replaced the progress message and nothing brought it back. The script now shows the running step again on a second click, has NFL > Show progress, and goes on with the tables that are left when Google stopped it. Only `Refresh-script.txt` changed; the workbook stays the one handed over. Tested with a stand-in for Google Sheets, not in Google Sheets.

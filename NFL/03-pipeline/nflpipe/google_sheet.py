@@ -183,7 +183,7 @@ def convert(path: Path) -> tuple[bytes, str]:
         columns.append([_cell(f"{letter}1", value="List")] + [_cell(f"{letter}{k + 1}", f'IFERROR(INDEX({text},{k}),"")') for k in range(1, n + 1)])
     info = [[_cell("A1", value="Sheet")] + [_cell(f"A{i}", value=t) for i, t in enumerate(LOADED, 2)],
             [_cell("B1", value="Last row that the formulas read")] + [_cell(f"B{i}", value=book.tables[t][3]) for i, t in enumerate(LOADED, 2)],
-            [_cell("C1", value="Last refresh")]]
+            [_cell("C1", value="Written from")], [_cell("D1", value="Last refresh")]]
     workbook = re.sub(r"<definedNames>.*?</definedNames>", "", book.text("xl/workbook.xml"), flags=re.S)
     rels, types = book.text("xl/_rels/workbook.xml.rels"), book.text("[Content_Types].xml")
     top = max(map(int, re.findall(r'sheetId="(\d+)"', workbook)))

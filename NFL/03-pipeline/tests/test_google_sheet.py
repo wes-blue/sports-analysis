@@ -58,3 +58,17 @@ fs.writeFileSync(out, JSON.stringify(buildTables(z.gunzipSync(read('player_games
         for a, b in zip(got[name], want):
             for x, y in zip(a, map(number, b), strict=True):
                 assert x == y or isinstance(x, (int, float)) and isinstance(y, (int, float)) and abs(x - y) < 1e-9, (name, a, b)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_a_click_during_a_refresh_shows_the_step(tmp_path):
+    (tmp_path / "say.js").write_text("""
+require('vm').runInThisContext(require('fs').readFileSync(process.argv[2], 'utf8'));
+const s = { text: 'Step 3 of 8: writing.', start: 0, state: 'running' };
+console.log(JSON.stringify([progressText(null, false, 0), progressText(s, true, 95000), progressText(s, false, 95000), progressText({ text: 'Done in 9 seconds.', state: 'done' }, false, 1)]));
+""")
+    out = subprocess.run(["node", tmp_path / "say.js", Path(google_sheet.__file__).parent / "google_sheet.gs"], check=True, capture_output=True, text=True).stdout
+    never, running, cut, done = json.loads(out)
+    assert "No refresh" in never and done == "Done in 9 seconds."
+    assert "for 1 min 35 s now. Step 3 of 8: writing." in running
+    assert "did not finish" in cut
