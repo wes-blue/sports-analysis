@@ -1,12 +1,17 @@
-"""The Dictionary sheet: what every column of the data sheets means. Every column is listed by its full name, so that a
-search finds it. The sheets beside it come from the queries, and an entry whose columns are on no sheet is left out.
+"""The Dictionary sheet: what the short names and marks on the analysis sheets mean, and every column of the data sheets.
+
+The short names come from the lists of the sheets themselves (stats.py and fantasy.py), with the long name of the same
+statistic beside each. Every column is listed by its full name, so that a search finds it. The sheets beside it come from the
+queries, and an entry whose columns are on no sheet is left out.
 """
 
 from __future__ import annotations
 
 from fnmatch import fnmatchcase as fnmatch
 
-from ..queries import OWN, Query
+from ..queries import OWN, PARTS, Query
+from . import fantasy, matchup, matchup_props, props
+from .stats import DEFENSE_STATS, PLAYER_STATS, PLAYER_TRENDS, TEAM_STATS, TEAM_TRENDS, is_share
 from .style import GROUP, LINE, NAVY, RED_TAB, Page, Sheet, band
 
 # Short names for sheets that belong together
@@ -46,7 +51,8 @@ ENTRIES = [
     ]),
     ("Games", [
         ("games", "Games played"),
-        ("starts, minutes", "Games started, and all minutes together"),
+        ("starts", "Games started"),
+        ("minutes", "All minutes together. In TeamGames: the length of the game, which is 48 and 5 more for each overtime"),
         ("wins, losses", "Games won and lost"),
         ("box_games", "Games with statistics. The averages divide by these"),
         ("missed, last_season_games", "Games in a row that the player's team has played without the player, and games played last season"),
@@ -68,14 +74,19 @@ ENTRIES = [
         ("game", "The game as the list on the Matchup sheet shows it"),
     ]),
     ("Statistics of one game", [
-        ("min, pts, reb, ast, stl, blk, tov", "Minutes, points, rebounds, assists, steals, blocks, turnovers"),
+        ("min, pts", "Minutes, points"),
+        ("reb, ast, stl, blk, tov", "Rebounds, assists, steals, blocks, turnovers"),
         ("fgm, fga, fg3m, fg3a, ftm, fta", "Shots made and attempted, three-pointers made and attempted, free throws made and attempted"),
-        ("oreb, dreb, pf", "Offensive rebounds, defensive rebounds, personal fouls"),
+        ("oreb", "Offensive rebounds"),
+        ("dreb, pf", "Defensive rebounds, personal fouls"),
         ("pra, pr, pa, ra, sb", "Points + rebounds + assists, points + rebounds, points + assists, rebounds + assists, steals + blocks"),
         ("plus_minus", "Points scored minus points allowed while the player was on court"),
         ("eff", "Efficiency: points + rebounds + assists + steals + blocks - missed shots - missed free throws - turnovers"),
         ("fp_{set}", "Fantasy points with the scoring in the name"),
         (f"fp_{OWN}", "Fantasy points with the points typed on the Fantasy sheet"),
+        ("paint_pts, fastbreak_pts, pts_off_tov", "The team's points in the paint, on fast breaks and after turnovers. Blank in 2017-18"),
+        ("opp_fg3m, opp_fgm, opp_fga, opp_tov, opp_dreb", "The opponent's three-pointers made, shots made and attempted, turnovers and defensive rebounds"),
+        ("poss", "Possessions of each team in the game, estimated from the shots, free throws, offensive rebounds and turnovers of both"),
     ]),
     ("Statistics per game", [
         ("min_pg", "Minutes"),
@@ -110,6 +121,8 @@ ENTRIES = [
     ("Totals and expectations for one player", [
         ("now_games, now_min, now_pts, now_reb, now_ast, now_fg3m, now_stl, now_blk, now_tov", "Games and totals this season"),
         *((", ".join(f"past{n}_{s}" for s in "games min pts reb ast fg3m stl blk tov".split()), f"Games and totals in the {n} seasons before this one, together") for n in (3, 5, 9)),
+        (", ".join(f"{p}_{s}" for s in ("eff", "tsa") for p in PARTS), "Totals. eff: efficiency. tsa: shots + 0.44 x free throws attempted. True shooting %: points divided by twice this"),
+        (", ".join(f"{p}_fp_{s}" for s in ("{set}", OWN) for p in PARTS), "Fantasy points in all these games together, with the scoring in the name, or with the points typed on the Fantasy sheet"),
         ("mix_min, mix_pts, mix_reb, mix_ast, mix_fg3m, mix_stl, mix_blk, mix_tov, mix_oreb, mix_dreb, mix_pf, mix_fgm, mix_fga, mix_fg3a, mix_ftm, mix_fta, mix_dd, mix_td",
          "What to expect in a game: 70% season average, 30% last 10 games. Last season counts as 10 more games of the season average"),
     ]),
@@ -126,8 +139,87 @@ ENTRIES = [
         ("teams, problem, effect", "An error of the source: the game, what is wrong, and what that does to the numbers"),
     ]),
 ]
+# The first part: what a short name stands for beyond the long name of the statistic
+MORE = {
+    "eff_pg": ": points + rebounds + assists + steals + blocks - missed shots - missed free throws - turnovers",
+    "": f" with the scoring that counts, picked on the Fantasy sheet, cell {fantasy.COUNTS_AT}",
+    "fg_pct": ": shots made divided by shots attempted", "fg3_pct": ": threes made divided by threes attempted", "ft_pct": ": free throws made divided by free throws attempted",
+    "ts_pct": ": points for each shot, divided by 2. A free throw attempted counts as 0.44 of a shot",
+}
+SHOWN = {       # sheet -> the short names it has
+    "Player": [s for s, _ in PLAYER_STATS], "Matchup": [s for s, _ in DEFENSE_STATS], "Matchup Props": ["MIN", *(s for s, _ in matchup_props.STATS)],
+    "Tonight": [s for s, _ in PLAYER_STATS],
+    "Props": [s for s, key in PLAYER_STATS if not is_share(key)], "Fantasy": ["EFF", *(text.split("  ")[0] for text, _ in fantasy.SCORING)],
+}
+# Names of statistics as Matchup and Trends write them. "..." stands for the rest of a name
+TEAM_WORDS = [
+    ("Pace", "Possessions in 48 minutes, estimated: how fast a team plays. Neither good nor bad"),
+    ("Offensive rating", "Points scored in 100 possessions, estimated"),
+    ("Defensive rating", "Points allowed in 100 possessions, estimated. Fewer is better"),
+    ("Net rating", "The offensive rating minus the defensive rating"),
+    ("Margin", "Points scored minus points allowed, per game"),
+    ("Effective field goal %, eFG%", "Shots made divided by shots attempted, where a three counts one and a half times"),
+    ("True shooting %", "Points for each shot, divided by 2. A free throw attempted counts as 0.44 of a shot. On Player: TS%"),
+    ("Turnover %", "Turnovers in 100 possessions. Fewer is better"),
+    ("Turnover % forced", "Turnovers of the opponents in 100 possessions. More is better"),
+    ("Offensive rebound %", "The share of its own missed shots that the team rebounds"),
+    ("Free throws per shot", "Free throws made for each shot from the field"),
+    ("Points in the paint, Fast-break points, Points off turnovers", "Points from close to the basket, before the defense is set, and after turnovers of the opponents"),
+    ("... allowed", "The same for the opponents: what the team lets them do"),
+    ("Plus/minus", "Points scored minus points allowed while the player is on court"),
+    ("Double-doubles, Triple-doubles", "Games with 10 or more in two, or in three, of these: points, rebounds, assists, steals, blocks"),
+]
+EVERY = "Player, Matchup, Matchup Props, Tonight, Props, Fantasy"
+WORDS = [
+    ("Games, teams and positions", [
+        ("G, F, C", "Guard, forward, center. G/F: plays both", "Matchup Props, Tonight, Fantasy"),
+        ("PG, SG, SF, PF, UTIL", "Lineup slots: point guard, shooting guard, small forward, power forward, and any position", "Fantasy"),
+        ("BOS, LAL, NY ...", "Short names of the teams. The Teams sheet lists all 30", EVERY),
+        ("vs, at, @", "vs: at home against. at and @: away against", "Player, Matchup, Tonight, Props"),
+        ("W, L, W-L", "Won, lost, and both: 20-11 is 20 games won and 11 lost", "Player, Matchup"),
+        ("ET", "US Eastern time", "Player, Matchup, Matchup Props, Tonight"),
+        ("Back-to-back", "The second of two games on two days in a row", "Player"),
+        ("Rank", "Matchup: 1 is the best of the 30 teams. In what a team allows to a position: 1 allows the most", "Player, Matchup, Tonight, Props"),
+        (f"{props.MINUTES}+ MIN", f"Players with {props.MINUTES} minutes or more per game", "Matchup Props, Props"),
+        ("vs opp.", "Games against the other player's team: now is this season, past the seasons before", "Matchup Props"),
+        ("vs your number", "The average minus the number you typed", "Props"),
+    ]),
+    ("Marks and colors", [
+        ("▲, ▼", "At least 10% above or below. The note at the table says compared with what", "Player, Matchup Props, Tonight, Props, Fantasy"),
+        ("◄ 5, 6 ►", "The team on that side is better, by so many places in the ranking. Past meetings: it won by so many points", "Matchup"),
+        ("even, style", f"even: fewer than {matchup.EVEN} places apart. style: neither good nor bad", "Matchup"),
+        ("►", "At home or away: where the next game is", "Props"),
+        ("◄", "Please look here. The words behind it say what is missing or unclear", "Props, Fantasy"),
+        ("P, S, +, -", "Plays, sits, fills an empty slot, and no NBA games", "Fantasy"),
+        ("●, ■, ▲", "The lines of the first, the second and the third player or team", "Trends"),
+        ("●, ▬, · · ·, – –", "Game by game: one game, the rolling average, the average of the season, and your number", "Trends"),
+        ("■, □", "In the chart: this season, and the average you picked", "Matchup Props"),
+        ("Green, red", "Good and bad. Of a rank: the first 5 and the last 5 of the 30 teams", EVERY),
+        ("Grey", f"From fewer than {props.SMALL} games: too few to compare", "Player, Matchup Props, Tonight, Props, Trends"),
+        ("Average", "The same average can differ by 0.1 between two sheets: the published averages are already rounded once", EVERY),
+        ("few games", f"{props.SMALL} to {props.ENOUGH - 1} games: too few for a percentage", "Props"),
+        ("Yellow", "Cells for you: pick from the list, or type", "Start and all sheets with a blue tab"),
+    ]),
+]
+PARTS = "Short names and marks on the sheets", "Columns of the data sheets"
 WIDTHS = (2, 54, 90, 54)
 TOP = 4
+
+
+def shorts() -> list[tuple[str, list[tuple[str, str, str]]]]:
+    """The groups of the first part with their entries: names, meaning, sheets."""
+    long = {key: label for label, key in PLAYER_TRENDS}
+    found = [(label, long[key] + MORE.get(key, "")) for label, key in PLAYER_STATS]
+    for text, _ in fantasy.SCORING:
+        label, words = text.split("  ")
+        if label not in dict(found):
+            found.append((label, words.capitalize()))
+    trends = {label for label, *_ in [*PLAYER_TRENDS, *TEAM_TRENDS]}
+
+    def on(names: list[str]) -> str:
+        return ", ".join(s for s, labels in (("Matchup", {label for label, *_ in TEAM_STATS}), ("Trends", trends)) if any(fnmatch(x, n.replace("...", "?*")) for n in names for x in labels))
+    return [("Statistics, per game", [(label, meaning, ", ".join(s for s, labels in SHOWN.items() if label in labels)) for label, meaning in found]),
+            ("Statistics with long names", [(names, meaning, on(names.split(", "))) for names, meaning in TEAM_WORDS]), *WORDS]
 
 
 def listed(queries: list[Query]) -> list[tuple[str, list[tuple[list[str], str, list[str]]]]]:
@@ -162,9 +254,9 @@ def write(page: Page) -> None:
     for c, width in enumerate(WIDTHS):
         ws.set_column(c, c, width)
     page.title("Dictionary", 3)
-    page.write(2, 1, "What the columns of the data sheets mean. To find one, press Ctrl+F and type its name.", page.fmt(bold=True))
+    page.write(2, 1, "What the short names and marks on the sheets mean, and below them every column of the data sheets. To find one, press Ctrl+F and type its name.", page.fmt(bold=True))
     page.write(3, 1, "On the right:  " + ".  ".join(f"{name}: {', '.join(sheets)}" for name, sheets in SETS.items()) + ".", page.note)
-    page.heading(TOP, ["Column", "Meaning", "Sheets"], align="left")
+    page.heading(TOP, ["Name", "Meaning", "Sheets"], align="left")
     ws.freeze_panes(TOP + 1, 0)
     ws.repeat_rows(TOP)
 
@@ -176,6 +268,11 @@ def write(page: Page) -> None:
         for c in range(1, 4):
             page.write(row, c, title if c == 1 else None, page.fmt(bg_color=GROUP, bold=True, top=1, top_color=NAVY, bottom=1, bottom_color=LINE))
 
+    def part(title: str) -> None:
+        nonlocal row
+        row += 1
+        page.heading(row, [title, None, None], color=NAVY, align="left")
+
     def line(i: int, *texts: str) -> None:
         nonlocal row
         row += 1
@@ -183,6 +280,12 @@ def write(page: Page) -> None:
             page.write(row, c, text, page.fmt(text_wrap=True, valign="top", bold=c == 1, **band(i)))
         ws.set_row(row, 15 * max(_lines(text, width) for text, width in zip(texts, WIDTHS[1:])))
 
+    part(PARTS[0])
+    for title, entries in shorts():
+        group(title)
+        for i, texts in enumerate(entries):
+            line(i, *texts)
+    part(PARTS[1])
     for title, entries in listed(queries):
         group(title)
         for i, (names, meaning, sheets) in enumerate(entries):
@@ -199,4 +302,4 @@ def _lines(text: str, width: int) -> int:
     return lines
 
 
-SHEET = Sheet("Dictionary", "What every column of the data sheets means.", write, tab=RED_TAB)
+SHEET = Sheet("Dictionary", "What the short names, the marks and the columns of the data sheets mean.", write, tab=RED_TAB)

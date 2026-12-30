@@ -9,6 +9,8 @@ from xlsxwriter.utility import quote_sheetname, xl_rowcol_to_cell
 
 from .stats import is_share
 
+FIRST = 2                                   # the first row of every list on the Lists sheet, counted from 0
+THROUGH = 0, 3                              # "Games through Dec 29, 2026" on the analysis sheets: D1
 LONG = 5                                    # games missed in a row from which a sheet says so
 NO_DATA = "No data yet. Click Data > Refresh All."
 TYPE_A_NAME = "Pick a name from the list, or type the full name. Microsoft 365 shortens the list while you type."
@@ -32,11 +34,20 @@ class Value:
 @dataclass(frozen=True)
 class Column:
     """A column of texts or formulas on the Lists sheet. A sheet finds its cells with page.book.area(head). "{above}" in a
-    formula stands for the cell above: a formula must not name the column it is in, or Excel may see a circle."""
+    formula stands for the cell above, "{above:Head}" for the one above in the column with that head. A formula must not name
+    the column it is in, nor one that names its own, or Excel may see a circle."""
     head: str
-    cells: list[str]
+    cells: list             # texts, formulas or numbers
     name: str = ""
     shown: object = ""      # one result for all cells, or a list
+
+
+@dataclass(frozen=True)
+class Typed:
+    """Yellow cells in which a person types or pastes the names of players. See names.py."""
+    name: str
+    cells: list[str]
+    shown: tuple[str, ...] = ()         # what they hold when the file is new
 
 
 @dataclass(frozen=True)
@@ -48,6 +59,12 @@ class Sheet:
     values: tuple[Value, ...] = ()
     columns: tuple[Column, ...] = ()
     tab: str = BLUE
+    typed: tuple[Typed, ...] = ()
+
+
+def clock(time: str) -> str:
+    """Formula, without "=": 7:30 pm from the text 19:30."""
+    return f'MOD(LEFT({time},2)+11,12)+1&RIGHT({time},3)&IF(LEFT({time},2)+0<12," am"," pm")'
 
 
 def number(key: str, mark: str = "", room: str = "_)") -> str:
@@ -93,11 +110,14 @@ class Page:
         else:
             self.ws.write(row, col, content, look)
 
-    def title(self, text: str, wide: int) -> None:
+    def title(self, text: str, wide: int, through: bool = False) -> None:
+        """The bar on top. `through`: with the date of the latest game in the data, on every analysis sheet in the same cell."""
         self.ws.set_row(0, 30)
         for c in range(1, wide + 1):
             self.write(0, c, text if c == 1 else None,
                        self.fmt(bg_color=NAVY, font_color="white", bold=True, font_size=18, valign="vcenter"))
+        if through:
+            self.write(*THROUGH, ("=GamesThrough", ""), self.fmt(bg_color=NAVY, font_color=GROUP, italic=True, font_size=10, valign="vcenter"))
 
     def heading(self, row: int, cells: list, first: int = 1, color: str = BLUE, align: str = "center", dividers=(), centered=(), **more) -> None:
         """The header row of a table. The first cell is on the left; `dividers` are columns with a white line before them,
@@ -108,15 +128,16 @@ class Page:
             room = {"num_format": "@_)"} if side == "right" else {}
             self.write(row, c, content, self.fmt(bg_color=color, font_color="white", bold=True, align=side, **edge, **room, **more))
 
-    def pick(self, name: str, row: int, col: int, value, source=None, message: str = "", last: int | None = None, least: float = 0) -> None:
+    def pick(self, name: str, row: int, col: int, value, source=None, message: str = "", last: int | None = None, least: float = 0, refuse: bool = True) -> None:
         """A yellow cell, known to the formulas by its name, with a list to pick from. Without a source: a number from `least` up.
+        `refuse`: Excel takes only what is in the list. Not for names of players: names.py also finds those spelled another way.
         A number stays a number: in a cell with the text format, Excel would store even a picked one as text."""
         self.name(name, row, col)
         look = {"bg_color": INPUT, "border": 1, "border_color": INPUT_EDGE, "bold": True}
         self.write(row, col, self.book.picks.get(name, value),
                    self.fmt(**look, align="left" if source else "center",
                             num_format="General" if isinstance(value, int) or not source else "@"), last)
-        rule = ({"validate": "list", "source": source, "ignore_blank": True, "error_title": "Not in the list", "error_message": message} if source
+        rule = ({"validate": "list", "source": source, "ignore_blank": True, "error_title": "Not in the list", "error_message": message, "show_error": refuse} if source
                 else {"validate": "decimal", "criteria": ">=", "value": least, "error_title": "Not a number", "error_message": message})
         self.ws.data_validation(row, col, row, col, rule)
 

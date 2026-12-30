@@ -6,11 +6,11 @@ NBA statistics for ten seasons. They update daily on GitHub from October to June
 
 ## Status
 
-The [data files](20-Projects/nba-pipeline/data/) update by themselves. Workbook 1.003.00 is new: your own fantasy points on every sheet, past meetings of two teams, player efficiency, a data status and a dictionary. The earlier sheets passed their test in desktop Excel, the new parts have not been tested there yet. A draft sheet for fantasy leagues is planned for September 2027: see the [plan](00-Governance/PLAN.md). [`status.csv`](20-Projects/nba-pipeline/data/status.csv) shows how recent the data is.
+The [data files](20-Projects/nba-pipeline/data/) update by themselves. Workbook 1.004.00 is new: a sheet with every player of tonight's games, fantasy points on Matchup Props, teams game by game on Trends, and pasted names that are found even with accents or hidden characters. The earlier sheets passed their test in desktop Excel, the new parts have not been tested there yet. A draft sheet for fantasy leagues is planned for September 2027: see the [plan](00-Governance/PLAN.md). [`status.csv`](20-Projects/nba-pipeline/data/status.csv) shows how recent the data is.
 
 ## The workbook
 
-**[Download NBA-Analysis-1.003.00.xlsx](https://github.com/wes-blue/sports-analysis/raw/main/NBA/30-Deliverables/NBA-Analysis-1.003.00.xlsx)** (about 0.5 MB, no data inside). It needs desktop Excel 2019 or newer, or Microsoft 365, on Windows.
+**[Download NBA-Analysis-1.004.00.xlsx](https://github.com/wes-blue/sports-analysis/raw/main/NBA/30-Deliverables/NBA-Analysis-1.004.00.xlsx)** (about 0.7 MB, no data inside). It needs desktop Excel 2019 or newer, or Microsoft 365, on Windows.
 
 1. Open it. If Excel shows a yellow bar, click **Enable Editing**, then **Enable Content**.
 2. On the **Data** tab, click **Refresh All**. Do this whenever you want the newest data.
@@ -22,15 +22,16 @@ The [data files](20-Projects/nba-pipeline/data/) update by themselves. Workbook 
 | Start | Whether the data is up to date, the settings, and what each sheet is for |
 | Player | Recent form against the season average, the next opponent's defense, past seasons and the latest games |
 | Matchup | Two teams: who has the edge in each statistic, their past meetings since 2017-18, then every number, and what each allows to guards, forwards and centers |
-| Matchup Props | Every player of the two teams in a game, by position: 12 statistics this season and in past seasons, at home, away and against this opponent, next to the team's and the NBA's average. Three views. |
+| Matchup Props | Every player of the two teams in a game, by position: 12 statistics, fantasy points, efficiency and true shooting % this season and in past seasons, at home, away and against this opponent, next to the team's and the NBA's average. Three views. |
+| Tonight | Every player who plays on a day: averages, recent form and what the opponent allows to the position. One list with the best first, or game by game. |
 | Props | Up to 12 players, each with a statistic and a number of yours: how often they reached it this season, lately and against the opponent |
-| Trends | Up to three players or teams over ten seasons, one player game by game, and one month by month. Filters for home or away, opponent, starts and results. |
+| Trends | Up to three players or teams over ten seasons, one of them game by game and month by month. Filters for home or away, opponent, starts and results. |
 | Fantasy | Your fantasy team in a points league: nights with empty lineup slots, whom to drop, and whom to add |
-| Dictionary | What every column of the data sheets means |
+| Dictionary | What the short names, the marks and the columns of the data sheets mean |
 
 Yellow cells are the ones to change. Sheets with a red tab only inform: the Dictionary, and the data, one table each, for your own PivotTables.
 
-**Your own fantasy points:** type them on the Fantasy sheet and pick **My own points** at "Fantasy scoring" on the Start sheet. Then every sheet counts with them. After typing other points, click **Refresh All** once.
+**Your own fantasy points:** type them on the Fantasy sheet and pick **My own points** right above them, at "Points that count". Then every sheet counts with them. After typing other points, click **Refresh All** once.
 
 What you type stays in your copy of the file. A new version starts empty: copy your yellow cells over.
 

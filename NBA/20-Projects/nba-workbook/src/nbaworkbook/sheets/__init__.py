@@ -16,11 +16,11 @@ import xlsxwriter
 
 from .. import VERSION
 from ..queries import Query
-from . import data, dictionary, fantasy, lists, matchup, matchup_props, player, props, start, trends
+from . import data, dictionary, fantasy, lists, matchup, matchup_props, names, player, props, start, tonight, trends
 from .style import Page, Sheet
 
-SHEETS = [start.SHEET, player.SHEET, matchup.SHEET, matchup_props.SHEET, props.SHEET, trends.SHEET, fantasy.SHEET, dictionary.SHEET,
-          fantasy.CALCULATIONS]
+SHEETS = [start.SHEET, player.SHEET, matchup.SHEET, matchup_props.SHEET, tonight.SHEET, props.SHEET, trends.SHEET, fantasy.SHEET,
+          dictionary.SHEET, fantasy.CALCULATIONS]
 
 
 class Book:
@@ -38,8 +38,10 @@ class Book:
         helpers = Page(self, self.wb.add_worksheet("Lists"))
         for q, page in zip(queries, tables):
             data.write(page, q, (rows or {}).get(q.name, []))
-        lists.write(helpers, [*lists.shared_columns(self.scoring), *(c for s in sheets for c in s.columns)],
+        typed = [t for s in sheets for t in s.typed]
+        lists.write(helpers, [*lists.shared_columns(self.scoring), *names.columns(typed), *(c for s in sheets for c in s.columns)],
                     [*lists.shared_values(self.scoring), *(v for s in sheets for v in s.values)])
+        names.write(helpers, typed)
         for sheet, page in zip(sheets, pages):
             sheet.write(page)
             page.ws.hide_gridlines(2)

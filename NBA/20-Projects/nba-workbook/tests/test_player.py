@@ -2,7 +2,8 @@
 
 import fill
 import marks
-from cases import ABBR, FANTASY, GREEN, NOW, PLAYER_IDS, RED, SEASONS, T, one, rank, rank_mark, row_of, same
+from cases import ABBR, FANTASY, GREEN, NOW, PLAYER_IDS, RED, SCORING, SEASONS, T, clock, one, rank, rank_mark, row_of, same
+from nbaworkbook.queries import OWN
 from nbaworkbook.sheets.stats import PLAYER_STATS, SPLITS
 
 
@@ -74,10 +75,11 @@ def test_the_note_on_the_scoring(books):
         ends = {name: next(v for v, in c.book[sheet].iter_rows(min_col=2, max_col=2, values_only=True) if line in str(v)) for name, c in books.items()}
         assert {name: "FPTS: " + text.partition("FPTS: ")[2] if "FPTS: " in text else "" for name, text in ends.items()} == wanted, sheet
     row = row_of(books["default"].book["Start"], "Fantasy scoring")
-    starts = {name: c.book["Start"].cell(row, 4).value.split(".")[0].split(":")[0] for name, c in books.items()}
-    assert starts == {"default": "Pick My own points to use the points you type on the Fantasy sheet", "teams": "Pick My own points to use the points you type on the Fantasy sheet",
-                      "traded": "Your own points", "few": "Your own points", "retired": "The points you typed on the Fantasy sheet do not count now",
+    starts = {name: c.book["Start"].cell(row, 4).value.split(".")[0] for name, c in books.items()}
+    usual, mine = "To count with the points you type, pick My own points on the Fantasy sheet, cell E35", "Your own points, typed on the Fantasy sheet, count on every sheet"
+    assert starts == {"default": usual, "teams": usual, "traded": mine, "few": mine, "retired": "The points you typed on the Fantasy sheet do not count now",
                       "center": "You typed new points on the Fantasy sheet"}
+    assert {name: c.book["Start"].cell(row, 3).value for name, c in books.items()} == {n: OWN if n in ("traded", "few", "center") else SCORING for n in books}
 
 
 def test_next_opponent(case):
@@ -98,6 +100,7 @@ def test_next_opponent(case):
     plural = {"G": "guards", "F": "forwards", "C": "centers"}[season["position"]]
     assert ws.cell(top - 1, 2).value == f"What {ABBR[rival]} allows to {plural}"
     assert (" on a neutral court against " if game["neutral_site"] else " against " if home else " at ") + ABBR[rival] in ws["I5"].value
+    assert ws["I5"].value.endswith(f", {clock(game['tipoff_et'])} ET." if game["tipoff_et"] else f"{ABBR[rival]}.")
     where = dict(season=NOW, season_type="REG", position=season["position"])
     allowed, league = one("DefenseByPosition", team_id=rival, **where), one("DefenseByPosition", team="LEAGUE", **where)
     group = [r for r in T["DefenseByPosition"] if all(r[k] == v for k, v in where.items())]

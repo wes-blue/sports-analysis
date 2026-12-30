@@ -10,6 +10,7 @@ HERE = Path(__file__).resolve().parent
 PIPELINE = HERE.parents[2] / "nba-pipeline"
 FOLDER = "wes-blue/sports-analysis/{branch}/NBA/20-Projects/nba-pipeline/"
 
+PARTS = ("now", "past3", "past5", "past9")      # of PlayerHistory: this season, and the 3, 5 and 9 seasons before it
 TEXT = set("""season_label season_type year_month player_id player position team_id team team_name split game_id
     tipoff_et home_team_id home_team away_team_id away_team player_months_file player_box_url updated_utc
     pipeline_version kind url last_modified sha256 teams problem effect game home_away opponent_id opponent
@@ -19,8 +20,9 @@ WHOLE = set("""season month is_total is_current games starts minutes wins losses
     home_wins home_losses away_wins away_losses home_last10_wins home_last10_games away_last10_wins
     away_last10_games home_rest_days away_rest_days current_season checks_passed known_gaps bytes game_order
     team_score opponent_score starter min pts reb ast fg3m stl blk tov oreb dreb pf plus_minus fgm fga fg3a
-    ftm fta pra pr pa ra sb eff game_no final home_score away_score missed last_season_games""".split()) | {
-    f"{part}_{total}" for part in ("now", "past3", "past5", "past9") for total in "games min pts reb ast fg3m stl blk tov".split()}
+    ftm fta pra pr pa ra sb eff game_no final home_score away_score missed last_season_games
+    paint_pts fastbreak_pts pts_off_tov opp_fg3m opp_fgm opp_fga opp_tov opp_dreb""".split()) | {
+    f"{part}_{total}" for part in PARTS for total in "games min pts reb ast fg3m stl blk tov oreb pf fgm fga fg3a ftm fta dd td eff".split()}
 
 # Query, sheet and table name -> published file
 TABLES = {
@@ -41,6 +43,13 @@ GAME_LOG = """season season_type game_date game_id player_id player position tea
     plus_minus fgm fga fg3a ftm fta fg_pct fg3_pct ft_pct efg_pct ts_pct dd td game_order fp_""".split()
 PLAYER_GAMES = """season season_type game_date game_no player_id player team home_away opponent result starter min pts
     reb ast fg3m stl blk tov pra pr pa ra sb eff plus_minus fgm fga fg3a ftm fta fp_ game_order""".split()
+# The columns that the file has for PlayerHistory and TeamGames and the workbook keeps. PlayerHistory: before the calculated
+# ones of _HISTORY. It leaves out shots, free throws, offensive rebounds, fouls, double-doubles and triple-doubles.
+PLAYER_HISTORY = ["season", "player_id", "player", "split"] + [f"{p}_{t}" for p in PARTS for t in "games min pts reb ast fg3m stl blk tov".split()]
+HISTORY_ADDED = [f"{p}_{t}" for t in ("eff", "tsa") for p in PARTS]
+TEAM_GAMES = """season season_type game_id game_date team_id team home_away opponent_id opponent team_score opponent_score minutes
+    reb ast fg3m stl blk tov oreb fgm fga fg3a ftm fta paint_pts fastbreak_pts pts_off_tov""".split()
+OPPONENT = "fg3m fgm fga tov dreb".split()      # of the opponent in the same game, as opp_fg3m and so on
 
 # The statistics that can score, in the order of the Fantasy sheet, and what each one counts in a player's efficiency
 POINT_STATS = "pts reb oreb dreb ast stl blk tov fg3m fg3a fgm fga ftm fta pf dd td".split()
@@ -93,8 +102,7 @@ _POINTS_TABLES = {"PlayerSeasons": _AVERAGES, "PlayerMonths": _AVERAGES, "Player
 _POINTS_COLUMNS = [f"fp_{OWN}_pg", "eff_pg"]
 _WITH_POINTS = f""",
     WithPoints = Table.AddColumn(Table.AddColumn(Typed, "{_POINTS_COLUMNS[0]}", each Mine(_), type number), "{_POINTS_COLUMNS[1]}", each Efficiency(_), type number)"""
-_SCORING = """let
-""" + _TYPED_POINTS + """    File = (file as text) as table => """ + _CSV.replace("@data/", "@config/") + """,
+_SETS = """    File = (file as text) as table => """ + _CSV.replace("@data/", "@config/") + """,
     // As the update reads it: spaces around a text, capitals in the names of the statistics, and empty rows and columns do not matter
     Rows = List.Transform(Table.ToRows(File("fantasy_scoring.csv")), each List.Transform(_, each if _ = null then "" else Text.Trim(_))),
     Heads = List.Transform(Rows{0}, each if List.Contains({"stat", "meaning"}, Text.Lower(_)) then Text.Lower(_) else _),
@@ -102,7 +110,9 @@ _SCORING = """let
     Cell = (row, head) => let At = List.PositionOf(Heads, head) in if At < 0 or row{At} = "" then null else row{At},
     Listed = List.Select(List.Skip(Rows, 1), each Cell(_, "stat") <> null),
     Names = List.Transform(Listed, each Text.Lower(Cell(_, "stat"))),
-    Typed = (stat) => let At = List.PositionOf(Stats, stat) in if At < 0 then 0 else MyPoints{At},
+"""
+_SCORING = """let
+""" + _TYPED_POINTS + _SETS + """    Typed = (stat) => let At = List.PositionOf(Stats, stat) in if At < 0 then 0 else MyPoints{At},
     Filled = Table.FromRows(
         List.Transform(Listed, (row) => let Stat = Text.Lower(Cell(row, "stat")) in
             {Stat, Cell(row, "meaning")} & List.Transform(Sets, each if Cell(row, _) = null then "0" else Cell(row, _)) & {Typed(Stat)})
@@ -113,6 +123,52 @@ _SCORING = """let
         {{"stat", type text}, {"meaning", type text}, {"@OWN@", type number}} & List.Transform(Sets, each {_, type number}), "en-US")
 in
     Result""".replace("@OWN@", OWN)
+# Player totals: efficiency, shots that count for true shooting, and the fantasy points of every scoring. Whole totals times
+# points are exact. The file has no dreb, which is reb - oreb: its points go to reb, and off those of oreb.
+_TOTALS = _TYPED_POINTS + _SETS + """    Published = (set) => List.Transform(Stats, (stat) =>
+        let
+            At = List.PositionOf(Names, stat),
+            Points = if At < 0 then null else Cell(Listed{At}, set)
+        in
+            if Points = null then 0 else Number.FromText(Points, "en-US")),
+    Moved = (points) => List.Transform(List.Positions(points), (i) =>
+        if i = @REB@ then points{@REB@} + points{@DREB@} else if i = @OREB@ then points{@OREB@} - points{@DREB@} else if i = @DREB@ then 0 else points{i}),
+    // A statistic with 0 points is not looked at. One that counts but is not in the file makes the sum blank, not wrong.
+    Together = (part, points) =>
+        let
+            Used = List.Buffer(List.Select(List.Zip({List.Transform(Stats, each part & "_" & _), Moved(points)}), each _{1} <> 0))
+        in
+            (row) => List.Accumulate(Used, 0, (sum, stat) => sum + stat{1} * Record.FieldOrDefault(row, stat{0})),
+    Added = {{"eff", {@EFFICIENCY@}, Int64.Type}, {"tsa", {@ATTEMPTS@}, type number}}
+        & List.Transform(Sets, each {"fp_" & _, Published(_), type number}) & {{"fp_@OWN@", MyPoints, type number}},
+    Parts = {@PARTS@},
+"""
+_HISTORY = """,
+    // One text for the player and the part of the games, so that one MATCH finds a row
+    Keyed = Table.AddColumn(Typed, "key", each [player_id] & "|" & [split], type text),
+    WithTotals = List.Accumulate(Added, Keyed, (rows, new) =>
+        List.Accumulate(Parts, rows, (some, part) => Table.AddColumn(some, part & "_" & new{0}, Together(part, new{1}), new{2}))),
+    Result = Table.SelectColumns(WithTotals, {@KEPT@}
+        & List.Accumulate(Added, {}, (names, new) => names & List.Transform(Parts, each _ & "_" & new{0})) & {"key"})"""
+# A single game of a team, with what the ratings need from the opponent's row, which stands next to the team's own
+_TEAM_GAMES = """,
+    // The file is in order of date, so game_order counts up from the oldest. The newest is shown first.
+    Won = Table.AddColumn(Typed, "result", each @RESULT@, type text),
+    Ordered = @ORDER@,
+    Rows = List.Buffer(Table.ToRecords(Typed)),
+    Many = List.Count(Rows),
+    At = (place, game) => if place >= 0 and place < Many then (if Rows{place}[game_id] = game then Rows{place} else null) else null,
+    Paired = Table.AddColumn(Ordered, "other", each
+        let
+            Above = At([game_order] - 2, [game_id])
+        in
+            if Above = null then At([game_order], [game_id]) else Above, type any),
+    Of = (row, stat) => if row = null then null else Record.FieldOrDefault(row, stat),
+    Opponent = List.Accumulate({@OPPONENT@}, Paired, (rows, stat) => Table.AddColumn(rows, "opp_" & stat, each Of([other], stat), Int64.Type)),
+    // Possessions, estimated from the box score: the average of both teams
+    Uses = (row) => Of(row, "fga") - Of(row, "oreb") + Of(row, "tov") + 0.44 * Of(row, "fta"),
+    WithPossessions = Table.AddColumn(Opponent, "poss", each Number.Round((Uses(_) + Uses([other])) / 2, 2), type number),
+    Result = Table.ReverseRows(Table.SelectColumns(WithPossessions, {@KEPT@}, MissingField.UseNull))"""
 # Every column gets its type by name, never by looking at the values. A column this workbook does not know stays text,
 # except fantasy points of a new scoring set.
 _TYPE = """    Columns = Table.ColumnNames(Source),
@@ -230,6 +286,16 @@ def _points(text: str, end: str) -> str:
     return text
 
 
+def _totals() -> str:
+    """The M functions for the totals of PlayerHistory."""
+    at, attempts = POINT_STATS.index, {"fga": 1, "fta": 0.44}
+    text = _points(_TOTALS, "")
+    for mark, value in (("@REB@", at("reb")), ("@OREB@", at("oreb")), ("@DREB@", at("dreb")), ("@PARTS@", _listed(PARTS)), ("@OWN@", OWN),
+                        ("@ATTEMPTS@", ", ".join(str(attempts.get(s, 0)) for s in POINT_STATS))):
+        text = text.replace(mark, str(value))
+    return text
+
+
 def _with_points(name: str, columns: list[str], source: str) -> Query:
     """A published file, and where it has the statistics, the two columns calculated from them."""
     if name not in _POINTS_TABLES:
@@ -239,6 +305,8 @@ def _with_points(name: str, columns: list[str], source: str) -> Query:
 
 def queries(branch: str = "main", pipeline: Path = PIPELINE) -> list[Query]:
     data = pipeline / "data"
+    heads = [c.strip() for c in header(pipeline / "config" / "fantasy_scoring.csv")]
+    sets = [c for c in heads if c.lower() not in ("stat", "meaning", "")]
     found: dict[str, Query] = {}
     for name, file in TABLES.items():
         columns = header(data / file)
@@ -252,22 +320,20 @@ def queries(branch: str = "main", pipeline: Path = PIPELINE) -> list[Query]:
                      "    Ordered = " + _ORDER.replace("@TABLE@", "Labelled"))
             found[name] = Query(name, [*columns, "game", "game_order"], _table(f'Read("{file}")', columns, "Ordered", label))
         elif name == "PlayerHistory":
-            key = (',\n    // One text for the player and the part of the games, so that one MATCH finds a row\n'
-                   '    Keyed = Table.AddColumn(Typed, "key", each [player_id] & "|" & [split], type text)')
-            found[name] = Query(name, [*columns, "key"], _table(f'Read("{file}")', columns, "Keyed", key))
+            kept = [*PLAYER_HISTORY, *HISTORY_ADDED, *(f"{part}_fp_{s}" for s in (*sets, OWN) for part in PARTS), "key"]
+            found[name] = Query(name, kept, _table(f'Read("{file}")', columns, "Result", _HISTORY.replace("@KEPT@", _listed(PLAYER_HISTORY)), _totals()))
         elif name == "TeamGames":
-            more = (',\n    // The file is in order of date, so game_order counts up from the oldest. The newest is shown first.\n'
-                    f'    Won = Table.AddColumn(Typed, "result", each {_NEW["result"]}, type text),\n'
-                    f'    Ordered = {_ORDER.replace("@TABLE@", "Won")},\n    Result = Table.ReverseRows(Ordered)')
-            found[name] = Query(name, [*columns, "result", "game_order"], _table(f'Read("{file}")', columns, "Result", more))
+            kept = [*TEAM_GAMES, *(f"opp_{s}" for s in OPPONENT), "poss", "result", "game_order"]
+            more = _TEAM_GAMES
+            for mark, text in (("@RESULT@", _NEW["result"]), ("@ORDER@", _ORDER.replace("@TABLE@", "Won")), ("@OPPONENT@", _listed(OPPONENT)), ("@KEPT@", _listed(kept))):
+                more = more.replace(mark, text)
+            found[name] = Query(name, kept, _table(f'Read("{file}")', columns, "Result", more))
         else:
             # By name, for the lists to pick from on the Fantasy sheet
             source = f'Table.Sort(Read("{file}"), {{{{"player", Order.Ascending}}}})' if name == "FantasyPlayers" else f'Read("{file}")'
             found[name] = _with_points(name, columns, source)
     months = header(max((data / "player_months").glob("*.csv")))
     found["PlayerMonths"] = _with_points("PlayerMonths", months, 'Table.Combine(List.Transform(Read("seasons.csv")[player_months_file], Read))')
-    heads = [c.strip() for c in header(pipeline / "config" / "fantasy_scoring.csv")]
-    sets = [c for c in heads if c.lower() not in ("stat", "meaning", "")]
     found["Scoring"] = Query("Scoring", ["stat", "meaning", *sets, OWN], _points(_SCORING, ""))
     found["Players"] = Query("Players", ["player", "player_id"], (
         "// The list of names for the Player and Trends sheets\nlet\n"

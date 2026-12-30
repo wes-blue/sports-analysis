@@ -13,12 +13,13 @@ from nbaworkbook import FILE_NAME, VERSION
 from nbaworkbook.__main__ import build
 from nbaworkbook.package import section
 from nbaworkbook.queries import ORDER, PIPELINE, TEXT, queries
+from nbaworkbook.sheets import SHEETS, names
 
 DELIVERED = PIPELINE.parents[1] / "30-Deliverables" / FILE_NAME
 # Functions that Excel 2019 has
-CLASSIC = set("""ABS AND AVERAGEIFS CHOOSE COLUMNS COUNT COUNTA COUNTIF COUNTIFS IF IFERROR INDEX INT ISNA ISNUMBER LARGE LEFT LEN LOWER MATCH MAX
-    MID MIN MMULT MOD MONTH N NA NOT OR RIGHT ROUND ROUNDUP ROWS SEARCH SMALL SUBSTITUTE SUBTOTAL SUM SUMIF SUMIFS SUMPRODUCT
-    TEXT TODAY TRIM VALUE""".split()) | {".MAXIFS", ".UNICHAR"}       # in the file: _xlfn.MAXIFS
+CLASSIC = set("""ABS AND AVERAGEIFS CHOOSE COLUMN COLUMNS COUNT COUNTA COUNTIF COUNTIFS EXACT FIND IF IFERROR INDEX INT ISNA ISNUMBER LARGE LEFT LEN LOOKUP LOWER MATCH MAX
+    MID MIN MMULT MOD MONTH N NA NOT OR RIGHT ROUND ROUNDUP ROW ROWS SEARCH SMALL SUBSTITUTE SUBTOTAL SUM SUMIF SUMIFS SUMPRODUCT
+    TEXT TODAY TRIM UPPER VALUE""".split()) | {".MAXIFS", ".TEXTJOIN", ".UNICHAR", ".UNICODE"}       # in the file: _xlfn.MAXIFS
 
 
 @pytest.fixture(scope="session")
@@ -98,11 +99,14 @@ def test_an_empty_result_is_a_text(parts):
     """An empty number is not a valid cell."""
     cells = [c for n, b in parts.items() if n.startswith("xl/worksheets/sheet") for c in re.findall(r"<c ([^>]*)><f[ >][^<]*</f><v></v>", b.decode())]
     assert len(cells) > 5000 and all(' t="str"' in c for c in cells)
-    assert sum(b.count(b'<f t="array"') for b in parts.values()) == 120
+    # Sorting on two sheets, a key for each name of the data, and three steps for each cell to type a name in
+    typed = sum(len(t.cells) for sheet in SHEETS for t in sheet.typed)
+    assert typed == 1 + 2 + 12 + 3 + 1 + 16 + 150
+    assert sum(b.count(b'<f t="array"') for b in parts.values()) == 120 + names.ACTIVE + names.EVERYONE + 3 * typed
 
 
 def test_no_data_and_no_personal_details_inside(file, parts):
-    assert file.stat().st_size < 500_000
+    assert file.stat().st_size < 800_000
     for n, b in parts.items():
         if n.startswith("xl/worksheets/sheet") and b"<tableParts" in b:
             assert re.findall(rb'<row r="(\d+)"', b) == [b"1"], n

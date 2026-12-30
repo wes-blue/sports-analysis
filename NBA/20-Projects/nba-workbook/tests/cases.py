@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import random
-from datetime import date
+from datetime import date, datetime
 from itertools import permutations
 
 import pytest
@@ -34,6 +34,10 @@ def one(table, **where):
 
 def rank(rows, key, value, high=True):
     return 1 + sum((r[key] > value) if high else (r[key] < value) for r in rows if r["team"] != "LEAGUE" and r[key] is not None)
+
+
+def clock(time: str | None) -> str:
+    return f"{datetime.strptime(time, '%H:%M'):%I:%M %p}".lstrip("0").lower() if time else "not set"
 
 
 def same(cell, wanted, where=""):

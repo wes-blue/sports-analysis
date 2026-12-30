@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+import re
+
 from xlsxwriter.utility import xl_range_abs, xl_rowcol_to_cell
 
 from .stats import PLAYER_STATS, PLAYER_TRENDS, SEASONS, TEAM_TRENDS, is_share
-from .style import RED_TAB, Column, Page, Value
+from .style import FIRST, RED_TAB, Column, Page, Value
 
 NAMES = {"PlayerList": "=Players[player]", "TeamList": "=Teams[team_name]", "GameList": "=UpcomingGames[game]",
          "SeasonLabelList": "=Seasons[season_label]"}
-FIRST = 2       # the first row of every list, counted from 0
 
 
 def shared_columns(scoring: list[str]) -> list[Column]:
@@ -35,6 +36,7 @@ def shared_values(scoring: list[str]) -> list[Value]:
     return [
         Value("CurrentSeason", '=IFERROR(INDEX(Seasons[season],MATCH(1,Seasons[is_current],0)),"")'),
         Value("SeasonLabel", '=IFERROR(INDEX(Seasons[season_label],MATCH(1,Seasons[is_current],0)),"This season")', "This season"),
+        Value("GamesThrough", '=IF(COUNT(Status[data_through])=0,"","Games through "&TEXT(INDEX(Status[data_through],1),"mmm d, yyyy"))'),
         Value("TeamsPlayed", '=COUNTIFS(TeamSeasons[season],CurrentSeason,TeamSeasons[season_type],"REG",TeamSeasons[team],"<>LEAGUE")', 0),
         Value("ScoringName", "=IF(COUNTIF(ScoringList,ScoringPick)>0,ScoringPick,INDEX(ScoringList,1))", scoring[0]),
         Value("ScoringKey", '="fp_"&ScoringName&"_pg"', f"fp_{scoring[0]}_pg"),
@@ -43,13 +45,16 @@ def shared_values(scoring: list[str]) -> list[Value]:
 
 def write(page: Page, columns: list[Column], values: list[Value]) -> None:
     """The columns side by side, then the named values below each other. Tells the book where each column is."""
-    bold = page.fmt(bold=True)
+    bold, heads = page.fmt(bold=True), [column.head for column in columns]
     page.write(0, 0, "Helper lists for the other sheets. Nothing to change here.", bold)
     for col, column in enumerate(columns):
         page.write(1, col, column.head, bold)
         shown = column.shown if isinstance(column.shown, list) else [column.shown] * len(column.cells)
         for i, text in enumerate(column.cells):
-            text = text.replace("{above}", xl_rowcol_to_cell(FIRST + i - 1, col))
+            if isinstance(text, int):
+                page.write(FIRST + i, col, text)
+                continue
+            text = re.sub(r"{above(?::(.+?))?}", lambda m: xl_rowcol_to_cell(FIRST + i - 1, heads.index(m[1]) if m[1] else col), text)
             page.write(FIRST + i, col, (text, shown[i]) if text.startswith(("=", "{=")) else text)
         page.book.areas[column.head] = (FIRST, col, FIRST + len(column.cells) - 1, col)
         if column.name:

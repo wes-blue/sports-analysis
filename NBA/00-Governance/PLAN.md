@@ -13,7 +13,7 @@ Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026
 | 6 | Easier to read, better Matchup and Trends | Done |
 | 7 | New Props and Fantasy sheets: workbook 1.001.00 holds 6 and 7 | Done, passed the owner's Excel test on 2026-12-26 |
 | 8 | New Matchup Props sheet: workbook 1.002.03 | Done. 1.002.00 listed wrong players in Excel, 1.002.01 the right ones, 1.002.02 and 1.002.03 are easier to read |
-| 9 | Six ideas from the NFL project and the owner: workbook 1.003.00. Then five extras and the Tonight sheet: workbook 1.004.00 | 9A and 9B done: Refresh All worked in the owner's Excel on 2026-12-29. 9C and 9D are being built |
+| 9 | Six ideas from the NFL project and the owner: workbook 1.003.00. Then five extras and the Tonight sheet: workbook 1.004.00 | 9A and 9B done: Refresh All worked in the owner's Excel on 2026-12-29. 9C and 9D are built and reviewed, the owner's Excel test is open |
 | 10 | Draft sheet, for September 2027 | Approved |
 
 ## Stage 1. Foundation: done
@@ -177,7 +177,7 @@ All other sheets stay as they are. The owner chose by form: all three views, pos
 - Independent review of numbers and of Excel safety, then the owner's Excel test. The owner decides which views stay: all three.
 - *Done when: the owner can compare both teams' players at a glance and Refresh All works.*
 
-## Stage 9. Six ideas and five extras (workbook 1.003.00)
+## Stage 9. Six ideas, five extras and the Tonight sheet (workbooks 1.003.00 and 1.004.00)
 
 All sheets stay. The owner saw each of the six as a picture, before and after, and approved them on 2026-12-28.
 
@@ -187,7 +187,7 @@ All sheets stay. The owner saw each of the six as a picture, before and after, a
 - The same checks and second calculation as for the other tables. Merged first, so that the data is there when the owner tests the workbook.
 
 **9B. The six ideas**
-1. League scoring everywhere: "Fantasy scoring" on Start offers ESPN's points (the default) and "My own points", the ones typed on Fantasy. The choice counts on every sheet at once. After typing other points, Refresh All brings them to the other sheets. The points stay in the owner's file.
+1. League scoring everywhere: "Fantasy scoring" on Start (since 1.004.00 "Points that count" on Fantasy) offers ESPN's points (the default) and "My own points", the ones typed on Fantasy. The choice counts on every sheet at once. After typing other points, Refresh All brings them to the other sheets. The points stay in the owner's file.
 2. Past meetings on Matchup: the record of the two teams since 2017-18 and their last 10 games.
 3. Few-games warning on Player: under 5 games a row is grey, without arrows.
 4. Data status on Start: up to date, or how many finished games are missing.

@@ -10,20 +10,37 @@ import pytest
 
 import fill
 import marks
-from cases import ABBR, GREEN, NOW, RED, SEASONS, T, TEAM_IDS, same
+from cases import ABBR, FANTASY, GREEN, NOW, RED, SCORING, SEASONS, T, TEAM_IDS, clock, same, typed_points
+from nbaworkbook.queries import OWN
 from nbaworkbook.sheets import data
 from nbaworkbook.sheets.style import NO_DATA
 
 NAME = "Matchup Props"
 PROPS = {"PTS": ("pts",), "REB": ("reb",), "AST": ("ast",), "3PM": ("fg3m",), "P+R+A": ("pts", "reb", "ast"), "P+R": ("pts", "reb"), "P+A": ("pts", "ast"),
-         "R+A": ("reb", "ast"), "STL": ("stl",), "BLK": ("blk",), "S+B": ("stl", "blk"), "TOV": ("tov",)}
-PG = {"3PM": "fg3m_pg", "P+R+A": "pra_pg", "P+R": "pr_pg", "P+A": "pa_pg", "R+A": "ra_pg", "S+B": "sb_pg"}
+         "R+A": ("reb", "ast"), "STL": ("stl",), "BLK": ("blk",), "S+B": ("stl", "blk"), "TOV": ("tov",), "FPTS": (), "EFF": (), "TS%": ()}
+PG = {"EFF": "eff_pg", "3PM": "fg3m_pg", "P+R+A": "pra_pg", "P+R": "pr_pg", "P+A": "pa_pg", "R+A": "ra_pg", "S+B": "sb_pg"}
 AVERAGES = ["This season", "Team, same position, everyone", "NBA, same position, 20+ MIN", "Past seasons", "Past seasons, home", "Past seasons, away",
             "Against the opponent, this season", "Against the opponent, past seasons"]
 AWAY_TINT, HOME_TINT, NAVY = "E9EFF8", "FBEDE1", "1D2B4F"
 TEAMS = {i: n for n, i in TEAM_IDS.items()}
 ROWS = 40
-CASES = ("default", "picked", "typed", "moved", "gap", "crowded", "broken", "season", "nba")
+PUBLISHED = {r["stat"]: float(r[SCORING] or 0) for r in fill.read(fill.SCORING)}
+CASES = ("default", "picked", "typed", "moved", "gap", "crowded", "broken", "season", "nba", "shooting", "efficiency")
+
+
+def nba_shooting() -> dict[str, float]:
+    """TS% of all shots of the players with 20 or more minutes per game together, by position: from this season's single games."""
+    groups = {r["player_id"]: r["position"] for r in T["PlayerSeasons"] if (r["season"], r["season_type"], r["is_total"]) == (NOW, "REG", 1) and r["min_pg"] >= 20}
+    sums = {}
+    for r in fill.read(fill.DATA / "player_games" / f"player_games_{NOW}.csv"):
+        if r["season_type"] == "REG" and r["player_id"] in groups:
+            total = sums.setdefault(groups[r["player_id"]], [0, 0, 0])
+            for i, c in enumerate(("pts", "fga", "fta")):
+                total[i] += int(r[c])
+    return {position: 100 * pts / (2 * (fga + 0.44 * fta)) for position, (pts, fga, fta) in sums.items()}
+
+
+NBA_SHOOTING = nba_shooting()
 
 
 def team_of(player_id):
@@ -52,19 +69,23 @@ def settings() -> dict[str, tuple[dict, dict]]:
         "default": (any_game, {}),
         "picked": (last | {"MpPastPick": 3, "MpAveragePick": AVERAGES[1], "MpBarPick": "REB", "MpPropPick": "P+R+A"}, {}),
         "typed": ({"MpAwayPick": names[24], "MpHomePick": names[3], "MpPastPick": 9, "MpAveragePick": AVERAGES[4], "MpBarPick": "TOV", "MpPropPick": "TOV"}, {}),
-        "moved": ({"MpAwayPick": TEAMS[rival], "MpHomePick": TEAMS[moved["team_id"]], "MpAveragePick": AVERAGES[6], "MpPropPick": "S+B", "MpHomePlayer": moved["player"],
+        "moved": ({"MpAwayPick": TEAMS[rival], "MpHomePick": TEAMS[moved["team_id"]], "MpAveragePick": AVERAGES[6], "MpBarPick": "FPTS", "MpPropPick": "S+B", "MpHomePlayer": moved["player"],
                    "MpAwayPlayer": mates[0]}, {}),
         # No center on the away team, where all have the same minutes; at home, players without a position or minutes, and one with 0
-        "gap": ({"MpAwayPick": a, "MpHomePick": h, "MpAveragePick": AVERAGES[5], "MpPropPick": "R+A"},
+        "gap": ({"MpAwayPick": a, "MpHomePick": h, "MpAveragePick": AVERAGES[5], "MpBarPick": "EFF", "MpPropPick": "R+A"},
                 {"FantasyPlayers": roster(lambda p: {"position": "F"} if p["team_id"] == TEAM_IDS[a] and p["position"] == "C" else
                                           {"position": None, "mix_min": 0 if p["player_id"] == idle else None} if p["team_id"] == TEAM_IDS[h] and p["position"] == "F" else {"mix_min": 12.5} if p["team_id"] == TEAM_IDS[a] else {})}),
-        "crowded": ({"MpAwayPick": a, "MpHomePick": h, "MpAveragePick": AVERAGES[3], "MpBarPick": "S+B", "MpPastPick": "3"},
+        "crowded": ({"MpAwayPick": a, "MpHomePick": h, "MpAveragePick": AVERAGES[3], "MpBarPick": "S+B", "MpPropPick": "TS%", "MpPastPick": "3"},
                     {"FantasyPlayers": roster(lambda p: {"team_id": TEAM_IDS[a], "team": ABBR[TEAM_IDS[a]]} if p["player_id"] in some else {})}),
         "broken": ({"MpGamePick": "2001-01-01 A at B", "MpAwayPick": a, "MpHomePick": "Nobody", "MpPastPick": 4, "MpAveragePick": "Median", "MpBarPick": "Dunks", "MpPropPick": 7,
                     "MpAwayPlayer": "Nobody Atall", "MpHomePlayer": 12} if coming else {"MpAwayPick": a, "MpHomePick": h}, {}),
         # Everyone of one team is out
         "season": (any_game | ({"MpHomePick": "Nobody"} if coming else {}) | {"MpAveragePick": AVERAGES[0], "MpBarPick": "3PM"}, {"FantasyPlayers": roster(lambda p: {"missed": 9} if p["team_id"] == first["home_team_id"] else {})}),
         "nba": (any_game | ({"MpAwayPick": a} if coming else {}) | {"MpAveragePick": AVERAGES[2], "MpBarPick": "R+A", "MpPropPick": "BLK"}, {}),
+        # With the points typed on the Fantasy sheet: as at the refresh, and with others typed since, which do not count yet
+        "shooting": ({"MpAwayPick": TEAMS[rival], "MpHomePick": TEAMS[moved["team_id"]], "MpAveragePick": AVERAGES[7], "MpPastPick": 9, "MpBarPick": "TS%", "MpPropPick": "FPTS",
+                      "MpHomePlayer": moved["player"], "ScoringPick": OWN} | typed_points(fill.MINE), {}),
+        "efficiency": ({"MpAwayPick": names[17], "MpHomePick": names[21], "MpAveragePick": AVERAGES[1], "MpBarPick": "TS%", "MpPropPick": "EFF", "ScoringPick": OWN} | typed_points(fill.MINE | {"reb": 4}), {}),
     }
 
 
@@ -77,6 +98,8 @@ class Case:
             game = next((g for g in coming if g["game"] == picks.get("MpGamePick")), coming[0])
             teams = {"Away": game["away_team_id"], "Home": game["home_team_id"]}
         self.game, self.teams = game, teams
+        self.own = picks.get("ScoringPick") == OWN
+        self.points = {"FPTS": fill.counted(fill.MINE if self.own else PUBLISHED), "EFF": fill.EFFICIENCY}
         self.past = {3: "past3", "3": "past3", 9: "past9"}.get(picks.get("MpPastPick"), "past5")
         self.shown = AVERAGES.index(picks["MpAveragePick"]) if picks.get("MpAveragePick") in AVERAGES else 7
         self.bar, self.prop = (picks.get(k) if picks.get(k) in PROPS else "PTS" for k in ("MpBarPick", "MpPropPick"))
@@ -86,7 +109,7 @@ class Case:
         ids = {p["player_id"] for p in both}
         self.history = [r for i, r in enumerate(T["PlayerHistory"]) if name == "default" or r["player_id"] in ids or i % 40 == 0]
         self.totals = {(r["player_id"], r["split"]): r for r in self.history}
-        self.rows = {t: T[t] for t in ("UpcomingGames", "Teams", "Seasons", "Status")} | {
+        self.rows = {t: T[t] for t in ("UpcomingGames", "Teams", "Seasons", "Status", "Scoring")} | {
             "PlayerSeasons": [r for r in T["PlayerSeasons"] if r["season"] >= NOW - 1], "FantasyPlayers": self.players, "PlayerHistory": self.history}
 
     def written(self) -> dict:                  # a person sorted the data sheets in another way
@@ -95,8 +118,11 @@ class Case:
     def average(self, p: dict, which: int, prop: str):
         """The average and the games behind it."""
         parts, side = PROPS[prop], "Home" if p["team_id"] == self.teams["Home"] else "Away"
+        if which == 2 and prop == "TS%":
+            return NBA_SHOOTING.get(p["position"]), None
         if which == 2:
-            group = [r[PG.get(prop, f"{parts[0]}_pg")] for r in T["PlayerSeasons"] if (r["season"], r["season_type"], r["is_total"], r["position"]) == (NOW, "REG", 1, p["position"])
+            key = {"FPTS": f"fp_{OWN}_pg" if self.own else FANTASY}.get(prop) or PG.get(prop, f"{(*parts, '')[0]}_pg")
+            group = [r[key] for r in T["PlayerSeasons"] if (r["season"], r["season_type"], r["is_total"], r["position"]) == (NOW, "REG", 1, p["position"])
                      and r["min_pg"] >= 20]
             return (sum(group) / len(group) if group and p["position"] else None), None
         part = "now" if which in (0, 1, 6) else self.past
@@ -106,7 +132,14 @@ class Case:
             opponent = ABBR[self.teams["Away" if side == "Home" else "Home"]]
             found = [self.totals.get((p["player_id"], {4: "HOME", 5: "AWAY", 6: opponent, 7: opponent}.get(which, "ALL")), {})]
         games = sum(r.get(f"{part}_games", 0) for r in found)
-        return (sum(r.get(f"{part}_{c}", 0) for r in found for c in parts) / games if games else None), games
+
+        def total(c: str) -> int:
+            return total("reb") - total("oreb") if c == "dreb" else sum(r.get(f"{part}_{c}", 0) for r in found)
+        if prop == "TS%":
+            shots = 2 * (total("fga") + 0.44 * total("fta"))
+            return (100 * total("pts") / shots if shots else None), games
+        points = self.points.get(prop) or dict.fromkeys(parts, 1)
+        return (sum(each * total(c) for c, each in points.items()) / games if games else None), games
 
     def minutes(self, p: dict):
         r = self.totals.get((p["player_id"], "ALL"), {})
@@ -123,9 +156,9 @@ class Case:
     def mark(self, p: dict, which: int, prop: str):
         """The arrow and the fill of an average, or none."""
         (value, games), (own, played) = self.average(p, which, prop), self.average(p, 0, prop)
-        if which < 3 or games < 5 or played < 5:
+        if which < 3 or games < 5 or played < 5 or None in (value, own):
             return None, None
-        up, down = (d >= 0.5 - 1e-7 and 10 * d >= own - 1e-6 for d in (value - own, own - value))
+        up, down = (d >= 0.5 - 1e-7 and 10 * d >= abs(own) - 1e-6 for d in (value - own, own - value))
         better = up != (prop == "TOV")
         return ("▲" if up else "▼", GREEN if better else RED) if up or down else (None, None)
 
@@ -175,12 +208,14 @@ def test_the_game(case):
     ws, game = case.ws, case.game
     assert (ws["D4"].value, ws["N4"].value) == (TEAMS[case.teams["Away"]], TEAMS[case.teams["Home"]])
     assert ws["L4"].value == ("at (neutral)" if game and game["neutral_site"] else "at")
-    assert ws["B4"].value == (f"{game['game_date']:%a, %b} {game['game_date'].day}" + (f", {game['tipoff_et']} ET" if game["tipoff_et"] else "") if game else "Your own pick")
+    assert ws["B4"].value == (f"{game['game_date']:%a, %b} {game['game_date'].day}" + (f", {clock(game['tipoff_et'])} ET" if game["tipoff_et"] else "") if game else "Your own pick")
     assert (ws["N3"].value or "") == ("The game you picked is no longer listed. This is the next one." if case.name == "broken" else
                                       "Pick both teams from the list. Until then, the upcoming game is shown." if case.name in ("season", "nba") and game else "")
     notes = [str(ws.cell(r, 2).value) for r in range(1, ws.max_row + 1)]
     first, last = SEASONS[NOW - int(case.past[4:])], SEASONS[NOW - 1]
     assert sum(n.startswith(f"Past seasons: {first} to {last}, ") for n in notes) == 2
+    scoring = {"shooting": "FPTS: your own points.", "efficiency": "FPTS: your points at the last refresh. Click Refresh All."}.get(case.name, "FPTS: fantasy points, with the scoring picked on Fantasy.")
+    assert sum(n.startswith(f"{scoring}  EFF: points + rebounds + ") for n in notes) == 2
 
 
 def test_the_players_of_both_views(case):
@@ -202,27 +237,27 @@ def test_the_players_of_both_views(case):
         assert letters == {(2 * order.index(q) + order.count(q) - 1) // 2: q or "?" for q in set(order)}
         left_out = f"{len(listed) - ROWS} more players are not shown." if len(listed) > ROWS else ""
         assert (ws.cell(top + ROWS, 3).value or "") == left_out
-    # Nothing between the views looks like the headings of the next one: a message, three notes, then space
+    # Nothing between the views looks like the headings of the next one: a message, four notes, then space
     for top, following in ((case.top1 + 2 + ROWS, case.top2), (case.top2 + 3 + ROWS, case.top3)):
-        between = {(r - top, c): v for r in range(top, following) for c in range(2, 28) if (v := ws.cell(r, c).value) not in (None, "")}
-        assert set(between) == {(1, 2), (2, 2), (3, 2)} | ({(0, 3)} if len(listed) > ROWS else set()) and following - top == 7
+        between = {(r - top, c): v for r in range(top, following) for c in range(2, 30) if (v := ws.cell(r, c).value) not in (None, "")}
+        assert set(between) == {(1, 2), (2, 2), (3, 2), (4, 2)} | ({(0, 3)} if len(listed) > ROWS else set()) and following - top == 8
 
 
 def test_view_1_has_every_prop(case):
     ws, top = case.ws, case.top1 + 2
-    assert [ws.cell(top - 1, c).value for c in range(6, 21)] == ["Games", *PROPS, f"{case.bar} season", f"{case.bar} shown"]
+    assert [ws.cell(top - 1, c).value for c in range(6, 24)] == ["Games", *PROPS, f"{case.bar} season", f"{case.bar} shown"]
     assert (ws.cell(case.top1, 16).value or "") == ("Average not in the list: the last one is shown." if case.name == "broken" else "")
     for i in range(ROWS):
         if i >= len(case.listed):
-            assert not [c for c in range(2, 21) if ws.cell(top + i, c).value not in (None, "")]
+            assert not [c for c in range(2, 24) if ws.cell(top + i, c).value not in (None, "")]
             continue
         p = case.listed[i]
         tint = AWAY_TINT if p["team_id"] == case.teams["Away"] else HOME_TINT
         for c, prop in enumerate(PROPS, start=7):
             case.check(ws.cell(top + i, c), p, case.shown, prop, tint)
         same(ws.cell(top + i, 6), None if case.shown == 1 else case.average(p, case.shown, "PTS")[1])
-        same(ws.cell(top + i, 19), case.average(p, 0, case.bar)[0])
-        same(ws.cell(top + i, 20), case.average(p, case.shown, case.bar)[0])
+        same(ws.cell(top + i, 22), case.average(p, 0, case.bar)[0])
+        same(ws.cell(top + i, 23), case.average(p, case.shown, case.bar)[0])
 
 
 def test_view_2_has_every_average(case):
@@ -238,7 +273,7 @@ def test_view_2_has_every_average(case):
 
 def test_view_3_faces_the_two_players(case):
     ws, top = case.ws, case.top3 + 3
-    assert [ws.cell(top + i, 12).value for i in range(13)] == ["Games", *PROPS]
+    assert [ws.cell(top + i, 12).value for i in range(16)] == ["Games", *PROPS]
     for side, step, first, name_row in (("Away", -1, 4, case.top3 + 2), ("Home", 1, 13, case.top3 + 9)):
         typed, listed = case.picks.get(f"Mp{side}Player", ""), [p for p in case.listed if p["team_id"] == case.teams[side]]
         ready, wanted = case.ready(side), next((p for p in listed if p["player"] == typed), None)
@@ -260,8 +295,13 @@ def test_view_3_faces_the_two_players(case):
                 same(ws.cell(top, c), case.average(p, which, "PTS")[1])
             for r, prop in enumerate(PROPS, start=top + 1):
                 case.check(ws.cell(r, c), p, which, prop, None)
-        bars = [(case.average(p, 0, prop)[0] or 0.001) * (-1 if side == "Away" else 1) if games else 0 for prop in PROPS]
+        bars = [bar(case.average(p, 0, prop)[0]) * (-1 if side == "Away" else 1) for prop in PROPS if prop != "TS%"]         # it would dwarf the others
         assert column(case, f"MpFace{side}") == pytest.approx(bars)
+
+
+def bar(value: float | None) -> float:
+    """What a chart with labels draws: a real zero as next to nothing, an average below zero not at all."""
+    return 0 if value is None or value < 0 else value or 0.001
 
 
 def column(case, name: str) -> list:
@@ -283,7 +323,7 @@ def test_the_charts(case):
         for i in range(count):
             for k, team in enumerate(teams):
                 p = team[i] if i < len(team) else None
-                value = (case.average(p, 0, case.prop)[0] or 0.001) if p else 0
+                value = bar(case.average(p, 0, case.prop)[0]) if p else 0
                 names.append(p and p["player"])
                 away.append(0 if k else value)
                 home.append(value if k else 0)
@@ -306,6 +346,14 @@ def test_the_cases_show_what_they_are_for(found):
     player = next(p for p in moved.listed if p["player"] == moved.picks["MpHomePlayer"])
     assert moved.totals[player["player_id"], player["team"]]["past5_games"] > 3                      # games against today's team
     assert not found["season"].ready("Home")
+    # Games without a shot have no TS%, and there are averages below zero
+    values = {prop: [(c, *c.average(p, which, prop)) for c in found.values() for p in c.listed[:ROWS] for which in (0, 3, 6, 7)] for prop in ("EFF", "TS%")}
+    assert any(games and value is None for _, value, games in values["TS%"]) and any(value is not None and value < 0 for _, value, _ in values["EFF"])
+    shooting = found["shooting"]
+    changed = next(p for p in shooting.listed if p["player"] == shooting.picks["MpHomePlayer"])
+    assert shooting.totals[changed["player_id"], ABBR[shooting.teams["Away"]]]["past9_games"] > 0 and fill.counted(fill.MINE)["dd"]        # double-doubles count
+    marked = {prop for c in found.values() for p in c.listed[:ROWS] for prop in ("FPTS", "EFF", "TS%") if c.mark(p, c.shown, prop)[0]}
+    assert marked == {"FPTS", "EFF", "TS%"}
 
 
 def test_no_upcoming_games(tmp_path):
@@ -351,7 +399,7 @@ def test_before_the_first_refresh_and_what_can_be_typed(tmp_path):
 
 
 def test_the_bars_are_level_with_the_rows(tmp_path):
-    """The chart of view 1 covers exactly the 40 rows, that of view 3 the 12 props, whatever the size of the cells on the screen."""
+    """The chart of view 1 covers exactly the 40 rows, that of view 3 all but the games and TS%, whatever the size of the cells on the screen."""
     fill.write(tmp_path / "empty.xlsx", {})
     ws = openpyxl.load_workbook(tmp_path / "empty.xlsx")[NAME]
     tops = [next(r for r in range(1, 130) if str(ws.cell(r, 2).value).startswith(f"View {n}:")) for n in (1, 2, 3)]
@@ -361,7 +409,7 @@ def test_the_bars_are_level_with_the_rows(tmp_path):
         assert a.editAs == "twoCell" or a.editAs is None
         spans.append((a._from.row + 1, a._from.rowOff, a.to.row + 1, a.to.rowOff))
         assert len({ws.row_dimensions[r].height for r in range(a._from.row + 1, a.to.row + 1)}) == 1
-    assert spans[0] == (tops[0] + 2, 0, tops[0] + 2 + ROWS, 0) and spans[2] == (tops[2] + 4, 0, tops[2] + 4 + 12, 0)
+    assert spans[0] == (tops[0] + 2, 0, tops[0] + 2 + ROWS, 0) and spans[2] == (tops[2] + 4, 0, tops[2] + 4 + 14, 0)
 
 
 def test_the_lists_hold_only_the_players_of_the_team(found):

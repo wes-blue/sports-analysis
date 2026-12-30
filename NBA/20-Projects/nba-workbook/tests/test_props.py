@@ -81,6 +81,10 @@ class Case:
                                                  "PlayerGames": games.player_games(more.get("HistorySeasons", 5), ids=ids or {max(FORM.values(), key=lambda r: r["games"] * (r["split"] == "SEASON"))["player_id"]})}
         if name == "broken":
             self.rows["UpcomingGames"] = []
+        if name == "own":                   # few games of the player at home, and of the teams at the start of the alphabet
+            at_home = LISTED[listed[0][0]]["player_id"], "HOME"
+            self.rows["PlayerForm"] = [r | ({"games": 4} if (r["player_id"], r["split"]) == at_home else {}) for r in T["PlayerForm"]]
+            self.rows["DefenseByPosition"] = [r | ({"box_games": 4 if r["team"] < "LAL" else 5}) for r in T["DefenseByPosition"]]
         if name == "absent":                # every coming game on a neutral court
             self.rows["UpcomingGames"] = [g | {"neutral_site": 1} for g in T["UpcomingGames"]]
         if name in ("own", "broken"):       # a person sorted the data sheets in another way
@@ -109,6 +113,12 @@ class Case:
         w["now"] = [r for r in mine if r["season"] == NOW]
         w["met"] = [r for r in mine if r["opponent"] == w["opponent"]]
         return w
+
+    def few(self, w: dict) -> tuple[bool, bool]:
+        """Whether the average at home or away, and what the opponent allows, rest on fewer than 5 games."""
+        split = [r["games"] for r in self.rows["PlayerForm"] if (r["player_id"], r["split"]) == (w["id"], w["place"])]
+        theirs = [r["box_games"] for r in self.rows["DefenseByPosition"] if (r["season"], r["season_type"], r["position"], r["team"]) == (NOW, "REG", w["position"], w["opponent"])]
+        return w["name"] in LISTED and any(g < 5 for g in split), any(g < 5 for g in theirs)
 
     def problem(self, n: int) -> str:
         name, stat, number, opponent, place = self.listed[n - 1]
@@ -229,10 +239,12 @@ def test_the_list(case):
         assert mark(case, ws.cell(r, 11)).get("fill") == arrow(season, w["number"], played_now)
         for c in (15, 16, 19):
             assert mark(case, ws.cell(r, c)).get("fill") == {"▲": GREEN, "▼": RED}.get((ws.cell(r, c).value or " ")[0]), (n, c)
-        assert mark(case, ws.cell(r, 21)).get("fill") == rank_mark(ws.cell(r, 21).value or None)
+        few_there, few_theirs = case.few(w)
+        assert mark(case, ws.cell(r, 21)).get("fill") == (None if few_theirs else rank_mark(ws.cell(r, 21).value or None))
+        assert (f"M{r}" in case.grey) == few_there and (f"T{r}" in case.grey) == (f"U{r}" in case.grey) == few_theirs, n
         words = {"HOME": '"home" 0.0', "AWAY": '"away" 0.0'}
         assert mark(case, ws.cell(r, 13)).get("format") == words.get(w["place"])
-        assert (f"K{r}" in case.grey) == (w["name"] in LISTED and played_now < 5) and (f"R{r}" in case.grey) == (w["opponent"] is not None and len(w["met"]) < 5), n
+        assert (f"J{r}" in case.grey) == (f"L{r}" in case.grey) == (f"N{r}" in case.grey) == (f"K{r}" in case.grey) == (w["name"] in LISTED and played_now < 5) and (f"R{r}" in case.grey) == (w["opponent"] is not None and len(w["met"]) < 5), n
         assert mark(case, ws.cell(r, 2)).get("fill") == ("1D2B4F" if n == case.card else None)
 
 
@@ -286,7 +298,8 @@ def test_the_detail(case):
     assert ws.cell(r - 1, 2).value == f"What {rival} allows" + (f" to {plural}" if plural else "")
     for c, value in ((4, gives), (5, league if gives is not None else None), (6, gives / league - 1 if gives is not None else None), (7, allowed_rank(w) if gives is not None else None)):
         same(ws.cell(r, c), value)
-    assert mark(case, ws.cell(r, 7)).get("fill") == rank_mark(ws.cell(r, 7).value or None)
+    few = case.few(w)[1]
+    assert mark(case, ws.cell(r, 7)).get("fill") == (None if few else rank_mark(ws.cell(r, 7).value or None)) and (f"D{r}" in case.grey) == (f"G{r}" in case.grey) == few
     oldest = min((g["season"] for g in case.rows["PlayerGames"]))
     assert ws.cell(r + 1, 2).value.endswith(f"loaded from {SEASONS[oldest]} to {SEASONS[NOW]} (see the Start sheet).")
 

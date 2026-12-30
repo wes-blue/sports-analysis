@@ -61,7 +61,15 @@ jobs:
 
   workbook:
     runs-on: ubuntu-latest
-    timeout-minutes: 25            # the tests need about 10 of them
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:                      # two parts of about the same length. The second takes every file the first does not name.
+        include:
+          - part: 1
+            files: tests/test_fantasy.py tests/test_names.py tests/test_props.py tests/test_tonight.py
+          - part: 2
+            files: --ignore=tests/test_fantasy.py --ignore=tests/test_names.py --ignore=tests/test_props.py --ignore=tests/test_tonight.py
     defaults:
       run:
         working-directory: NBA/20-Projects/nba-workbook
@@ -80,4 +88,4 @@ jobs:
       - run: python -m pip install -r requirements-dev.txt
       - run: npm ci --ignore-scripts
         working-directory: NBA/20-Projects/nba-workbook/tests/m
-      - run: python -m pytest
+      - run: python -m pytest ${{ matrix.files }}

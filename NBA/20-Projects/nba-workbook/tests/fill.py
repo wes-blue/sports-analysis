@@ -75,6 +75,27 @@ def add_points(rows: list[dict], points: dict) -> None:
         r[f"fp_{OWN}_pg"], r["eff_pg"] = (_per_game(together, p, games, d) for p, d in ((points, 6), (EFFICIENCY, 2)))
 
 
+def add_totals(rows: list[dict], scorings: dict[str, dict]) -> None:
+    """The columns of PlayerHistory that the query calculates, from the totals of each part of the seasons: efficiency, shots
+    with 0.44 of the free throws, and fantasy points. In whole hundredths, so that nothing is lost."""
+    for r in rows:
+        for part in ("now", "past3", "past5", "past9"):
+            t = {s: r[f"{part}_{s}"] for s in STATS if s != "dreb"} | {"dreb": r[f"{part}_reb"] - r[f"{part}_oreb"]}
+            r[f"{part}_eff"] = sum(sign * t[s] for s, sign in EFFICIENCY.items())
+            r[f"{part}_tsa"] = (100 * t["fga"] + 44 * t["fta"]) / 100
+            for name, points in scorings.items():
+                r[f"{part}_fp_{name}"] = sum(round(100 * p) * t[s] for s, p in counted(points).items()) / 100
+
+
+def add_opponents(rows: list[dict]) -> None:
+    """The columns of TeamGames that the query takes from the opponent's row, and the possessions."""
+    of = {(r["game_id"], r["team_id"]): r for r in rows}
+    for r in rows:
+        other = of[r["game_id"], r["opponent_id"]]
+        r |= {f"opp_{s}": other[s] for s in ("fg3m", "fgm", "fga", "tov", "dreb")}
+        r["poss"] = None if r["minutes"] is None else sum(50 * (t["fga"] - t["oreb"] + t["tov"]) + 22 * t["fta"] for t in (r, other)) / 100
+
+
 def tables(pipeline: Path = PIPELINE, points: dict = MINE) -> dict[str, list[dict]]:
     """Every table of the workbook but the two of single games (see games.py), as rows of typed values. `points`: those
     typed on the Fantasy sheet at the refresh."""
@@ -94,7 +115,11 @@ def tables(pipeline: Path = PIPELINE, points: dict = MINE) -> dict[str, list[dic
     found = {n: [{c: typed(c, v) for c, v in r.items()} for r in rows] for n, rows in raw.items()}
     for name in ("PlayerSeasons", "PlayerMonths", "PlayerForm", "DefenseByPosition"):
         add_points(found[name], points)
-    found["Scoring"] = [{c: v if c in ("stat", "meaning") else float(v or 0) for c, v in r.items()} | {OWN: counted(points).get(r["stat"], 0)} for r in read(pipeline / "config" / SCORING.name)]
+    published = read(pipeline / "config" / SCORING.name)
+    names = [c for c in published[0] if c not in ("stat", "meaning")]
+    add_totals(found["PlayerHistory"], {n: {r["stat"]: float(r[n] or 0) for r in published} for n in names} | {OWN: points})
+    add_opponents(found["TeamGames"])
+    found["Scoring"] = [{c: v if c in ("stat", "meaning") else float(v or 0) for c, v in r.items()} | {OWN: counted(points).get(r["stat"], 0)} for r in published]
     return found
 
 
