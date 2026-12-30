@@ -178,5 +178,5 @@ def test_the_days_of_the_schedule():
             if day.month in numbers(month, 1, 12) and day.isoweekday() % 7 in numbers(of_week, 0, 6):
                 starts += [(h, int(minute)) for h in sorted(numbers(hour, 0, 23))]
         wanted = {7: day.isoweekday() in (1, 3, 5), 8: day.isoweekday() == 7, 9: day.isoweekday() == 7}.get(day.month, True)
-        assert starts == ([(9, 17), (13, 17), (18, 17)] if wanted else []), day
+        assert starts == ([(12, 47), (13, 47), (14, 47), (15, 47), (16, 47), (21, 47)] if wanted else []), day
         day += timedelta(days=1)

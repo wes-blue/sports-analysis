@@ -40,7 +40,7 @@ If a message about privacy or `Formula.Firewall` keeps coming back: **Data**, **
 
 - Player statistics by season and by month, and recent form
 - Team statistics, pace and recent form
-- Every game's final score, ten seasons
+- Every game's final score and both teams' totals, ten seasons
 - What each team allows to guards, forwards and centers
 - Every player's single games, ten seasons
 - Every current player's totals against each opponent, at home and away: this season and the past 3, 5 and 9

@@ -57,7 +57,7 @@ PYTHONPATH=src python3 -m nbapipe run --dry-run
 | July | Monday, Wednesday and Friday |
 | August and September | Sunday |
 
-On these days it starts at 4:17 am, 8:17 am and 1:17 pm US Eastern, an hour later in summer time. The source publishes last night's games at about 7:30 am, and GitHub often starts hours late, so three starts make sure that one comes soon after.
+On these days it starts every hour from 7:47 to 11:47 am and once more at 4:47 pm US Eastern, an hour later in summer time. The source publishes last night's games at about 7:30 am. GitHub delays or skips many starts, so six of them make it likely that one comes soon after. Two updates never run at the same time: a start waits until the one before it has ended. If several come late at once, GitHub drops those in between, and nothing is lost.
 
 **Only new data counts.** A scheduled start first compares the files at the source with those of the last update. If none has changed, it stops within seconds. It still does a full update when an alert is open, when the last run did not succeed, when `upcoming_games.csv` runs short, when a game has had no result for two days, or when the games seem to have stopped.
 

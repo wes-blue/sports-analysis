@@ -2,15 +2,15 @@
 
 Rewritten at the end of every session. One page at most.
 
-**Updated:** 2026-12-28
+**Updated:** 2026-12-30
 
 ## State
 
 - The data pipeline runs on `main` by itself, with 8 checks and a second calculation of every table. Every run so far succeeded, and on 2026-12-27 a run started by the schedule brought in new games for the first time.
-- New update times, chosen by the owner on 2026-12-27: every day from October to June, Monday, Wednesday and Friday in July, Sunday in August and September. Three starts a day, but one that finds nothing new at the source stops within seconds (`quick.py`).
+- New update times, chosen by the owner on 2026-12-27: every day from October to June, Monday, Wednesday and Friday in July, Sunday in August and September. A start that finds nothing new at the source stops within seconds (`quick.py`). Since 2026-12-30 it starts every hour from 12:47 to 16:47 UTC and at 21:47 UTC, because GitHub ran only one or two of the three starts a day there were before.
 - Workbook 1.001.00 passed the owner's Excel test on 2026-12-26: everything works, Refresh All takes under a minute. It is in `05-Archived` now.
 - Workbook 1.002.00 added the Matchup Props sheet (Stage 8), but listed wrong players in the owner's Excel. Do not use it. 1.002.01 fixed that, 1.002.02 and 1.002.03 are easier to read. The owner keeps all three views.
-- Workbook 1.003.00 adds the six ideas of Stage 9B: own fantasy points on every sheet, past meetings, a few-games warning, data status, Dictionary, and efficiency with season totals. The owner has not tested it in Excel yet.
+- Workbook 1.003.00 adds the six ideas of Stage 9B: own fantasy points on every sheet, past meetings, a few-games warning, data status, Dictionary, and efficiency with season totals. Refresh All worked in the owner's Excel on 2026-12-29 and took 1 to 2 minutes. Two problems: names pasted from a web page were not found, and "My own points" was looked for on Fantasy but is on Start. Both are fixed in 1.004.00.
 - The owner checked the Rank column on Props in Excel: a mix of numbers, so it does not have the mistake of 1.002.00.
 
 ## Done in this session
@@ -22,8 +22,8 @@ Rewritten at the end of every session. One page at most.
 
 ## Next
 
-1. Look at the first runs with the new times. Then close 5D: seven runs in a row had succeeded on 2026-12-27, four of them started by the schedule.
-2. The owner tests workbook 1.003.00 in Excel (see below). Then ask when to build 9C, the five extras: planned, not started.
+1. Pipeline 1.5.0 brings the columns for 9C. Once it has published them, the tests of workbook 1.003.00 no longer fit the data: the next pull request must bring workbook 1.004.00.
+2. Workbook 1.004.00: the five extras (9C) and the Tonight sheet (9D), being built. Independent review, then the owner's Excel test.
 3. Stage 10, the Draft sheet, in September 2027.
 
 ## What only Excel can show
@@ -34,7 +34,7 @@ Rewritten at the end of every session. One page at most.
 
 ## Still unproven
 
-- A scheduled start that stops early on GitHub, and new games in the morning. On 2026-12-28, the first full day with the new times, GitHub ran one of the three starts, at 20:03 UTC; the source had the games at 12:27 UTC. If the morning starts are skipped again, propose more start times to the owner.
+- New games in the morning. With three starts a day they came at 20:03 UTC on 2026-12-28 and at 17:17 UTC on 2026-12-29; the source had them at about 12:30 UTC. Look at the first days with six starts.
 
 ## Good to know
 
@@ -49,4 +49,4 @@ Rewritten at the end of every session. One page at most.
 
 ## Unfinished work
 
-None. Offered to the owner, not decided: a sheet with all players of all games of a day, and a copy of the workbook with the data inside for phones.
+None. Offered to the owner, not decided: a copy of the workbook with the data inside for phones.

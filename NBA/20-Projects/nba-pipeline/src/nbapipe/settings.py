@@ -117,8 +117,10 @@ PLAYER_GAME = (
     "season season_type game_id game_date game_no player_id player position team_id team home_away "
     "opponent_id opponent team_score opponent_score starter"
 ).split() + GAME_STATS
+TEAM_GAME_STATS = ("minutes reb ast fg3m stl blk tov oreb dreb fgm fga fg3a ftm fta "
+                   "paint_pts fastbreak_pts pts_off_tov").split()
 TEAM_GAME = ("season season_type game_id game_date team_id team home_away opponent_id opponent team_score "
-             "opponent_score").split()
+             "opponent_score").split() + TEAM_GAME_STATS
 SCHEDULE = (
     "season season_type game_id game_date tipoff_et neutral_site home_team_id home_team away_team_id away_team "
     "final home_score away_score"
@@ -127,7 +129,7 @@ MIX_STATS = [c for c in GAME_STATS if c != "plus_minus"] + ["dd", "td"]
 FANTASY_PLAYER = (
     "season player_id player position team_id team games last_game_date missed last_season_games"
 ).split() + ["mix_" + c for c in MIX_STATS]
-HISTORY_STATS = "min pts reb ast fg3m stl blk tov".split()
+HISTORY_STATS = "min pts reb ast fg3m stl blk tov oreb pf fgm fga fg3a ftm fta dd td".split()
 HISTORY_PARTS = {"now": (0, 0), "past3": (1, 3), "past5": (1, 5), "past9": (1, 9)}      # seasons ago, first and last
 PLAYER_HISTORY = "season player_id player split".split() + [
     f"{part}_{c}" for part in HISTORY_PARTS for c in ["games", *HISTORY_STATS]]
