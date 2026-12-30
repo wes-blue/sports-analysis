@@ -1,0 +1,60 @@
+"""The experiment for Google Sheets: formulas without tables and names, and the refresh script against ``one_tables.py``."""
+
+import json
+import re
+import shutil
+import subprocess
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from nflpipe import google_sheet, one_tables as tables
+
+DATA = Path(__file__).resolve().parents[2] / "04-data" / "workbook"
+SCRIPT = (Path(google_sheet.__file__).parent / "google_sheet.gs").read_text(encoding="utf-8")
+
+
+class Small:
+    tables = {"Games": ("Games", 1, 1, 90, ["season", "week", "team"]), "tblRules": ("My Scoring", 2, 12, 20, ["League rule", "My rule"])}
+    names = {"g_cur": "Lists!$C$4", "g_list": "Lists!$A$3:INDEX(Lists!$A$3:$A$9,g_cur)", "week": "Lists!$Z$1"}
+
+
+def test_formulas_are_written_out():
+    r = google_sheet.Rewrite(Small)
+    assert r.formula('SUMIFS(Games[week],Games[season],g_cur)&"g_cur Games[week]"') == 'SUMIFS(Games!$B$2:$B$90,Games!$A$2:$A$90,Lists!$C$4)&"g_cur Games[week]"'
+    assert r.formula("COUNTA(g_list)") == "COUNTA(Lists!$A$3:INDEX(Lists!$A$3:$A$9,Lists!$C$4))"
+    assert r.formula("MATCH(1,tblRules[My rule],0)") == "MATCH(1,'My Scoring'!$C$13:$C$20,0)"
+    assert r.formula("INDEX(Games[[season]:[team]],1,2)&Games[[#Headers],[team]]") == "INDEX(Games!$A$2:$C$90,1,2)&Games!$C$1"
+    assert r.highlight("AND(B3>g_cur,'My Tab'!$A$1=1)", "My Tab") == "AND(B3>INDIRECT(\"Lists!$C$4\"),$A$1=1)"
+
+
+def test_the_script_has_the_columns_of_the_tables():
+    for column in {c for t in tables.COLUMNS.values() for c in t}:
+        assert re.search(rf"'(?:{column}|fp_|fpa_)'", SCRIPT) or re.search(r"_(league|rank)$", column), column
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_the_script_makes_the_same_tables(tmp_path):
+    files = tables.read_files(DATA)
+    count = [("passing_yards", None, None, "ALL", 0.04), ("rushing_yards", None, None, "ALL", 0.1), ("receptions", None, None, "ALL", 1.005), ("fumbles_lost_total", None, None, "ALL", -2),
+             ("rushing_yards", 100, 199, "ALL", 2.5), ("fg_made", None, None, "K", 3), ("dst_sacks", None, None, "DST", 1), ("dst_points_allowed", 0, 0, "DST", 5), ("dst_points_allowed", 35, None, "DST", -3)]
+    rules = [tables.Rule(s, low, high, who, n, points) for n, (s, low, high, who, points) in enumerate(count, 1)]
+    head = ["Points for each ...", "My rule", "League rule", "statistic", "from", "to", "counts_for", "check_no"]
+    rows = [head, *([s, points, 0, s, low, high, who, n] for n, (s, low, high, who, points) in enumerate(count, 1))]
+    number = lambda v: (v - date(1899, 12, 30)).days if isinstance(v, date) else "" if v is None else v
+    (tmp_path / "rules.json").write_text(json.dumps(rows))
+    (tmp_path / "run.js").write_text("""
+const fs = require('fs'), z = require('zlib'), [,, script, data, rules, out] = process.argv;
+require('vm').runInThisContext(fs.readFileSync(script, 'utf8'));
+const read = f => fs.readFileSync(data + '/' + f);
+fs.writeFileSync(out, JSON.stringify(buildTables(z.gunzipSync(read('player_games.csv.gz')).toString(), read('games.csv').toString(), read('about.csv').toString(),
+  readRules('My own rules', JSON.parse(fs.readFileSync(rules))))));
+""")
+    subprocess.run(["node", tmp_path / "run.js", Path(google_sheet.__file__).parent / "google_sheet.gs", DATA, tmp_path / "rules.json", tmp_path / "out.json"], check=True)
+    got = json.loads((tmp_path / "out.json").read_text())
+    for name, want in tables.build(files, rules).items():
+        assert len(got[name]) == len(want), name
+        for a, b in zip(got[name], want):
+            for x, y in zip(a, map(number, b), strict=True):
+                assert x == y or isinstance(x, (int, float)) and isinstance(y, (int, float)) and abs(x - y) < 1e-9, (name, a, b)
