@@ -49,6 +49,16 @@ def _calculate(name: str, folder: Path, rules: list) -> Path:
     return fill.calculate(folder / "book.xlsx", folder)
 
 
+@pytest.fixture(autouse=True, scope="module")
+def marks_stay_on():
+    """GitHub runs all files in one process: a file that switches the marks of the data sheets off must switch them on again."""
+    before = data.BLOCKS, data.LEAGUE_ROWS
+    yield
+    after = data.BLOCKS, data.LEAGUE_ROWS
+    data.BLOCKS, data.LEAGUE_ROWS = before
+    assert after == before
+
+
 @pytest.fixture(scope="session")
 def books(tmp_path_factory):
     """Each case filled with data and calculated by LibreOffice, four at the same time."""

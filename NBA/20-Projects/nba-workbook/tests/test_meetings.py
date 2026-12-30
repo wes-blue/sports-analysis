@@ -45,16 +45,17 @@ CASES = {
 def books(tmp_path_factory):
     if not shutil.which("soffice"):
         pytest.skip("needs LibreOffice")
-    data.BLOCKS, data.LEAGUE_ROWS = {}, ()
-    folder = tmp_path_factory.mktemp("meetings")
-    fill.write(folder / "empty.xlsx", {})
-    rules = marks.rules(folder / "empty.xlsx", ("Matchup",))
-    paths = []
-    for i, (teams, games, mixed) in enumerate(CASES.values()):
-        rows = {t: T[t] for t in ("Teams", "Seasons", "Status", "UpcomingGames")} | {"TeamGames": random.Random(4).sample(games, len(games)) if mixed else games}
-        picks = {"AwayPick": TEAMS[teams[0]], "HomePick": TEAMS[teams[1]]} if teams else {}
-        fill.write(folder / f"{i}.xlsx", rows, picks, (marks.sheet(rules),))
-        paths.append(folder / f"{i}.xlsx")
+    folder, paths = tmp_path_factory.mktemp("meetings"), []
+    with pytest.MonkeyPatch.context() as off:           # the marks of the data sheets, which only cost time here
+        off.setattr(data, "BLOCKS", {})
+        off.setattr(data, "LEAGUE_ROWS", ())
+        fill.write(folder / "empty.xlsx", {})
+        rules = marks.rules(folder / "empty.xlsx", ("Matchup",))
+        for i, (teams, games, mixed) in enumerate(CASES.values()):
+            rows = {t: T[t] for t in ("Teams", "Seasons", "Status", "UpcomingGames")} | {"TeamGames": random.Random(4).sample(games, len(games)) if mixed else games}
+            picks = {"AwayPick": TEAMS[teams[0]], "HomePick": TEAMS[teams[1]]} if teams else {}
+            fill.write(folder / f"{i}.xlsx", rows, picks, (marks.sheet(rules),))
+            paths.append(folder / f"{i}.xlsx")
     fill.calculate(paths[0], folder, *paths[1:])
     found = {}
     for name, path in zip(CASES, paths):

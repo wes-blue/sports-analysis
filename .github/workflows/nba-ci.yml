@@ -61,7 +61,7 @@ jobs:
 
   workbook:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25            # the tests need about 10 of them
     defaults:
       run:
         working-directory: NBA/20-Projects/nba-workbook
