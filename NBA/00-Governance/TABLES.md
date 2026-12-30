@@ -6,7 +6,7 @@ Status: defined 2026-12-25.
 
 ## 1. Rules for every table
 
-- Plain CSV files in `NBA/20-Projects/nba-pipeline/data/`: comma-separated, UTF-8, one header row. Once published, a file's address and column names do not change. New columns are added at the end.
+- Plain CSV files in `NBA/20-Projects/nba-pipeline/data/`: comma-separated, UTF-8, one header row. Once published, a file's address and column names do not change. New columns are added at the end, in `player_history.csv` at the end of each of its four parts, so read columns by name.
 - A blank means "does not apply or not known". A real zero is written as `0`.
 - `season` is the year the season ends: 2027 means 2026-27. `season_label` spells it out.
 - Dates are US Eastern (`YYYY-MM-DD`).
@@ -221,7 +221,7 @@ One row per player who is on a team's roster or has played this season, sorted b
 
 ### 2.11 `player_history.csv`
 
-Totals of every player of `fantasy_players.csv`, for the Matchup Props sheet: this season, and the seasons before it. An average is a total divided by the games beside it.
+Totals of every player of `fantasy_players.csv`, for the Matchup Props sheet: this season, and the seasons before it. An average is a total divided by the games beside it. Shooting percentages, fantasy points and `eff` (section 2.14) follow from the totals too.
 
 | Columns | Meaning |
 |---|---|
@@ -229,7 +229,9 @@ Totals of every player of `fantasy_players.csv`, for the Matchup Props sheet: th
 | `player_id`, `player` | |
 | `split` | `ALL`: every game. `HOME`, `AWAY`: a game at a neutral site counts in neither. A team abbreviation: games against that team, wherever played. Teams are matched by their ID and carry the abbreviation of `teams.csv`. |
 | `now_games`, `now_min`, `now_pts`, `now_reb`, `now_ast`, `now_fg3m`, `now_stl`, `now_blk`, `now_tov` | Games played this season, and the player's totals in them |
-| The same with `past3_`, `past5_` and `past9_` | The 3, 5 and 9 seasons before this one, together. This season is not in them. |
+| `now_oreb`, `now_pf`, `now_fgm`, `now_fga`, `now_fg3a`, `now_ftm`, `now_fta` | More totals. Defensive rebounds are `now_reb` minus `now_oreb`. |
+| `now_dd`, `now_td` | Games with a double-double, and with a triple-double, as in 2.1 |
+| The same with `past3_`, `past5_` and `past9_` | The 3, 5 and 9 seasons before this one, together. This season is not in them. The columns stand in this order in each of the four parts. |
 
 All season types count, for any team the player was on. The games are those of 2.8, so a game without player statistics does not count. A row exists when the player has at least one such game this season or in the past 9 seasons; a part without games holds zeros, and a player without any game has no row. Until a new season's first game is final, "this season" is the finished one, as in 2.10. Sorted by player ID, then `ALL`, `HOME`, `AWAY`, then the teams by abbreviation.
 
@@ -237,9 +239,18 @@ In the workbook, `PlayerHistory` has one more column, `key`: the player ID and t
 
 ### 2.12 `team_games.csv`
 
-One row per team and final game of all 10 seasons, so each game has two rows. Sorted by date, game and team ID, the oldest first, so that a new day adds lines at the end. It feeds the past meetings on the Matchup sheet.
+One row per team and final game of all 10 seasons, so each game has two rows. Sorted by date, game and team ID, the oldest first, so that a new day adds lines at the end. It feeds the past meetings on the Matchup sheet and, from workbook 1.004.00 on, the teams' single games on Trends.
 
-`season`, `season_type`, `game_id`, `game_date`, `team_id`, `team`, `home_away`, `opponent_id`, `opponent`, `team_score`, `opponent_score`, all as in 2.8
+| Columns | Meaning |
+|---|---|
+| `season`, `season_type`, `game_id`, `game_date`, `team_id`, `team`, `home_away`, `opponent_id`, `opponent`, `team_score`, `opponent_score` | As in 2.8 |
+| `minutes` | Length of the game: 48, and 5 more for each overtime |
+| `reb`, `ast`, `fg3m`, `stl`, `blk`, `tov`, `oreb`, `dreb`, `fgm`, `fga`, `fg3a`, `ftm`, `fta` | The team's own totals. `reb` is `oreb` plus `dreb`. |
+| `paint_pts`, `fastbreak_pts`, `pts_off_tov` | Points in the paint, on fast breaks and off turnovers |
+
+The opponent's totals are in the other row of the game. With both rows, the formulas of 2.3 give every statistic of `team_seasons.csv` for one game. For several games, add up first and divide last: possessions are FGA - OREB + TOV + 0.44 x FTA, averaged over the two teams, and pace is 48 x possessions / `minutes`.
+
+All totals are blank, `minutes` too, in a game without team statistics (section 4): the ones that `games` counts and `box_games` does not. The last three columns are also blank for all of 2017-18, and in later games where the source has no value or an impossible one, sometimes for one team only.
 
 The games are those counted in `games`, `wins` and `losses` of `team_seasons.csv`. They come from the schedule, so games without player statistics are included. To find a team's games, match `team_id`, because an abbreviation can change between seasons. None has in the 10 seasons up to 2026-27.
 
@@ -288,7 +299,7 @@ A failed check stops the update and keeps the last good files.
 | One game a day | No team has two final games on one date |
 | No missing games | Every final game has two team rows and players on both sides |
 | Points add up | Each team's player points equal the final score, and so do its team statistics (2 x FGM + 3PM + FTM) |
-| Values in range | Percentages from 0 to 1 (`efg_pct` and `ts_pct` up to 1.5), no negative counts, makes never above attempts, overtime that fits the players' minutes, and a known position for at least 99% of a season's player lines. Points in the paint, on fast breaks and off turnovers are each no more than the team's score. Months, single games and `player_history.csv` add up to the same totals. In `team_games.csv` the two rows of a game mirror each other, and each team's games and wins are those of `team_seasons.csv`. |
+| Values in range | Percentages from 0 to 1 (`efg_pct` and `ts_pct` up to 1.5), no negative counts, makes never above attempts, overtime that fits the players' minutes, and a known position for at least 99% of a season's player lines. Points in the paint, on fast breaks and off turnovers are each no more than the team's score. Months, single games and `player_history.csv` add up to the same totals. In `team_games.csv` the two rows of a game mirror each other, a row has all of its totals or none, and the games of each team and of the whole league, added up, give every figure of `team_seasons.csv`. |
 | No shrinking | No season has fewer games or box scores than at the last update, or over 1% fewer player lines. Each team also has at least as many games up to the date of the last update as it had then, so new games cannot hide lost ones. |
 | Second method | Every row, recalculated by separately written code, matches |
 

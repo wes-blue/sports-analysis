@@ -162,11 +162,62 @@ def test_team_games(config):
     home, away = w.game(2)["home_score"], w.game(2)["away_score"]
     assert rows[0] == {
         "season": "2027", "season_type": "REG", "game_id": "999", "game_date": "2026-11-01", "team_id": "2", "team": "T2",
-        "home_away": "AWAY", "opponent_id": "3", "opponent": "T3", "team_score": away, "opponent_score": home}
+        "home_away": "AWAY", "opponent_id": "3", "opponent": "T3", "team_score": away, "opponent_score": home,
+        **dict.fromkeys(settings.TEAM_GAME_STATS, "")}
     assert [(r["game_id"], r["team"], r["home_away"], r["opponent"], r["season_type"]) for r in rows] == [
         ("999", "T2", "AWAY", "T3", "REG"), ("999", "T3", "HOME", "T2", "REG"),
         ("1000", "T1", "AWAY", "T4", "REG"), ("1000", "T4", "HOME", "T1", "REG"),
         (cup, "T9", "NEUTRAL", "T10", "CUP"), (cup, "T10", "NEUTRAL", "T9", "CUP")]
+    # 8 players of team 9, with 0 to 4 more field goals, rebounds and assists each, 13 in all
+    assert (rows[4]["team_score"], [rows[4][c] for c in settings.TEAM_GAME_STATS]) == ("117", (
+        "48 45 29 8 8 4 16 8 37 45 93 24 19 48 40 10 12").split())
+
+
+def test_statistics_of_team_games(config):
+    """Each team's own totals, from the players where the team's row is missing, and blank where the source has nothing."""
+    w = empty_world()
+    ids = [w.add_game(date(2026, 11, day), "1", "2", periods=6 if day == 1 else 4) for day in range(1, 6)]
+    w.team_row(ids[1], "1")["points_in_paint"] = "400"                         # more than the score
+    w.team_row(ids[1], "2")["turnover_points"] = ""
+    w.teams.remove(w.team_row(ids[2], "2"))                                    # both teams from their players
+    w.players = [p for p in w.players if p["game_id"] != ids[3]]               # the teams' rows are enough
+    w.players = [p for p in w.players if p["game_id"] != ids[4]]
+    w.teams.remove(w.team_row(ids[4], "1"))                                    # one row is not
+    rows = as_dicts("team_games", tables.team_game_rows(build(w, config)), config)
+    extras = ("paint_pts", "fastbreak_pts", "pts_off_tov")
+    assert [r["minutes"] for r in rows] == ["58"] * 2 + ["48"] * 6 + [""] * 2
+    assert [tuple(r[c] for c in extras) for r in rows] == [
+        ("40", "10", "12")] * 2 + [("", "10", "12"), ("40", "10", "")] + [("", "", "")] * 2 + [("40", "10", "12")] * 2 + [("", "", "")] * 2
+    for r in rows[:8]:
+        assert int(r["team_score"]) == 2 * int(r["fgm"]) + int(r["fg3m"]) + int(r["ftm"])
+        assert int(r["reb"]) == int(r["oreb"]) + int(r["dreb"]) and (r["oreb"], r["stl"], r["blk"], r["tov"]) == ("8", "8", "4", "16")
+    assert {r[c] for r in rows[8:] for c in settings.TEAM_GAME_STATS} == {""}
+
+    old = World(settings.NO_EXTRAS_SEASON, days=1)
+    rows = as_dicts("team_games", tables.team_game_rows(build(old, config)), config)
+    assert {(r["minutes"], *(r[c] for c in extras)) for r in rows} == {("48", "", "", "")}
+
+
+def test_one_team_game_gives_the_statistics_of_team_seasons(config):
+    """The formulas of TABLES.md 2.3 with the two rows of one game, here the only one of its season type."""
+    w = World(2027, days=2)
+    cup = w.add_game(date(2026, 12, 15), "9", "10", abbreviation="CC", neutral=True, periods=5)
+    s = build(w, config)
+    own, other = ({c: int(v) for c, v in r.items() if v.isdigit()} for r in as_dicts("team_games", tables.team_game_rows(s), config)
+                  if r["game_id"] == cup)
+    season = next(r for r in as_dicts("team_seasons", tables.team_rows(s, False), config)
+                  if (r["season_type"], r["team"]) == ("CUP", "T9"))
+    possessions = sum(t["fga"] - t["oreb"] + t["tov"] + 0.44 * t["fta"] for t in (own, other)) / 2
+    points, allowed = own["team_score"], own["opponent_score"]
+    assert {c: float(season[c]) for c in ("pace", "off_rtg", "def_rtg", "net_rtg", "reb_pg", "paint_pts_pg")} == {
+        "pace": round(48 * possessions / 53, 2), "off_rtg": round(100 * points / possessions, 2),
+        "def_rtg": round(100 * allowed / possessions, 2), "net_rtg": round(100 * (points - allowed) / possessions, 2),
+        "reb_pg": own["reb"], "paint_pts_pg": own["paint_pts"]}
+    assert {c: float(season[c]) for c in ("tov_rate", "opp_tov_rate", "oreb_rate", "opp_efg_pct", "ts_pct")} == {
+        "tov_rate": round(own["tov"] / possessions, 4), "opp_tov_rate": round(other["tov"] / possessions, 4),
+        "oreb_rate": round(own["oreb"] / (own["oreb"] + other["dreb"]), 4),
+        "opp_efg_pct": round((other["fgm"] + 0.5 * other["fg3m"]) / other["fga"], 4),
+        "ts_pct": round(points / (2 * (own["fga"] + 0.44 * own["fta"])), 4)}
 
 
 def test_form_splits(config):
@@ -371,7 +422,12 @@ def test_history_of_a_traded_player(star, config):
     assert found[0] == {
         "season": "2027", "player_id": "7000", "player": "AJ Star", "split": "ALL", "now_games": "3", "now_min": "90",
         "now_pts": "107", "now_reb": "24", "now_ast": "13", "now_fg3m": "3", "now_stl": "1", "now_blk": "2", "now_tov": "5",
-        **{f"past{n}_{c}": "0" for n in (3, 5, 9) for c in "games min pts reb ast fg3m stl blk tov".split()}}
+        "now_oreb": "7", "now_pf": "5", "now_fgm": "31", "now_fga": "55", "now_fg3a": "10", "now_ftm": "42", "now_fta": "46",
+        "now_dd": "2", "now_td": "1",                                     # 42-10-10 and 33-10
+        **{f"past{n}_{c}": "0" for n in (3, 5, 9)
+           for c in "games min pts reb ast fg3m stl blk tov oreb pf fgm fga fg3a ftm fta dd td".split()}}
+    assert [(r["split"], r["now_dd"], r["now_td"], r["now_fga"]) for r in found[1:]] == [
+        ("HOME", "2", "1", "40"), ("AWAY", "0", "0", "15"), ("T3", "1", "1", "20"), ("T4", "0", "0", "15"), ("T5", "1", "0", "20")]
 
 
 def test_history_counts_every_season_type_and_neutral_games_in_neither_place(config):

@@ -513,8 +513,33 @@ def test_team_games(book):
     assert rows[5] == {
         "season": 2025, "season_type": "REG", "game_id": "3", "game_date": "2024-12-02",
         "team_id": 2, "team": "T2", "home_away": "HOME", "opponent_id": 1, "opponent": "T1",
-        "team_score": 80, "opponent_score": 100}
+        "team_score": 80, "opponent_score": 100, "minutes": 48, "reb": 40, "ast": 0, "fg3m": 0,
+        "stl": 0, "blk": 0, "tov": 12, "oreb": 10, "dreb": 30, "fgm": 40, "fga": 80, "fg3a": 0,
+        "ftm": 0, "fta": 25, "paint_pts": 40, "fastbreak_pts": 8, "pts_off_tov": 10}
     assert [(r["season_type"], r["home_away"]) for r in rows[6:8]] == [("CUP", "NEUTRAL")] * 2
+
+
+def test_team_games_statistics(changed):
+    """Overtime and missing team rows as in every table; blank without the statistics of both."""
+    for gid in ("90", "91"):  # one team only
+        changed("team_box", {}, [team(gid, 1, 90)])
+    changed("nba_schedule", {}, [game("90", "2025-01-10", 1, 2, (90, 80)),
+                                 game("91", "2025-01-11", 3, 1, (80, 90), periods=6)])
+    totals = {"offensive_rebounds": 3, "defensive_rebounds": 5, "assists": 7, "turnovers": 2}
+    rows = changed("player_box", totals, game_id=4, athlete_id=40).team_games()
+
+    def shown(gid, tid, *columns):
+        return tuple(pick(rows, game_id=gid, team_id=tid)[c] for c in columns)
+    assert [shown(gid, 1, "minutes")[0] for gid in ("1", "2", "3", "4")] == [48, 53, 48, 48]
+    assert shown("6", 2, "minutes", "fgm", "fga", "paint_pts") == (48, 4, 4, None)  # its players'
+    extras = ("paint_pts", "fastbreak_pts", "pts_off_tov")
+    assert shown("2", 1, *extras) == (40, 8, None) and shown("2", 3, *extras) == (None, 8, 10)
+    assert shown("4", 1, "fgm", "reb", "oreb", "dreb", "ast", "tov", *extras) == (
+        2, 8, 3, 5, 7, 2, None, None, None)
+    assert shown("4", 2, "fgm", "reb") == (0, 0)
+    for gid, tid in (("90", 1), ("90", 2), ("91", 1), ("91", 3)):
+        assert set(shown(gid, tid, *sm.TEAM_GAME_COLS[11:])) == {None}
+    assert shown("91", 1, "team_score", "opponent_score") == (90, 80)
 
 
 def test_team_games_order_and_games_without_statistics(changed):
@@ -728,7 +753,8 @@ def test_agreement_gives_no_messages(published):
     *(("defense_by_position", c, "99") for c in sm.DEFENSE_EXTRA),
     *(("team_games", c, v) for c, v in [
         ("season_type", "POST"), ("game_date", "2024-11-30"), ("team", "T9"), ("team_score", "101"),
-        ("home_away", "AWAY"), ("opponent_id", "3"), ("opponent", ""), ("opponent_score", "")]),
+        ("home_away", "AWAY"), ("opponent_id", "3"), ("opponent", ""), ("opponent_score", ""),
+        *((c, v) for c in sm.TEAM_GAME_COLS[11:] for v in ("99", ""))]),
     ("upcoming_games", "tipoff_et", "25:00"),
     *(("player_games/player_games_2025", c, v) for c, v in [
         ("season", "2024"), ("season_type", "CUP"), ("game_date", "2024-11-30"), ("game_no", "2"),
@@ -939,9 +965,10 @@ def past(tmp_path):
     for season in SEASONS:
         write(tmp_path / "player_games" / f"player_games_{season}.csv",
               [{"player_id": pid, "home_away": site, "opponent_id": opponent, "min": 30, "pts": pts,
-                "reb": 0, "ast": 1, "fg3m": 0, "stl": 0, "blk": 2, "tov": 0}
+                "reb": 10, "ast": 11 if site == "HOME" else 9, "fg3m": 0, "stl": 0, "blk": 2,
+                "tov": 0, "oreb": 4, "pf": 5, "fgm": 6, "fga": 7, "fg3a": 8, "ftm": 0, "fta": 9}
                for year, pid, site, opponent, pts in HISTORY_LINES if year == season],
-              ["player_id", "home_away", "opponent_id", *sm.HISTORY_STATS[1:]])
+              ["player_id", "home_away", "opponent_id", *sm.HISTORY_STATS[1:-2]])
     write(tmp_path / "teams.csv", [{"team_id": t, "team": n} for t, n in
                                    [(1, "NY"), (2, "BOS"), (3, "ATL")]])
     write(tmp_path / "fantasy_players.csv", [{"player_id": p, "player": n} for p, n in
@@ -966,6 +993,12 @@ def test_history(past):
     assert parts("BOS", "pts") == [25, 300, 3300, 13300]  # wherever played
     assert parts("NY", "games") == [1, 0, 0, 0]
     assert parts("BOS", "min") == [60, 60, 120, 150] and parts("BOS", "blk") == [4, 4, 8, 10]
+    assert [parts("NY", c)[0] for c in "oreb pf fgm fga fg3a ftm fta".split()] == [4, 5, 6, 7, 8, 0, 9]
+    assert parts("BOS", "fga") == [14, 14, 28, 35]
+    # 10 rebounds in every game, 11 assists at home, and 5 and 7 points in the games of this
+    # season that are not at home.
+    assert parts("ALL", "dd") == [1, 2, 4, 6] and parts("ALL", "td") == [1, 0, 0, 1]
+    assert parts("AWAY", "dd") == [0, 2, 4, 5] and parts("HOME", "td") == [1, 0, 0, 1]
 
 
 def test_a_game_ten_seasons_ago_does_not_count(past):
@@ -982,7 +1015,7 @@ def test_right_history_gives_no_messages(past):
 
 
 @pytest.mark.parametrize("column", sm.HISTORY_COLS)
-@pytest.mark.parametrize("value", ["", "1"])
+@pytest.mark.parametrize("value", ["", "3"])
 def test_every_wrong_or_blank_history_cell_is_found(past, column, value):
     edit(past / "player_history.csv", lambda rows: rows[4].update({column: value}))
     messages = sm.verify_history(past, SEASONS)
@@ -1009,7 +1042,7 @@ def test_wrong_history_rows_are_found(past, change, message):
 
 @pytest.mark.parametrize("old, new, message", [
     ("past5_reb", "past5_rebounds", "columns missing: past5_reb"),
-    ("past9_tov", "past9_tov,past9_pf", "does not know: ['past9_pf']"),
+    ("past9_tov", "past9_tov,past9_dreb", "does not know: ['past9_dreb']"),
     ("past3_pts", "now_pts", "a column name appears twice"),
     ("ALL,3,", "ALL,,3,", "more cells than the header"),
 ])

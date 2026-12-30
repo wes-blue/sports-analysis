@@ -83,7 +83,9 @@ GAME_COLS = [
 ]
 TEAM_GAME_COLS = (
     "season season_type game_id game_date team_id team home_away "
-    "opponent_id opponent team_score opponent_score"
+    "opponent_id opponent team_score opponent_score "
+    "minutes reb ast fg3m stl blk tov oreb dreb fgm fga fg3a ftm fta "
+    "paint_pts fastbreak_pts pts_off_tov"
 ).split()
 SCHEDULE_COLS = (
     "season season_type game_id game_date tipoff_et neutral_site "
@@ -95,7 +97,7 @@ FANTASY_COLS = [
     *"games last_game_date missed last_season_games".split(), *("mix_" + c for c in MIX_STATS),
 ]
 HISTORY_PARTS = {"now": (0, 0), "past3": (1, 3), "past5": (1, 5), "past9": (1, 9)}  # seasons ago
-HISTORY_STATS = "games min pts reb ast fg3m stl blk tov".split()
+HISTORY_STATS = "games min pts reb ast fg3m stl blk tov oreb pf fgm fga fg3a ftm fta dd td".split()
 HISTORY_COLS = ["season", "player_id", "player", "split",
                 *(f"{part}_{c}" for part in HISTORY_PARTS for c in HISTORY_STATS)]
 KEYS = {
@@ -664,13 +666,18 @@ class Season:
         return out
 
     def team_games(self) -> list[dict]:
+        """A team's own totals are blank in a game that lacks the statistics of either team."""
+        plain = ", ".join(f"o_{c} AS {c}" for c in BOX)
         return [{"season": self.season, "season_type": t["kind"], "game_id": t["gid"],
                  "game_date": t["date"], "team_id": t["team"], "team": self.teams[t["team"]],
                  "home_away": t["site"] or "NEUTRAL", "opponent_id": t["opp"],
                  "opponent": self.teams[t["opp"]], "team_score": t["pts"],
-                 "opponent_score": t["opp_pts"]}
-                for t in self.db.execute(
-                    "SELECT * FROM tg ORDER BY date, CAST(gid AS INTEGER), team")]
+                 "opponent_score": t["opp_pts"], **{c: t[c] for c in TEAM_GAME_COLS[11:]}}
+                for t in self.db.execute(f"""
+                    SELECT *, CASE box WHEN 1 THEN mins END AS minutes, o_oreb + o_dreb AS reb,
+                           {plain}, o_paint AS paint_pts, o_fastbreak AS fastbreak_pts,
+                           o_offtov AS pts_off_tov
+                    FROM tb ORDER BY date, CAST(gid AS INTEGER), team""")]
 
     def _team_state(self, team: int) -> dict:
         """Regular-season record and last-10 form; form is blank before the first game."""
@@ -777,13 +784,18 @@ def history(data_dir: Path, seasons: list[int]) -> list[dict]:
     db.execute("CREATE TABLE teams (id INTEGER PRIMARY KEY, team)")
     db.executemany("INSERT INTO teams VALUES (?,?)",
                    read_columns(data_dir / "teams.csv", ["team_id", "team"]))
-    db.execute(f"CREATE TABLE lines (ago, site, pid, opp, {', '.join(HISTORY_STATS)})")
-    columns = ["home_away", "player_id", "opponent_id", *HISTORY_STATS[1:]]
+    given = HISTORY_STATS[1:-2]  # double-doubles and triple-doubles are counted here
+    db.execute(f"CREATE TABLE listed (ago, site, pid, opp, {', '.join(given)})")
+    columns = ["home_away", "player_id", "opponent_id", *given]
     for season in seasons:
         path = data_dir / "player_games" / f"player_games_{season}.csv"
         lines = ((site, *map(int, numbers)) for site, *numbers in read_columns(path, columns))
-        db.executemany(f"INSERT INTO lines VALUES (?,?,?,?,1{',?' * len(HISTORY_STATS[1:])})",
+        db.executemany(f"INSERT INTO listed VALUES (?,?,?,?{',?' * len(given)})",
                        ((current - season, *line) for line in lines if line[1] in names))
+    db.execute("""
+        CREATE TABLE lines AS SELECT *, 1 AS games, tens >= 2 AS dd, tens >= 3 AS td FROM (
+            SELECT *, (pts > 9) + (reb > 9) + (ast > 9) + (stl > 9) + (blk > 9) AS tens
+            FROM listed)""")
     sums = ", ".join(f"SUM({c} * (ago BETWEEN {first} AND {last})) AS {part}_{c}"
                      for part, (first, last) in HISTORY_PARTS.items() for c in HISTORY_STATS)
     rows = db.execute(f"""

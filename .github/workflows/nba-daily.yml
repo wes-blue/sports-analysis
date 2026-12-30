@@ -7,12 +7,12 @@
 name: nba-daily
 
 on:
-  # UTC: 4:17 am, 8:17 am and 1:17 pm US Eastern, an hour later in summer time. The source publishes about
-  # 12:30 UTC. GitHub often starts hours late, so the first start is early; normally only one finds new files.
+  # UTC: every hour from 7:47 to 11:47 am and at 4:47 pm US Eastern, an hour later in summer time. The source
+  # publishes about 12:30 UTC. GitHub delays or skips many starts, so there are six; normally one or two find new files.
   schedule:
-    - cron: "17 9,13,18 * 1-6,10-12 *"   # October to June: every day
-    - cron: "17 9,13,18 * 7 1,3,5"       # July: Monday, Wednesday and Friday
-    - cron: "17 9,13,18 * 8,9 0"         # August and September: Sunday
+    - cron: "47 12-16,21 * 1-6,10-12 *"  # October to June: every day
+    - cron: "47 12-16,21 * 7 1,3,5"      # July: Monday, Wednesday and Friday
+    - cron: "47 12-16,21 * 8,9 0"        # August and September: Sunday
   push:                                  # a change of the scoring, the lists or the program
     branches: [main]
     paths:

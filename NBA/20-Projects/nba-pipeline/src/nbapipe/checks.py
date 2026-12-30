@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 
-from .settings import GAME_STATS, HISTORY_PARTS, HISTORY_STATS, SPLITS
+from .settings import GAME_STATS, HISTORY_PARTS, HISTORY_STATS, SPLITS, TEAM_GAME_STATS, TEAM_STATS
 
 NAMES = ("Sources", "No duplicates", "One game a day", "No missing games", "Points add up",
          "Values in range", "No shrinking", "Second method")
@@ -98,7 +98,7 @@ def _check_numbers(checks: Checks, table: str, cols: list[str], rows: list[list[
             low, high = 0.0, 400.0
         elif c in ("games", "box_games", "wins", "losses", "starts", "minutes", "dd", "td"):
             low, high = 0.0, 1e6
-        elif c in GAME_STATS:
+        elif c in GAME_STATS or c in TEAM_GAME_STATS:
             low, high = -400.0, 400.0       # a source error in a single game is published with an alert (clean.py)
         elif c.startswith(("now_", "past")):
             low, high = -400.0, 1e5         # against one opponent, a total can be a single game
@@ -180,7 +180,7 @@ def _check_games(checks: Checks, columns, tables) -> None:
 
 
 def _check_team_games(checks: Checks, columns, tables) -> None:
-    """Both teams of a game tell the same story, and every team's games and wins are those of team_seasons."""
+    """Both teams of a game tell the same story, and the games of a team add up to its row of team_seasons."""
     rows = [dict(zip(columns["team_games"], r)) for r in tables["team_games"]]
     if rows != sorted(rows, key=lambda r: (r["game_date"], int(r["game_id"]), int(r["team_id"]))):
         checks.fail("Values in range", "team_games is not in order of date, game and team")
@@ -189,41 +189,98 @@ def _check_team_games(checks: Checks, columns, tables) -> None:
     swapped |= {b: a for a, b in swapped.items()}
     sides = {"HOME": "AWAY", "AWAY": "HOME", "NEUTRAL": "NEUTRAL"}
     games: dict[str, list[dict[str, str]]] = {}
-    found: dict[tuple, list[int]] = {}
     for r in rows:
         games.setdefault(r["game_id"], []).append(r)
-        total = found.setdefault((r["season"], r["season_type"], r["team_id"]), [0, 0])
-        total[0] += 1
-        total[1] += int(r["team_score"]) > int(r["opponent_score"])
+        if not _possible_totals(r):
+            checks.fail("Values in range", f"team_games: impossible totals for {r['team']} in game {r['game_id']}")
+    groups: dict[tuple, list[tuple[dict, dict]]] = {}          # the rows of a team, each with the opponent's
     for gid, two in games.items():
-        mirrored = {c: two[-1][swapped.get(c, c)] for c in two[-1]}
-        mirrored["home_away"] = sides.get(mirrored["home_away"], "?")
-        if len(two) != 2 or two[0] != mirrored:
+        same = [c for c in two[-1] if c not in TEAM_GAME_STATS or c == "minutes"]        # the other totals are a team's own
+        mirrored = {c: two[-1][swapped.get(c, c)] for c in same} | {"home_away": sides.get(two[-1]["home_away"], "?")}
+        if len(two) != 2 or {c: two[0][c] for c in same} != mirrored:
             checks.fail("Values in range", f"team_games: the rows of game {gid} are not two that mirror each other")
+        for own, opponent in zip(two, two[::-1]):
+            for team in (own["team_id"], "0"):
+                groups.setdefault((own["season"], own["season_type"], team), []).append((own, opponent))
 
     cols = columns["team_seasons"]
-    at = [cols.index(c) for c in ("season", "season_type", "team_id", "games", "wins")]
-    seasons = {tuple(r[i] for i in at[:3]): [int(r[i]) for i in at[3:]]
-               for r in tables["team_seasons"] if r[at[2]] != "0"}
-    for k in sorted(k for k in seasons.keys() | found.keys() if seasons.get(k) != found.get(k))[:5]:
-        checks.fail("Values in range", f"team_games do not add up to team_seasons for {' '.join(k)}")
+    at = [cols.index(c) for c in ("season", "season_type", "team_id")]
+    seasons = {tuple(r[i] for i in at): dict(zip(cols, r)) for r in tables["team_seasons"]}
+    wrong = {}
+    for k in sorted(seasons.keys() | groups.keys()):
+        expected, published = _season_of(groups.get(k, [])), seasons.get(k, {})
+        wrong[k] = [c for c in TEAM_STATS if not _same(c, published.get(c, "missing"), expected[c])]
+    for k in [k for k, names in wrong.items() if names][:5]:
+        checks.fail("Values in range", f"team_games do not add up to team_seasons for {' '.join(k)}: {', '.join(wrong[k][:5])}")
+
+
+def _possible_totals(r: dict[str, str]) -> bool:
+    """A row of team_games has all of its totals or none. Only points in the paint and the like may be blank alone."""
+    *box, paint, fastbreak, off_turnovers = [r[c] for c in TEAM_GAME_STATS]
+    extras = [int(v) for v in (paint, fastbreak, off_turnovers) if v]
+    if "" in box:
+        return not any(box) and not extras
+    minutes = int(r["minutes"])
+    return (minutes >= 48 and (minutes - 48) % 5 == 0 and int(r["reb"]) == int(r["oreb"]) + int(r["dreb"])
+            and all(0 <= v <= int(r["team_score"]) for v in extras))
+
+
+def _season_of(games: list[tuple[dict[str, str], dict[str, str]]]) -> dict[str, float | None]:
+    """The statistics of team_seasons, calculated again from rows of team_games and the opponents' rows."""
+    box = [pair for pair in games if pair[0]["minutes"]]
+    n = len(box)
+    wins = sum(int(own["team_score"]) > int(own["opponent_score"]) for own, _ in games)
+
+    def share(top: float, bottom: float, times: float = 1) -> float | None:
+        return times * top / bottom if bottom else None
+
+    def add_up(side: int) -> dict[str, float]:
+        return {c: sum(int(pair[side][c] or 0) for pair in box) for c in ("team_score", *TEAM_GAME_STATS)}
+
+    total, other = add_up(0), add_up(1)
+    possessions = sum(t["fga"] - t["oreb"] + t["tov"] + 0.44 * t["fta"] for t in (total, other)) / 2
+    scored, allowed = total["team_score"], other["team_score"]
+    result = {
+        "games": len(games), "wins": wins, "losses": len(games) - wins, "box_games": n,
+        "pts_pg": share(scored, n), "opp_pts_pg": share(allowed, n), "margin_pg": share(scored - allowed, n),
+        "pace": share(possessions, total["minutes"], 48), "off_rtg": share(scored, possessions, 100),
+        "def_rtg": share(allowed, possessions, 100), "net_rtg": share(scored - allowed, possessions, 100)}
+    for prefix, side, t, o in (("", 0, total, other), ("opp_", 1, other, total)):
+        result |= {f"{prefix}{c}_pg": share(t[c], n) for c in ("reb", "oreb", "ast", "stl", "blk", "tov", "fg3m", "fg3a", "fta")}
+        result |= {f"{prefix}{c}_pg": share(t[c], sum(pair[side][c] != "" for pair in box))
+                   for c in ("paint_pts", "fastbreak_pts", "pts_off_tov")}
+        result |= {f"{prefix}{c}": v for c, v in {
+            "fg_pct": share(t["fgm"], t["fga"]), "fg3_pct": share(t["fg3m"], t["fg3a"]), "ft_pct": share(t["ftm"], t["fta"]),
+            "efg_pct": share(t["fgm"] + 0.5 * t["fg3m"], t["fga"]),
+            "ts_pct": share(t["team_score"], 2 * (t["fga"] + 0.44 * t["fta"])), "tov_rate": share(t["tov"], possessions),
+            "oreb_rate": share(t["oreb"], t["oreb"] + o["dreb"]), "ft_rate": share(t["ftm"], t["fga"])}.items()}
+    return result
+
+
+def _same(column: str, published: str, expected: float | None) -> bool:
+    """A published figure is the expected one, rounded."""
+    if expected is None or published in ("", "missing"):
+        return expected is None and published == ""
+    return abs(float(published) - expected) <= (0.5e-4 if column.endswith(("_pct", "_rate")) else 0.5e-2) + 1e-9
 
 
 def _check_history(checks: Checks, columns, tables) -> None:
     """The totals of every player of fantasy_players are those of the player's single games."""
     cols = columns["player_games"]
     season, pid, where, opponent = (cols.index(c) for c in ("season", "player_id", "home_away", "opponent_id"))
-    stats = [cols.index(c) for c in HISTORY_STATS]
+    tens = [cols.index(c) for c in ("pts", "reb", "ast", "stl", "blk")]
+    stats = [cols.index(c) for c in HISTORY_STATS if c not in ("dd", "td")]
     cols = columns["fantasy_players"]
     now = {r[cols.index("player_id")]: int(r[cols.index("season")]) for r in tables["fantasy_players"]}
     abbr = {team_id: team for team_id, team, _ in tables["teams"]}
-    width = 1 + len(stats)
+    width = 1 + len(HISTORY_STATS)
     expected: dict[tuple, list[int]] = {}
     for r in tables["player_games"]:
         if r[pid] not in now:
             continue
         ago = now[r[pid]] - int(r[season])
-        line = [1, *(int(r[i]) for i in stats)]
+        over = sum(int(r[i]) >= 10 for i in tens)
+        line = [1, *(int(r[i]) for i in stats), int(over > 1), int(over > 2)]
         for split in ("ALL", r[where], abbr.get(r[opponent], "?")):
             total = expected.setdefault((r[pid], split), [0] * width * len(HISTORY_PARTS))
             for part, (first, last) in enumerate(HISTORY_PARTS.values()):
