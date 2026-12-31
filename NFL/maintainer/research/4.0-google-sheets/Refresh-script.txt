@@ -2,12 +2,13 @@
  * NFL Analysis for Google Sheets: loads the data from GitHub and scores it with the rules on the tab My Scoring.
  *
  * To set it up once: Extensions > Apps Script, replace everything there with this text, save, and load the spreadsheet again.
- * Then use the menu NFL > Refresh data. The script reads three public files and writes only to this spreadsheet.
+ * Then use the menu NFL > Refresh data. The script reads public files and writes only to this spreadsheet.
  * NFL > Show progress tells which step is running. A refresh that takes more than one run goes on by itself.
  *
  * @OnlyCurrentDoc
  */
-var BASE = 'https://raw.githubusercontent.com/wes-blue/sports-analysis/agents/pensive-noether-dxfoz6/NFL/04-data/workbook/';
+var BASE = 'https://raw.githubusercontent.com/wes-blue/sports-analysis/main/NFL/04-data/';                                     // the files that the main project publishes
+var SCHEDULE = 'https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv';
 var RULES_SHEET = 'My Scoring', RULES_TABLE = 'B12:P114', RULES_CHOICE = 'B4';
 var INFO = 'Sheet info';
 var SPARE = 3000;                                            // empty rows added when a sheet has become too short
@@ -269,10 +270,11 @@ function upcoming(schedule) {
 }
 
 /** Every loaded table: its rows in the order of COLUMNS. */
-function buildTables(gamesText, scheduleText, aboutText, rules) {
-  var scored = gamesScored(readCsv(gamesText), rules), schedule = records(readCsv(scheduleText)), tables = {
+function buildTables(games, scheduled, about, rules) {
+  var rowsOf = function (x) { return typeof x === 'string' ? readCsv(x) : x; };
+  var scored = gamesScored(rowsOf(games), rules), schedule = records(rowsOf(scheduled)), tables = {
     PlayerGames: playerGames(scored), PlayerSeasons: playerSeasons(scored), TeamGames: teamGames(scored, schedule), DefenseRanks: defenseRanks(scored),
-    Upcoming: upcoming(schedule), About: records(readCsv(aboutText)) };
+    Upcoming: upcoming(schedule), About: records(rowsOf(about)) };
   Object.keys(tables).forEach(function (t) {
     tables[t] = tables[t].map(function (r) { return COLUMNS[t].map(function (c) { return r[c] === null || r[c] === undefined ? '' : r[c]; }); });
   });
@@ -289,6 +291,86 @@ function readRules(choice, rows) {
     if (typeof points !== 'number' || points < -100 || points > 100) throw new Error('My Scoring: the rule "' + r[at('Points for each ...')] + '" needs a number from -100 to 100. Correct it, then refresh again.');
     return { statistic: r[at('statistic')], low: bound(r[at('from')]), high: bound(r[at('to')]), counts_for: r[at('counts_for')], check_no: r[at('check_no')], points: points };
   });
+}
+
+// ---------------------------------------------------------------- from the published season files: the same steps as workbook_data.py
+var CODES = { OAK: 'LV', SD: 'LAC', STL: 'LA' }, ROUNDS = ['REG', 'WC', 'DIV', 'CON', 'SB'];
+var GROUPS = ['QB', 'RB', 'WR', 'TE', 'DST'];                 // no individual defenders; kickers are found by their position
+
+function digits(moment) { return String(moment).replace(/\D/g, ''); }
+
+/** The statistics that the tables and the rules need. */
+function statisticsFor(rules) {
+  return rules.map(function (r) { return r.statistic; }).concat(TOTALS, MEASURES.slice(1), ['dst_points_allowed', 'dst_yards_allowed'])
+    .filter(function (m, i, all) { return all.indexOf(m) === i; });
+}
+
+/** The schedule from `first` on, one text row for every game: season, week, ... roof. */
+function scheduleRows(text, first) {
+  var rows = readCsv(text), at = {}, number = function (x) { x = x.trim(); return x === '' || isNaN(Number(x)) ? '' : String(Number(x)); };
+  rows[0].forEach(function (n, i) { at[n] = i; });
+  var team = function (x) { x = x.trim(); return CODES[x] || x; };
+  return rows.slice(1).filter(function (g) { return number(g[at.season]) !== '' && number(g[at.week]) !== '' && Number(g[at.season]) >= first && ROUNDS.indexOf(g[at.game_type]) >= 0; })
+    .map(function (g) {
+      var a = number(g[at.away_score]), h = number(g[at.home_score]), line = number(g[at.spread_line]);
+      if (a === '' || h === '') a = h = '';
+      return [number(g[at.season]), number(g[at.week]), g[at.game_type] === 'REG' ? 'REG' : 'POST', g[at.game_type], g[at.gameday].trim(), g[at.gametime].trim(),
+        team(g[at.away_team]), team(g[at.home_team]), g[at.location].trim() === 'Neutral' ? '1' : '0', a, h, number(g[at.away_rest]), number(g[at.home_rest]),
+        line, line === '' ? '' : String(0 - Number(line)), number(g[at.total_line]), g[at.roof].trim()];
+    }).sort(function (x, y) { return x[0] - y[0] || x[1] - y[1] || compare(x[4], y[4]) || compare(x[5], y[5]) || compare(x[6], y[6]) || compare(x[7], y[7]); });
+}
+
+/** The kept rows of one season, newest week first: season, week, season_type, player_id, player, position, team, opponent, statistics ..., points. */
+function seasonRows(playersText, scoredText, statistics) {
+  var players = readCsv(playersText), scores = readCsv(scoredText), head = players[0], scoreHead = scores[0], keys = ['season', 'week', 'season_type', 'player_id'];
+  var place = function (names, list) { return list.map(function (n) { var i = names.indexOf(n); if (i < 0) throw new Error('The data files have no column ' + n); return i; }); };
+  var who = place(head, keys.concat(['player_display_name', 'position', 'team', 'opponent_team'])), what = place(head, statistics);
+  var group = place(head, ['position_group'])[0], key = place(scoreHead, keys), points = place(scoreHead, ['FF_ESPN_League'])[0], out = [];
+  if (players.length !== scores.length) throw new Error('GitHub is still delivering the new files, try again');
+  for (var i = 1; i < players.length; i++) {
+    var p = players[i], q = scores[i], position = p[who[5]];
+    for (var k = 0; k < 4; k++) if (p[who[k]] !== q[key[k]]) throw new Error('GitHub is still delivering the new files, try again');
+    if (GROUPS.indexOf(p[group]) < 0 && position !== 'K') continue;
+    var row = [];
+    for (k = 0; k < who.length; k++) row.push(p[who[k]]);
+    for (k = 0; k < what.length; k++) row.push(p[what[k]] || (position === 'DST' && statistics[k].indexOf('_allowed') >= 0 ? '-1' : '0'));
+    row.push(q[points]);
+    out.push(row);
+  }
+  return out.sort(function (x, y) { return y[1] - x[1]; });
+}
+
+/** The three tables that buildTables reads. `rows`: all seasons, newest first. The two numbers tell from which files they were made. */
+function threeFiles(rows, schedule, statistics, playersBuilt, gamesBuilt) {
+  var where = {}, last = ['0', '0', ''];
+  schedule.forEach(function (g) {
+    where[g[0] + '|' + g[1] + '|' + g[6]] = [g[7], g[8] === '1' ? 'Neutral' : 'Away', g[4]];
+    where[g[0] + '|' + g[1] + '|' + g[7]] = [g[6], g[8] === '1' ? 'Neutral' : 'Home', g[4]];
+  });
+  rows.forEach(function (r) {
+    var game = where[r[0] + '|' + r[1] + '|' + r[6]];
+    if (!game || game[0] !== r[7]) throw new Error('The schedule has no game ' + r[6] + ' against ' + r[7] + ' in ' + r[0] + ' week ' + r[1]);
+    if ((r[0] - last[0] || r[1] - last[1] || compare(game[2], last[2])) > 0) last = [r[0], r[1], game[2]];
+  });
+  var newest = playersBuilt > gamesBuilt ? playersBuilt : gamesBuilt, moment = newest.replace(/(....)(..)(..)(..)(..)(..)/, '$1-$2-$3T$4:$5:$6Z');
+  return {
+    games: [['season', 'week', 'season_type', 'player_id', 'player', 'position', 'team', 'opponent', 'venue'].concat(statistics, ['published_points', 'data_season', 'built_no'])].concat(
+      rows.map(function (r) { return r.slice(0, 8).concat([where[r[0] + '|' + r[1] + '|' + r[6]][1]], r.slice(8), [last[0], playersBuilt]); })),
+    schedule: [['season', 'week', 'season_type', 'game_type', 'gameday', 'gametime', 'away', 'home', 'neutral', 'away_score', 'home_score', 'away_rest', 'home_rest', 'away_spread',
+      'home_spread', 'total_line', 'roof', 'last_day_no', 'built_no']].concat(schedule.map(function (g) { return g.concat([digits(last[2]), gamesBuilt]); })),
+    about: [['data_season', 'data_week', 'last_gameday', 'built_utc', 'player_rows', 'game_rows', 'player_built_no', 'games_built_no'],
+      [last[0], last[1], last[2], moment, String(rows.length), String(schedule.length), playersBuilt, gamesBuilt]]
+  };
+}
+
+/** A short mark of a text or of rows: another content has another mark. */
+function markOf(rows) {
+  var a = 5381, b = 52711, n = 0, add = function (text) {
+    for (var i = 0; i < text.length; i++) { var c = text.charCodeAt(i); a = Math.imul(a, 33) ^ c; b = Math.imul(b, 31) + c | 0; }
+    n += text.length;
+  };
+  if (typeof rows === 'string') add(rows); else rows.forEach(function (r) { add(r.join('\t') + '\n'); });
+  return [n, a >>> 0, b >>> 0].join('-');
 }
 
 // ---------------------------------------------------------------- Google Sheets
@@ -313,16 +395,39 @@ function followGitHub() {
   if (saved && saved.state === 'paused' && now - saved.start < 30 * MINUTE) return;                    // a refresh is under way
   if (saved && saved.state === 'running' && now - saved.start < 30 * MINUTE) return;
   if (saved && saved.state === 'stopped' && now - saved.start < 360 * MINUTE) return;                  // it failed: not again at once
-  var line;
-  try { line = lastLine(UrlFetchApp.fetchAll([BASE + 'about.csv?t=' + now])[0].getContentText('UTF-8')); } catch (e) { return; }    // no answer: again in 15 minutes
-  PropertiesService.getDocumentProperties().setProperty('NFL look', String(now));
-  var marks = SpreadsheetApp.getActive().getSheetByName(INFO).getRange(2, 3, Object.keys(COLUMNS).length, 1).getValues();
-  if (marks.some(function (m) { return String(m[0]).indexOf(line + '|') !== 0; })) refresh(1);         // changed rules alone wait for a click
+  var published;
+  try { published = keyValues(fetchTexts(['status.csv?t=' + now])[0]).generated_utc; } catch (e) { return; }                      // no answer: again in 15 minutes
+  if (!published) return;
+  remembered('NFL look', now);
+  if ((remembered('NFL done') || {}).data !== published) refresh(1);                                   // changed rules alone wait for a click
+}
+
+/** The texts of files of the main project. */
+function fetchTexts(names) {
+  return UrlFetchApp.fetchAll(names.map(function (f) { return BASE + f; })).map(function (r) { return r.getContentText('UTF-8'); });
+}
+
+/** Reads something kept with this spreadsheet, or keeps it. */
+function remembered(name, value) {
+  var kept = PropertiesService.getDocumentProperties();
+  if (value !== undefined) kept.setProperty(name, JSON.stringify(value));
+  return JSON.parse(kept.getProperty(name) || 'null');
+}
+
+function keyValues(text) {
+  var o = {};
+  readCsv(text).forEach(function (r) { o[r[0]] = r[1]; });
+  return o;
+}
+
+/** Is this the file that the main project lists? GitHub can hand out an older copy for some minutes after a change. */
+function checkCopy(text, listed) {
+  var sum = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, Utilities.Charset.UTF_8).map(function (x) { return ((x + 256) % 256 + 256).toString(16).slice(1); }).join('');
+  if (sum !== listed) throw new Error('GitHub is still delivering the new files, try again');
 }
 
 function dailyRefresh() { followGitHub(); }                  // a clock set by an earlier version of this script
 
-function lastLine(text) { return text.trim().split('\n').pop().trim(); }
 
 /** Started by the clock, after a run that ended before everything was written. */
 function continueRefresh() {
@@ -374,13 +479,13 @@ function progressText(saved, running, now) {
 }
 
 function savedProgress() {
-  return JSON.parse(PropertiesService.getDocumentProperties().getProperty('NFL') || 'null');
+  return remembered('NFL');
 }
 
 function showProgress() {
   var lock = LockService.getDocumentLock(), free = lock.tryLock(500);
   if (free) lock.releaseLock();
-  var look = Number(PropertiesService.getDocumentProperties().getProperty('NFL look'));
+  var look = remembered('NFL look');
   SpreadsheetApp.getActive().toast(progressText(savedProgress(), !free, Date.now()) + (look ? ' GitHub was last checked ' + minutes(Date.now() - look) + ' ago.' : ''), 'NFL', -1);
 }
 
@@ -390,34 +495,45 @@ function refresh(run) {
   var say = function (text, state) { tell((run > 1 && !state ? 'Run ' + run + '. ' : '') + text, start, state, run); };
   try {
     if (run > RUNS) { stopClock('continueRefresh'); say('The refresh stopped: it was not finished after ' + RUNS + ' runs.', 'stopped'); return; }
-    say('Step 1 of 8: loading the data from GitHub.');
-    var stamp = '?t=' + Math.floor(Date.now() / 600000);                                               // a new address every ten minutes
+    say('Step 1 of 8: looking for new data on GitHub.');
     var sheet = book.getSheetByName(RULES_SHEET), rules = readRules(sheet.getRange(RULES_CHOICE).getValue(), sheet.getRange(RULES_TABLE).getValues());
-    var about = UrlFetchApp.fetchAll([BASE + 'about.csv' + stamp])[0].getContentText('UTF-8');
-    // Column C of the sheet INFO: from which data and rules a table was written. A table that is up to date is not written again,
-    // so the next run goes on where the last one ended.
-    var made = lastLine(about) + '|' + rulesId(rules.filter(function (r) { return r.points !== 0; }));
-    var info = book.getSheetByName(INFO), known = info.getRange(2, 1, Object.keys(COLUMNS).length, 3).getValues();
-    var open = known.map(function (line, i) { return i; }).filter(function (i) { return String(known[i][2]) !== made; });
-    if (!open.length) {
+    var texts = fetchTexts(['status.csv?t=' + start, 'manifest.csv?t=' + start]), status = keyValues(texts[0]), list = {}, listed = readCsv(texts[1]);
+    listed.slice(1).forEach(function (r) { list[r[0]] = { sum: r[listed[0].indexOf('sha256')], time: r[listed[0].indexOf('written_utc')] }; });
+    if (!list['status.csv'] || list['status.csv'].time !== status.generated_utc) throw new Error('GitHub is still delivering the new files, try again');
+    var schedule = scheduleRows(UrlFetchApp.fetchAll([SCHEDULE])[0].getContentText('UTF-8'), Number(status.window_start));
+    var key = { data: status.generated_utc, games: markOf(schedule), rules: rulesId(rules.filter(function (r) { return r.points !== 0; })) };
+    var info = book.getSheetByName(INFO), before = remembered('NFL done');
+    if (before && before.data === key.data && before.games === key.games && before.rules === key.rules) {
       finish(book);
-      say(run > 1 ? 'Done: all tables are up to date.' : 'Everything is up to date already: no new data and no changed rules.', 'done');
+      say('Everything is up to date already: no new data and no changed rules.', 'done');
       return;
     }
     nextRun(8 * MINUTE);                                     // in case Google stops this run
-    var files = UrlFetchApp.fetchAll(['player_games.csv.gz', 'games.csv'].map(function (f) { return BASE + f + stamp; }));
-    var games = Utilities.ungzip(files[0].getBlob().setContentType('application/x-gzip')).getDataAsString('UTF-8');
+    var plan = remembered('NFL schedule');                   // when this content of the schedule was first seen
+    if (!plan || plan.mark !== key.games) plan = remembered('NFL schedule', { mark: key.games, built: digits(new Date(start).toISOString()).slice(0, 14) });
+    var statistics = statisticsFor(rules), rows = [];
+    for (var season = Number(status.window_end); season >= Number(status.window_start); season--) {
+      say('Step 1 of 8: loading season ' + season + ' from GitHub.');
+      var names = ['player_week/player_week_' + season + '.csv', 'scored/scored_' + season + '.csv'], pair = fetchTexts(names.map(function (f) { return f + '?t=' + digits(key.data); }));
+      names.forEach(function (f, i) { if (list[f].time === key.data) checkCopy(pair[i], list[f].sum); });                       // the files that changed last
+      rows = rows.concat(seasonRows(pair[0], pair[1], statistics));
+    }
     say('Step 2 of 8: scoring all games with your rules.');
-    var tables = buildTables(games, files[1].getContentText('UTF-8'), about, rules);
+    var files = threeFiles(rows, schedule, statistics, digits(key.data), plan.built), tables = buildTables(files.games, files.schedule, files.about, rules);
+    // Column C of the sheet INFO: a mark of the rows in the table. A table with the same rows is not written again, so the next run
+    // goes on where the last one ended.
+    var known = info.getRange(2, 1, Object.keys(COLUMNS).length, 3).getValues(), marks = known.map(function (line) { return markOf(tables[line[0]]); });
+    var open = known.map(function (line, i) { return i; }).filter(function (i) { return String(known[i][2]) !== marks[i]; });
     info.getRange('C1:D1').setValues([['Written from', 'Last refresh']]);
     for (var n = 0; n < open.length; n++) {
-      if (!oneTable(book, info, open[n], known[open[n]], tables[known[open[n]][0]], made, start, say)) {
+      if (!oneTable(book, info, open[n], known[open[n]], tables[known[open[n]][0]], marks[open[n]], start, say)) {
         nextRun(1000);
         say(progressLine(open[n], known[open[n]][0]) + ' Google allows 6 minutes at a time, so the next run starts by itself in about a minute. You can close the spreadsheet.', 'paused');
         return;
       }
     }
     info.getRange('D2').setValue(new Date());
+    remembered('NFL done', key);
     finish(book);
     say('Done' + (run > 1 ? ' after ' + run + ' runs' : ' in ' + minutes(Date.now() - start)) + '. Google may need a little longer to recalculate the tabs.', 'done');
   } catch (e) {

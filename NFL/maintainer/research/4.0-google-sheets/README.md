@@ -29,3 +29,5 @@ In Google Sheets, 30,000 of 70,978 rows were written in one run of 6 minutes. Th
 ## Following GitHub (2026-12-31)
 
 The owner wants no old data between refreshes. The daily refresh is replaced by a look at `about.csv` every 15 minutes; the tables are loaded only when it changed. Limit: the test files are read from the work branch, which gets new data only when `main` is merged into it. It follows the pipeline without help only once `04-data/workbook/` is published on `main`.
+
+Later the same day the owner rejected reading from the work branch: "that is not sustainable". The script now reads the season files that `main` publishes and the public nflverse schedule, and does the steps of `workbook_data.py` itself; it checks the newest files against `manifest.csv`, because GitHub can hand out an old copy for some minutes. Nothing changes on `main`, and `04-data/workbook/` is not needed. The tables are identical to those made from `04-data/workbook/` (test in `tests/test_google_sheet.py`). The Excel test workbook still reads from the work branch.

@@ -222,7 +222,7 @@ def script(book: Book) -> str:
     """``google_sheet.gs`` with the addresses of this workbook."""
     address = lambda name: book.names[name].split("!")[1].replace("$", "")
     sheet, start, header, last, columns = book.tables["tblRules"]
-    fill = {"@@BASE@@": one_workbook.TEST_BASE, "@@RULES_SHEET@@": sheet, "@@RULES_TABLE@@": f"{col_letter(start)}{header}:{col_letter(start + len(columns) - 1)}{last}",
+    fill = {"@@BASE@@": one_workbook.MAIN_BASE.removesuffix("workbook/"), "@@RULES_SHEET@@": sheet, "@@RULES_TABLE@@": f"{col_letter(start)}{header}:{col_letter(start + len(columns) - 1)}{last}",
             "@@RULES_CHOICE@@": address("Rules_Choice").split(":")[0], "@@INFO@@": INFO}
     text = (Path(__file__).parent / "google_sheet.gs").read_text(encoding="utf-8")
     for k, v in fill.items():
