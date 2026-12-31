@@ -10,7 +10,8 @@ Checks ``--data-dir`` as it stands, without downloading anything and without wri
   published files and the fixtures;
 * G-CONFIG on the published config copies (``04-data/config/``), with the published
   dictionary as the list of known metrics;
-* the advisory G-ROWS, G-LONGTD and G-OVERLAP.
+* the advisory G-ROWS, G-LONGTD and G-OVERLAP;
+* WB-DATA: the workbook data files (``workbook_data.py``) against the season files.
 
 G-SHRINK and G-RESTATE compare a new build with the last publish, so they belong to
 ``run`` only. Exit codes: 0 pass (advisory warnings allowed), 4 a blocking check failed.
@@ -22,7 +23,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import gates
+from . import gates, workbook_data
 from .config import ConfigError, load_config
 from .publish import read_csv
 
@@ -67,6 +68,7 @@ def main(argv: list[str]) -> int:
         print(f"FAIL: cannot read the published data in {data_dir}: {exc}")
         return EXIT_FAIL
     results, _ = gates.evaluate(context, CHECK_GATES)
+    results.append(workbook_data.check_published(data_dir, context.config, context.seasons))
     for r in results:
         print(f"  {r.gate_id:<9} {r.result:<4} {r.detail}")
     failures = gates.blocking_failures(results)
