@@ -302,12 +302,27 @@ var RUNS = 15;                                               // so that a refres
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('NFL').addItem('Refresh data', 'refreshData').addItem('Show progress', 'showProgress').addSeparator()
-    .addItem('Refresh by itself every day: on', 'dailyOn').addItem('Refresh by itself every day: off', 'dailyOff').addToUi();
+    .addItem('Follow GitHub by itself: on', 'followOn').addItem('Follow GitHub by itself: off', 'followOff').addToUi();
 }
 
 function refreshData() { refresh(1); }
 
-function dailyRefresh() { refresh(1); }
+/** Started by the clock every 15 minutes: reads one small file and refreshes only when GitHub has newer data. */
+function followGitHub() {
+  var saved = savedProgress(), now = Date.now();
+  if (saved && saved.state === 'paused' && now - saved.start < 30 * MINUTE) return;                    // a refresh is under way
+  if (saved && saved.state === 'running' && now - saved.start < 30 * MINUTE) return;
+  if (saved && saved.state === 'stopped' && now - saved.start < 360 * MINUTE) return;                  // it failed: not again at once
+  var line;
+  try { line = lastLine(UrlFetchApp.fetchAll([BASE + 'about.csv?t=' + now])[0].getContentText('UTF-8')); } catch (e) { return; }    // no answer: again in 15 minutes
+  PropertiesService.getDocumentProperties().setProperty('NFL look', String(now));
+  var marks = SpreadsheetApp.getActive().getSheetByName(INFO).getRange(2, 3, Object.keys(COLUMNS).length, 1).getValues();
+  if (marks.some(function (m) { return String(m[0]).indexOf(line + '|') !== 0; })) refresh(1);         // changed rules alone wait for a click
+}
+
+function dailyRefresh() { followGitHub(); }                  // a clock set by an earlier version of this script
+
+function lastLine(text) { return text.trim().split('\n').pop().trim(); }
 
 /** Started by the clock, after a run that ended before everything was written. */
 function continueRefresh() {
@@ -315,14 +330,16 @@ function continueRefresh() {
   if (saved && (saved.state === 'running' || saved.state === 'paused')) refresh((saved.run || 1) + 1); else stopClock('continueRefresh');
 }
 
-function dailyOn() {
+function followOn() {
   stopClock('dailyRefresh');
-  ScriptApp.newTrigger('dailyRefresh').timeBased().everyDays(1).atHour(2).create();
-  SpreadsheetApp.getActive().toast('On: new data is loaded every day between 2 and 3 in the morning, also when this spreadsheet is closed.', 'NFL', 15);
+  stopClock('followGitHub');
+  ScriptApp.newTrigger('followGitHub').timeBased().everyMinutes(15).create();
+  SpreadsheetApp.getActive().toast('On: GitHub is checked every 15 minutes, and new data is loaded when there is any, also when this spreadsheet is closed.', 'NFL', 15);
 }
 
-function dailyOff() {
+function followOff() {
   stopClock('dailyRefresh');
+  stopClock('followGitHub');
   SpreadsheetApp.getActive().toast('Off: data is loaded only when you click NFL > Refresh data.', 'NFL', 15);
 }
 
@@ -344,6 +361,7 @@ function tell(text, start, state, run) {
 
 function minutes(ms) {
   var s = Math.round(ms / 1000);
+  if (s >= 3600) return Math.floor(s / 3600) + ' h ' + Math.floor(s % 3600 / 60) + ' min';
   return s < 60 ? s + ' seconds' : Math.floor(s / 60) + ' min ' + s % 60 + ' s';
 }
 
@@ -362,7 +380,8 @@ function savedProgress() {
 function showProgress() {
   var lock = LockService.getDocumentLock(), free = lock.tryLock(500);
   if (free) lock.releaseLock();
-  SpreadsheetApp.getActive().toast(progressText(savedProgress(), !free, Date.now()), 'NFL', -1);
+  var look = Number(PropertiesService.getDocumentProperties().getProperty('NFL look'));
+  SpreadsheetApp.getActive().toast(progressText(savedProgress(), !free, Date.now()) + (look ? ' GitHub was last checked ' + minutes(Date.now() - look) + ' ago.' : ''), 'NFL', -1);
 }
 
 function refresh(run) {
@@ -377,7 +396,7 @@ function refresh(run) {
     var about = UrlFetchApp.fetchAll([BASE + 'about.csv' + stamp])[0].getContentText('UTF-8');
     // Column C of the sheet INFO: from which data and rules a table was written. A table that is up to date is not written again,
     // so the next run goes on where the last one ended.
-    var made = about.trim().split('\n').pop().trim() + '|' + rulesId(rules.filter(function (r) { return r.points !== 0; }));
+    var made = lastLine(about) + '|' + rulesId(rules.filter(function (r) { return r.points !== 0; }));
     var info = book.getSheetByName(INFO), known = info.getRange(2, 1, Object.keys(COLUMNS).length, 3).getValues();
     var open = known.map(function (line, i) { return i; }).filter(function (i) { return String(known[i][2]) !== made; });
     if (!open.length) {

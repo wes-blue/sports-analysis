@@ -25,3 +25,7 @@ Asked by the owner the same day: progress inside the longest step. Each table is
 ## Speed (2026-12-31)
 
 In Google Sheets, 30,000 of 70,978 rows were written in one run of 6 minutes. The owner agreed to write only changed rows, but one new week changes 68,798 of the rows, because the table is sorted by player and new games shift the rest. Instead, rows now go to a hidden sheet that no formula reads (`Sheet loading`, removed at the end) and are copied to the table in one go. That the recalculation of the tabs was the slow part is a guess until the owner has tried it. A refresh that needs more than one run goes on by itself, and a daily refresh can be switched on in the menu.
+
+## Following GitHub (2026-12-31)
+
+The owner wants no old data between refreshes. The daily refresh is replaced by a look at `about.csv` every 15 minutes; the tables are loaded only when it changed. Limit: the test files are read from the work branch, which gets new data only when `main` is merged into it. It follows the pipeline without help only once `04-data/workbook/` is published on `main`.
