@@ -8,11 +8,9 @@ Rewritten at the end of every session. One page at most.
 
 - The data pipeline (1.5.0) runs on `main` by itself, with 8 checks and a second calculation of every table. Every run so far succeeded.
 - It runs every day from October to June, Monday, Wednesday and Friday in July, Sunday in August and September. Since 2026-12-30 it starts every hour from 12:47 to 16:47 UTC and at 21:47 UTC, because GitHub ran only one or two of the three starts a day there were before. A start that finds nothing new at the source stops within seconds (`quick.py`).
-- Workbook 1.003.00: Refresh All worked in the owner's Excel on 2026-12-29 and took 1 to 2 minutes. Pasted names were not found, and the owner looked for "My own points" on Fantasy. Both led to changes in 1.004.00.
-- Workbook 1.004.00 has the five extras (9C) and the Tonight sheet (9D). The owner opened it on 2026-12-30: Tonight worked, but its team rows were hard to tell from the players' rows.
-- Workbook 1.005.00 has clearer team rows on Tonight and the Milestones sheet (9E). The owner reported on 2026-12-30 that it works after Refresh All.
-- Workbook 1.006.00 added Tonight Milestones (9F). The owner had not reported an Excel test when 1.007.00 followed.
-- Workbook 1.007.00 is delivered: five sheets for a live fantasy draft (10A). It holds everything of 1.006.00. Not tested in Excel yet.
+- The owner tested 1.003.00, 1.004.00 and 1.005.00 in Excel. What they found (pasted names, "My own points", team rows on Tonight) is fixed.
+- Workbook 1.007.00: five sheets for a live fantasy draft (10A), and everything of 1.006.00 (9F, Tonight Milestones). The owner reported on 2026-12-31 that Draft works after Refresh All. They have not reported on the other four Draft sheets and on Tonight Milestones.
+- The owner decided on 2026-12-31 to keep one position per player, not to add ESPN's.
 
 ## Done in this session
 
@@ -26,8 +24,8 @@ Rewritten at the end of every session. One page at most.
 
 ## Next
 
-1. The owner tests workbook 1.007.00 in Excel (see below) and may delete Draft sheets they don't need. Then close Stage 9 and 10A.
-2. Ask the owner whether ESPN's own positions (several per player) are worth a new source. Until then Draft says that ESPN may list more.
+1. The owner merges the pull request of 1.007.00, and may delete Draft sheets they don't need.
+2. The morning starts, see "Still unproven": ask the owner whether another way to start is worth it. It must run without Claude.
 3. Fantasy: make its yellow cells safe against cut and paste, as Draft's are (`draft.py`, reading out of a wider range).
 4. 10B, the new season, in October 2027: look at the Draft sheets before the first game.
 
@@ -37,12 +35,12 @@ Rewritten at the end of every session. One page at most.
 - Tonight: the lists in the yellow cells Day and Game, the headings in "Game by game", and the printed pages (only filled rows).
 - Tonight Milestones: both layouts, the yellow cells "Steps for" and "Highlight by", and how quickly the sheet answers a change.
 - Own points: on Fantasy, type 5 at steals, pick "My own points" in E35 and click Refresh All. The sheet Scoring must show the 5, and the red line must go away.
-- Draft: no repair message on opening; how fast the lists follow a typed name; a name dragged to another cell; what Enter takes in the dropdown of My picks; whether red marks stay after pasting.
+- Draft: what Enter takes in the dropdown of My picks, and whether red marks stay after pasting. Opening, typing, dragging and pasting names work.
 - How long Refresh All takes now, compared with 1 to 2 minutes.
 
 ## Still unproven
 
-- New games in the morning. The source has them at about 12:30 UTC. They came at 20:03 UTC on 2026-12-28 and at 17:17 UTC on 2026-12-29 with three starts a day. On 2026-12-30, the first day with six, GitHub ran only one of them: due at 19:55 UTC, it waited for a machine until 21:46. Look at the next days. If mornings stay rare, ask the owner whether another way to start is worth it.
+- New games in the morning. The source has them at about 12:30 UTC. They came at 20:03 UTC on 2026-12-28 and at 17:17 UTC on 2026-12-29 with three starts a day. With six starts a day, GitHub ran very few: on 2026-12-30 one at 19:55 UTC, which waited for a machine until 21:46, on 2026-12-31 one at 01:57 and one at 20:14 UTC. No new games came in the morning on either day.
 
 ## Good to know
 

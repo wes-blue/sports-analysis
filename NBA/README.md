@@ -6,7 +6,7 @@ NBA statistics for ten seasons. They update daily on GitHub from October to June
 
 ## Status
 
-The [data files](20-Projects/nba-pipeline/data/) update by themselves. Workbook 1.007.00 is new: five sheets for the live draft of a fantasy league. They and Tonight Milestones have not been tested in desktop Excel yet, all other sheets passed. What comes next stands in the [plan](00-Governance/PLAN.md). [`status.csv`](20-Projects/nba-pipeline/data/status.csv) shows how recent the data is.
+The [data files](20-Projects/nba-pipeline/data/) update by themselves. Workbook 1.007.00 is new: five sheets for the live draft of a fantasy league. The Draft sheet passed its test in desktop Excel. Tonight Milestones and the other four Draft sheets have no such test yet, all older sheets passed. What comes next stands in the [plan](00-Governance/PLAN.md). [`status.csv`](20-Projects/nba-pipeline/data/status.csv) shows how recent the data is.
 
 ## The workbook
 

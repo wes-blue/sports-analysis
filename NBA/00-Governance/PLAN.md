@@ -13,8 +13,8 @@ Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026
 | 6 | Easier to read, better Matchup and Trends | Done |
 | 7 | New Props and Fantasy sheets: workbook 1.001.00 holds 6 and 7 | Done, passed the owner's Excel test on 2026-12-26 |
 | 8 | New Matchup Props sheet: workbook 1.002.03 | Done. 1.002.00 listed wrong players in Excel, 1.002.01 the right ones, 1.002.02 and 1.002.03 are easier to read |
-| 9 | Six ideas from the NFL project and the owner: workbook 1.003.00. Then five extras and the Tonight sheet: workbook 1.004.00. Then the Milestones sheet: workbook 1.005.00. Then Tonight Milestones: workbook 1.006.00 | 9A to 9E done: 1.005.00 passed the owner's Excel test on 2026-12-30. 9F is built and reviewed, the owner's Excel test is open |
-| 10 | Five Draft sheets: workbook 1.007.00. Then the new season in October 2027 | 10A is built and reviewed, the owner's Excel test is open |
+| 9 | Six ideas from the NFL project and the owner: workbook 1.003.00. Then five extras and the Tonight sheet: workbook 1.004.00. Then the Milestones sheet: workbook 1.005.00. Then Tonight Milestones: workbook 1.006.00 | 9A to 9E done: 1.005.00 passed the owner's Excel test on 2026-12-30. 9F is built and reviewed, the owner has not reported on it |
+| 10 | Five Draft sheets: workbook 1.007.00. Then the new season in October 2027 | 10A done: Draft passed the owner's Excel test on 2026-12-31 |
 
 ## Stage 1. Foundation: done
 
@@ -236,7 +236,7 @@ All sheets stay. The owner saw each of the six as a picture, before and after, a
 - Watch the change to 2027-28 in October, and the Draft sheets before the first game.
 
 **Later, if the owner asks**
-- Positions as ESPN's fantasy game has them, several per player. The source has one of guard, forward and center. This needs a new source.
+- Positions as ESPN's fantasy game has them, several per player. The source has one of guard, forward and center. This needs a new source. On 2026-12-31 the owner chose to keep one position.
 - Fantasy: names that are cut and pasted (not copied) break the sheet's formulas, as Excel then changes them. Draft reads its yellow cells in a way that avoids this.
 - Category leagues.
 
