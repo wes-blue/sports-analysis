@@ -1,0 +1,21 @@
+# Every rule set is named here on purpose: the defaults of Ruff change between versions.
+target-version = "py311"      # the oldest Python that the project supports
+respect-gitignore = true
+
+[lint]
+preview = false
+select = [
+  "E4", "E7", "E9", "F",      # imports, statements, syntax errors, names that do not exist
+  "B",                         # likely bugs
+  "S",                         # security
+  "PERF", "C901",              # slow loops, functions that are too complicated
+  "PLE", "PLW",                # errors and warnings of Pylint
+  "DTZ",                       # dates without a time zone
+  "RUF100",                    # noqa comments that do nothing
+]
+# E731: short named lambdas are the style of this project. S101: the tests are made of assert.
+# S603 and S607 report every start of a program, also a safe one; "runs-a-shell" in semgrep.yml finds the unsafe ones.
+ignore = ["E731", "S101", "S603", "S607"]
+
+[lint.mccabe]
+max-complexity = 10

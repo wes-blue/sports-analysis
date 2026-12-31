@@ -1,0 +1,107 @@
+# NFL code checks: fixed rules, no AI. The same code and the same rules always give the same result.
+#
+# Guide: NFL/03-pipeline/checks/README.md. Read-only: no secrets, no writes, the token can only read.
+# Every tool has an exact version. A check is red only for a finding that checks/baseline.json does not hold.
+
+name: nfl-code-checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "NFL/02-config/**"
+      - "NFL/03-pipeline/**"
+      - "NFL/maintainer/plan/**"
+      - ".github/workflows/nfl-*.yml"
+  pull_request:
+    paths:
+      - "NFL/02-config/**"
+      - "NFL/03-pipeline/**"
+      - "NFL/maintainer/plan/**"
+      - ".github/workflows/nfl-*.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nfl-code-checks-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+    working-directory: NFL/03-pipeline
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { title: python, tools: py, names: ruff mypy }
+          - { title: workflows and scripts, tools: py node go, names: actionlint zizmor eslint powerquery }
+          - { title: security, tools: py go, names: gitleaks semgrep }
+          - { title: speed, tools: py, names: calls }
+          - { title: coverage, tools: py, names: coverage }
+          - { title: self-test, tools: py node go, names: selftest }
+    name: checks (${{ matrix.title }})
+    steps:
+      - name: Check out repository (all versions, for the search for secrets)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Install the tools (exact versions)
+        env:
+          TOOLS: ${{ matrix.tools }}
+        run: |
+          read -ra tools <<< "$TOOLS"
+          python checks/run.py install "${tools[@]}"
+
+      - name: Run the checks
+        env:
+          NAMES: ${{ matrix.names }}
+        run: |
+          read -ra names <<< "$NAMES"
+          python checks/run.py "${names[@]}"
+
+  codeql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    name: checks (codeql)
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up CodeQL (the version that belongs to this pin)
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          tools: linked
+          languages: python, actions
+          queries: security-extended
+          config: |
+            paths:
+              - NFL/03-pipeline
+              - .github/workflows
+
+      # upload: never. The result stays in this run, so the token needs no right to write.
+      - name: Analyze
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          upload: never
+          output: NFL/.work/codeql
+
+      - name: Compare with the baseline
+        run: python3 checks/run.py codeql
