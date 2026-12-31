@@ -2,49 +2,58 @@
 
 Rewritten at the end of every session. One page at most.
 
-**Updated:** 2026-12-30
+**Updated:** 2026-12-31
 
 ## State
 
-- The data pipeline runs on `main` by itself, with 8 checks and a second calculation of every table. Every run so far succeeded, and on 2026-12-27 a run started by the schedule brought in new games for the first time.
-- New update times, chosen by the owner on 2026-12-27: every day from October to June, Monday, Wednesday and Friday in July, Sunday in August and September. A start that finds nothing new at the source stops within seconds (`quick.py`). Since 2026-12-30 it starts every hour from 12:47 to 16:47 UTC and at 21:47 UTC, because GitHub ran only one or two of the three starts a day there were before.
-- Workbook 1.001.00 passed the owner's Excel test on 2026-12-26: everything works, Refresh All takes under a minute. It is in `05-Archived` now.
-- Workbook 1.002.00 added the Matchup Props sheet (Stage 8), but listed wrong players in the owner's Excel. Do not use it. 1.002.01 fixed that, 1.002.02 and 1.002.03 are easier to read. The owner keeps all three views.
-- Workbook 1.003.00 adds the six ideas of Stage 9B: own fantasy points on every sheet, past meetings, a few-games warning, data status, Dictionary, and efficiency with season totals. Refresh All worked in the owner's Excel on 2026-12-29 and took 1 to 2 minutes. Two problems: names pasted from a web page were not found, and "My own points" was looked for on Fantasy but is on Start. Both are fixed in 1.004.00.
-- The owner checked the Rank column on Props in Excel: a mix of numbers, so it does not have the mistake of 1.002.00.
+- The data pipeline (1.5.0) runs on `main` by itself, with 8 checks and a second calculation of every table. Every run so far succeeded.
+- It runs every day from October to June, Monday, Wednesday and Friday in July, Sunday in August and September. Since 2026-12-30 it starts every hour from 12:47 to 16:47 UTC and at 21:47 UTC, because GitHub ran only one or two of the three starts a day there were before. A start that finds nothing new at the source stops within seconds (`quick.py`).
+- The owner tested 1.003.00, 1.004.00 and 1.005.00 in Excel. What they found (pasted names, "My own points", team rows on Tonight) is fixed.
+- Workbook 1.007.00: five sheets for a live fantasy draft (10A), and everything of 1.006.00 (9F, Tonight Milestones). The owner reported on 2026-12-31 that Draft works after Refresh All. They have not reported on the other four Draft sheets and on Tonight Milestones.
+- The owner decided on 2026-12-31 to keep one position per player, not to add ESPN's.
 
 ## Done in this session
 
-- Stage 8: `player_history.csv` and the Matchup Props sheet, with two independent reviews.
-- Stage 9A: `team_games.csv`, and ten more columns in `defense_by_position.csv`.
-- Stage 9B: the owner chose the six ideas from before and after pictures. Two teams built them, two others reviewed them. One review recalculated about 769,000 averages with own points and found none wrong; season totals could be off by 1, which is fixed. The other looked for trouble in real Excel and led to clearer texts.
-- From the fix of 1.002.01: Excel gives a function like ROUND a whole column only directly in SUMPRODUCT or in an array formula; in SUMPRODUCT(SMALL(ROUND(column))) it takes the row of the cell. LibreOffice, which runs the tests, does not. `test_excel_columns.py` now refuses the pattern in every formula. Only the 120 sort keys of the new sheet had it.
+- Pipeline 1.5.0: more statistics in `team_games.csv` and `player_history.csv`.
+- Tonight, both layouts, which the owner chose from pictures. Milestones, after the tab "Player Milestones" of the NFL workbook: for it, `PlayerGames` now keeps the games of a player together. Tonight Milestones joins the two, one line of steps per player.
+- Matchup Props with fantasy points, efficiency and true shooting %; teams game by game on Trends; "Games through" on every analysis sheet; the Dictionary explains the short names.
+- Names (`names.py`): pasted names are found with hidden characters, accents, or a team and position around them.
+- The choice of the fantasy scoring moved from Start to Fantasy, cell E35.
+- Draft, Draft Teams, Draft Positions, Draft History, Draft Nights, brought forward from September 2027 at the owner's request. They saw pictures first and wanted all five.
+- Independent reviews of the numbers and of what real Excel may do differently. For Draft they found what LibreOffice hides: names that are cut and pasted, the Enter key in dropdowns, and a color rule that Excel may refuse.
 
 ## Next
 
-1. Pipeline 1.5.0 brings the columns for 9C. Once it has published them, the tests of workbook 1.003.00 no longer fit the data: the next pull request must bring workbook 1.004.00.
-2. Workbook 1.004.00: the five extras (9C) and the Tonight sheet (9D), being built. Independent review, then the owner's Excel test.
-3. Stage 10, the Draft sheet, in September 2027.
+1. The owner merges the pull request of 1.007.00, and may delete Draft sheets they don't need.
+2. The morning starts, see "Still unproven": ask the owner whether another way to start is worth it. It must run without Claude.
+3. Fantasy: make its yellow cells safe against cut and paste, as Draft's are (`draft.py`, reading out of a wider range).
+4. 10B, the new season, in October 2027: look at the Draft sheets before the first game.
 
 ## What only Excel can show
 
-- Own points: on Fantasy, type another number, for example 5 at steals. On Start pick "My own points" and click Refresh All. The sheet Scoring must show the 5, and the red line on Fantasy must go away.
-- How long Refresh All takes now. It calculates own points for about 95,000 games.
-- The NBA average on Matchup Props equals the one on Props.
+- Pasted names: copy "Cade Cunningham", "Egor Demin" and "Anthony Edwards" from a web page to Fantasy. All three must be found.
+- Tonight: the lists in the yellow cells Day and Game, the headings in "Game by game", and the printed pages (only filled rows).
+- Tonight Milestones: both layouts, the yellow cells "Steps for" and "Highlight by", and how quickly the sheet answers a change.
+- Own points: on Fantasy, type 5 at steals, pick "My own points" in E35 and click Refresh All. The sheet Scoring must show the 5, and the red line must go away.
+- Draft: what Enter takes in the dropdown of My picks, and whether red marks stay after pasting. Opening, typing, dragging and pasting names work.
+- How long Refresh All takes now, compared with 1 to 2 minutes.
 
 ## Still unproven
 
-- New games in the morning. With three starts a day they came at 20:03 UTC on 2026-12-28 and at 17:17 UTC on 2026-12-29; the source had them at about 12:30 UTC. Look at the first days with six starts.
+- New games in the morning. The source has them at about 12:30 UTC. They came at 20:03 UTC on 2026-12-28 and at 17:17 UTC on 2026-12-29 with three starts a day. With six starts a day, GitHub ran very few: on 2026-12-30 one at 19:55 UTC, which waited for a machine until 21:46, on 2026-12-31 one at 01:57 and one at 20:14 UTC. No new games came in the morning on either day.
 
 ## Good to know
 
+- Excel keeps a sort that somebody put on a data sheet, also at a refresh. Milestones and Tonight Milestones then show no steps and say how to undo it.
+- No formula may name a range that holds its own cell: Excel would call it a circle. `test_excel_columns.py` refuses it.
+- Excel gives a function like ROUND a whole column only directly in SUMPRODUCT or in an array formula; in SUMPRODUCT(SMALL(ROUND(column))) it takes the row of the cell. LibreOffice, which runs the tests, does not. That made 1.002.00 list wrong players. `test_excel_columns.py` refuses the pattern.
+- LibreOffice does not update chart titles that are linked to a cell, and draws a missing season as zero. It uses only the first conditional format that fits, Excel all that do not clash.
+- Percentages against the NBA average and ranks rest on averages with two decimals, so a percentage can be off by one point. All sheets use the same numbers.
 - On Matchup Props the team average holds everyone at the position, the NBA average only players with 20+ minutes. So the NBA average is usually higher. The notes on the sheet say so.
 - The source has listed only guard, forward and center since 2024-25. Point guard, shooting guard and so on would be guesses.
-- GitHub started the scheduled runs of 2026-12-26 and 2026-12-27 about four and a half hours late. The source published at about 7:30 am US Eastern on each of the last four days.
-- Player, Matchup Props, Props and Fantasy take a player's team from the roster file, not from the latest game.
-- When the workbook refreshes, it leaves out upcoming games of earlier days.
-- LibreOffice does not update chart titles that are linked to a cell, and draws a missing season as zero. Excel does neither.
-- GitHub runs all test files of the workbook in one process. A file that changes the program for its own tests must undo it, or later files fail there although they pass alone.
+- Player, Matchup Props, Milestones, Tonight, Props, Fantasy and Draft take a player's team from the roster file, not from the latest game.
+- GitHub runs the workbook tests in five jobs, most with several files in one process. The two Draft files keep about 3 GB: with another file behind them the machine runs out of memory and stops without an error message. A file that changes the program for its own tests must undo it, or later files fail there although they pass alone.
+- A pull request that changes the columns of the data makes the tests of the workbook on `main` fail once the new files are published. The next pull request must bring the workbook that fits.
 - Expect about 40 to 80 MB of git growth per season from daily commits.
 
 ## Unfinished work

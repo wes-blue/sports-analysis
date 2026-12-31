@@ -15,7 +15,7 @@ from nbaworkbook.package import _column_type
 from nbaworkbook.queries import ORDER, OWN, Query, queries
 
 TYPES = {3: "Int64.Type", 6: "text", 9: "date", 5: "number"}
-DECIMAL = rf"pace|(fp|mix)_[\w ]+|{OWN}|ESPN_Points|\w+_(pg|pct|rate|rtg)"      # the columns that may hold a fraction
+DECIMAL = rf"pace|poss|((now|past\d)_)?(fp|mix)_[\w ]+|(now|past\d)_tsa|{OWN}|ESPN_Points|\w+_(pg|pct|rate|rtg)"      # the columns that may hold a fraction
 QUERIES = {q.name: q for q in queries()}
 GAMES = [QUERIES["GameLog"], QUERIES["PlayerGames"]]
 SEASONS = fill.read(fill.DATA / "seasons.csv")
@@ -63,7 +63,7 @@ def history():
 
     def newest(seasons):
         kept = [r for r in rows if r["season"] > int(SEASONS[0]["season"]) - seasons]
-        return [r | {"game_order": len(kept) - i} for i, r in enumerate(kept)]
+        return [r | {"game_order": r["game_order"] - len(rows) + len(kept)} for r in kept]
     return newest
 
 
@@ -96,7 +96,9 @@ def test_game_log_holds_the_picked_season(results, case):
 @pytest.mark.parametrize("case", CASES)
 def test_player_games_holds_the_picked_number_of_seasons(results, history, case):
     expected = history(CASES[case][2])
-    assert len({r["season"] for r in expected}) == CASES[case][2] and expected[-1]["game_order"] == 1
+    assert len({r["season"] for r in expected}) == CASES[case][2] and min(r["game_order"] for r in expected) == 1
+    # The Milestones sheet reads the games of a player from one place, the newest first
+    assert all((a["player_id"], -a["game_order"]) < (b["player_id"], -b["game_order"]) for a, b in zip(expected, expected[1:]))
     check(QUERIES["PlayerGames"], results[case]["PlayerGames"], expected)
 
 
@@ -192,6 +194,45 @@ def test_averages_are_those_of_the_single_games(history):
     assert compared > 4000
 
 
+def test_totals_of_the_past_are_those_of_the_single_games(history):
+    """Efficiency, shots and fantasy points in PlayerHistory: every player and part of the games, from up to ten seasons of single games."""
+    now, single, compared = int(SEASONS[0]["season"]), {}, 0
+    columns = {"games": lambda r: 1, "eff": lambda r: r["eff"], "tsa": lambda r: r["fga"] + 0.44 * r["fta"], "fp_ESPN_Points": lambda r: r["fp_ESPN_Points"], f"fp_{OWN}": lambda r: r[f"fp_{OWN}"]}
+    for r in history(10):
+        if r["fga"] is not None:
+            values = {c: value(r) for c, value in columns.items()}
+            parts = ["now"] if r["season"] == now else [p for p, n in (("past3", 3), ("past5", 5), ("past9", 9)) if r["season"] >= now - n]
+            for split in {"ALL", r["home_away"], r["opponent"]}:
+                for key in ((r["player_id"], split, p) for p in parts):
+                    total = single.setdefault(key, dict.fromkeys(columns, 0))
+                    for c, value in values.items():
+                        total[c] += value
+    for r in fill.tables()["PlayerHistory"]:
+        for part in ("now", "past3", "past5", "past9"):
+            total = single.get((r["player_id"], r["split"], part)) or dict.fromkeys(columns, 0)
+            assert {c: r[f"{part}_{c}"] for c in columns} == pytest.approx(total, abs=1e-6), (r["player"], r["split"], part)
+            compared += total["games"] > 0
+    assert compared > 40000
+
+
+def test_older_files_of_players_and_team_games_still_load(tmp_path):
+    """Those of the pipeline before 1.5.0: what they do not have stays blank, the rest is as published."""
+    data, old = tmp_path / "data", {"PlayerHistory": r"season|player|player_id|split|(now|past\d)_(games|min|pts|reb|ast|fg3m|stl|blk|tov)",
+                                    "TeamGames": r"season|season_type|game_id|game_date|team_id|team|home_away|opponent_id|opponent|team_score|opponent_score"}
+    files, cut = {"PlayerHistory": "player_history.csv", "TeamGames": "team_games.csv"}, {}
+    data.mkdir()
+    for name, file in files.items():
+        cut[name] = [{c: v for c, v in r.items() if re.fullmatch(old[name], c)} for r in fill.read(fill.DATA / file)]
+        write(data / file, cut[name])
+    result, published = games.evaluate(tmp_path / "run", [QUERIES[n] for n in files], CASES["as delivered"][0] | MINE, data), fill.tables()
+    for name in files:
+        still = {*cut[name][0], "key", "result", "game_order"}
+        assert len(still & set(QUERIES[name].columns)) == {"PlayerHistory": 41, "TeamGames": 13}[name]
+        # A column that is not in the file has no type
+        result[name]["types"] = [t or TYPES[_column_type(c)] for c, t in zip(QUERIES[name].columns, result[name]["types"])]
+        check(QUERIES[name], result[name], [{c: v if c in still else None for c, v in r.items()} for r in published[name]])
+
+
 def test_a_file_without_the_new_columns_still_loads(tmp_path):
     """Before the first run with the new pipeline, defense_by_position.csv has no attempts: then these points stay blank."""
     data, new = tmp_path / "data", ("oreb_pg", "dreb_pg", "pf_pg", "fgm_pg", "fga_pg", "fg3a_pg", "ftm_pg", "fta_pg", "dd", "td")
@@ -234,7 +275,8 @@ def test_the_evaluator_refuses_what_excel_2019_or_the_documentation_does_not_kno
 def test_queries_read_the_published_files_only_and_no_more_than_they_need(results):
     for q in QUERIES.values():
         assert set(re.findall(r'https?://[^"]+', q.text)) <= {"https://raw.githubusercontent.com"}
-        assert set(re.findall(r'RelativePath = "([^"]+)"', q.text)) <= {"wes-blue/sports-analysis/main/NBA/20-Projects/nba-pipeline/config/" if q.name == "Scoring" else "wes-blue/sports-analysis/main/NBA/20-Projects/nba-pipeline/data/"}
+        assert set(re.findall(r'RelativePath = "([^"]+)"', q.text)) <= {f"wes-blue/sports-analysis/main/NBA/20-Projects/nba-pipeline/{part}/" for part in
+                                                                          {"Scoring": ["config"], "PlayerHistory": ["config", "data"]}.get(q.name, ["data"])}
     for case, (_, label, n) in CASES.items():
         season = next((s for s in SEASONS if s["season_label"] == label), SEASONS[0])
         assert results[case]["GameLog"]["files"] == ["seasons.csv", games.games_file(season)]

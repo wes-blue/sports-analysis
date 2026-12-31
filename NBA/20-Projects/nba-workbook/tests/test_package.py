@@ -13,12 +13,13 @@ from nbaworkbook import FILE_NAME, VERSION
 from nbaworkbook.__main__ import build
 from nbaworkbook.package import section
 from nbaworkbook.queries import ORDER, PIPELINE, TEXT, queries
+from nbaworkbook.sheets import SHEETS, names
 
 DELIVERED = PIPELINE.parents[1] / "30-Deliverables" / FILE_NAME
 # Functions that Excel 2019 has
-CLASSIC = set("""ABS AND AVERAGEIFS CHOOSE COLUMNS COUNT COUNTA COUNTIF COUNTIFS IF IFERROR INDEX INT ISNA ISNUMBER LARGE LEFT LEN LOWER MATCH MAX
-    MID MIN MMULT MOD MONTH N NA NOT OR RIGHT ROUND ROUNDUP ROWS SEARCH SMALL SUBSTITUTE SUBTOTAL SUM SUMIF SUMIFS SUMPRODUCT
-    TEXT TODAY TRIM VALUE""".split()) | {".MAXIFS", ".UNICHAR"}       # in the file: _xlfn.MAXIFS
+CLASSIC = set("""ABS AND AVERAGEIFS CHOOSE COLUMN COLUMNS COUNT COUNTA COUNTIF COUNTIFS EXACT FIND IF IFERROR INDEX INT ISNA ISNUMBER LARGE LEFT LEN LOOKUP LOWER MATCH MAX
+    MID MIN MMULT MOD MONTH N NA NOT OR RIGHT ROUND ROUNDUP ROW ROWS SEARCH SMALL SUBSTITUTE SUBTOTAL SUM SUMIF SUMIFS SUMPRODUCT
+    TEXT TODAY TRIM UPPER VALUE""".split()) | {".MAXIFS", ".TEXTJOIN", ".UNICHAR", ".UNICODE"}       # in the file: _xlfn.MAXIFS
 
 
 @pytest.fixture(scope="session")
@@ -94,15 +95,34 @@ def test_formulas_name_only_columns_and_names_that_exist(parts):
         assert {w for w in re.findall(r"\b[A-Z][a-z]\w+\b", bare)} <= names, f
 
 
+def test_colors_and_lists_to_pick_from_hold_simple_formulas(parts):
+    """Excel may repair the file and drop the rule when a conditional format or a dropdown joins the results of functions to a
+    range, as in INDEX(...):INDEX(...), or holds an array in braces or a table. A name for such a formula is fine."""
+    found = {"cfRule": 0, "dataValidation": 0}
+    for n, b in parts.items():
+        if not n.startswith("xl/worksheets/sheet"):
+            continue
+        for kind, inside in re.findall(r"<(cfRule|dataValidation) [^>]*[^/]>(.*?)</\1>", b.decode(), re.S):
+            for formula in re.findall(r"<formula[12]?>(.*?)</formula", inside, re.S):
+                found[kind] += 1
+                bare = re.sub(r"\$?[A-Z]{1,3}\$?\d+:\$?[A-Z]{1,3}\$?\d+(?![\w(.])", " ", re.sub(r"\"[^\"]*\"|&quot;.*?&quot;|\x27[^\x27]+\x27!", " ", formula))
+                assert not re.search(r"[:{}\[\]]", bare), (n, kind, formula)
+    assert found["cfRule"] > 100 and found["dataValidation"] > 200
+
+
 def test_an_empty_result_is_a_text(parts):
     """An empty number is not a valid cell."""
     cells = [c for n, b in parts.items() if n.startswith("xl/worksheets/sheet") for c in re.findall(r"<c ([^>]*)><f[ >][^<]*</f><v></v>", b.decode())]
     assert len(cells) > 5000 and all(' t="str"' in c for c in cells)
-    assert sum(b.count(b'<f t="array"') for b in parts.values()) == 120
+    # Sorting on two sheets, a key for each name of the data, and three steps for each cell to type a name in
+    typed = sum(len(t.cells) for sheet in SHEETS for t in sheet.typed)
+    assert typed == 1 + 2 + 16 + 12 + 3 + 1 + 16 + 150 + 16 + 150
+    assert sum(b.count(b'<f t="array"') for b in parts.values()) == 120 + names.ACTIVE + names.EVERYONE + 3 * typed
 
 
 def test_no_data_and_no_personal_details_inside(file, parts):
-    assert file.stat().st_size < 500_000
+    # Without the sheets of the draft about 1,310,000. Draft, DraftCalc and the 166 cells for names on Lists need about 320,000, the four views 70,000
+    assert file.stat().st_size < 1_800_000
     for n, b in parts.items():
         if n.startswith("xl/worksheets/sheet") and b"<tableParts" in b:
             assert re.findall(rb'<row r="(\d+)"', b) == [b"1"], n

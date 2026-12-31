@@ -19,14 +19,21 @@ import marks
 from cases import ABBR, CASES, CENTER, NOW, PLAYER_IDS, RETIRED, SEASONS, T, TEAM_IDS, row_of, same, typed_points
 from conftest import Case
 from nbaworkbook.queries import OWN as MY_POINTS, PLAYER_GAMES
-from nbaworkbook.sheets import data
+from nbaworkbook.sheets import data, trends
 from nbaworkbook.sheets.stats import MONTHS, PLAYER_TRENDS, TEAM_TRENDS
 
 DEFAULTS = ("LeBron James", "Stephen Curry", "Kevin Durant")
 FAR = 10 ** 9
 FILTERS = {"TrendWhere": ("home_away", {"Home": "HOME", "Away": "AWAY"}), "TrendAgainst": ("opponent", {n: ABBR[i] for n, i in TEAM_IDS.items()}),
            "TrendStarted": ("starter", {"Yes": 1, "No": 0}), "TrendResult": ("result", {"Won": "W", "Lost": "L"})}
+TEAM_FILTERS = {**FILTERS, "TrendAgainst": ("opponent_id", TEAM_IDS)}       # "TrendStarted" is only for players
 TEAMS = list(TEAM_IDS)
+TEAM_FILE = {(r["game_id"], r["team_id"]): {c: fill.typed(c, v) for c, v in r.items()} for r in fill.read(fill.DATA / "team_games.csv")}
+NO_BOX = next(n for n, i in TEAM_IDS.items() if any(r["minutes"] is None and r["season_type"] == "REG" and r["home_away"] == "HOME" for (_, t), r in TEAM_FILE.items() if t == i))
+_neutral = [r["team_id"] for r in TEAM_FILE.values() if r["home_away"] == "NEUTRAL" and r["season_type"] == "REG" and r["season"] >= NOW - 2]
+NEUTRAL = next(n for n, i in TEAM_IDS.items() if i == max(sorted(set(_neutral)), key=_neutral.count))
+_late = [r["team_id"] for r in TEAM_FILE.values() if (r["minutes"] or 0) > 48 and r["season_type"] == "REG" and r["season"] >= NOW - 1]
+OVERTIME = next(n for n, i in TEAM_IDS.items() if i == max(sorted(set(_late)), key=_late.count))
 
 
 def _players() -> tuple[str, str]:
@@ -60,6 +67,22 @@ OWN = {
     "old seasons": {"HistorySeasons": 3, "TrendFromPick": SEASONS[NOW - 8], "TrendToPick": SEASONS[NOW - 6], "TrendResult": "Won"},
     "teams with a filter": {"TrendKind": "Teams", "TrendPick1": TEAMS[4], "TrendPick2": TEAMS[5], "TrendPick3": TEAMS[6], "TrendWhere": "Home",
                             "TrendStat": "Losses", "TrendNumber": 3, "TrendReference": "NBA average"},
+    "teams, overtime": {"TrendKind": "Teams", "TrendPick1": OVERTIME, "TrendPick2": TEAMS[2], "TrendPick3": "", "TrendStat": "Pace", "TrendStat2": "Net rating",
+                        "TrendNumber": 100, "TrendRolling": 5, "TrendReference": "NBA average", "TrendStarted": "Yes"},
+    "teams, playoffs": {"TrendKind": "Teams", "TrendPick1": "Boston Celtics", "TrendPick2": "Miami Heat", "TrendPick3": "Denver Nuggets", "TrendGames": "Playoffs",
+                        "TrendWhere": "Away", "TrendResult": "Won", "TrendStat": "Offensive rebound %", "TrendStat2": "Turnover % forced", "TrendNumber": 0.3, "TrendStarted": "No", "order": "sorted"},
+    # The file has no points in the paint in 2017-18, and one game of that season has no statistics at all
+    "teams, not in the file": {"TrendKind": "Teams", "TrendPick1": NO_BOX, "TrendPick2": "", "TrendPick3": TEAMS[8], "TrendStat": "Points in the paint", "TrendStat2": "Margin",
+                               "TrendWhere": "Home", "TrendFromPick": SEASONS[NOW - 9], "TrendToPick": SEASONS[NOW - 8], "TrendRolling": 20, "TrendReference": "NBA average", "order": "sorted"},
+    "teams, a gap in the box": {"TrendKind": "Teams", "TrendPick1": NO_BOX, "TrendPick2": "", "TrendPick3": "", "TrendStat": "Points", "TrendStat2": "True shooting %",
+                                "TrendToPick": SEASONS[NOW - 9], "TrendNumber": 100, "TrendRolling": 10},
+    "teams, against": {"TrendKind": "Teams", "TrendPick1": TEAMS[13], "TrendPick2": TEAMS[14], "TrendPick3": TEAMS[15], "TrendAgainst": TEAMS[16], "TrendStat": "Effective field goal % allowed",
+                       "TrendStat2": "Defensive rating", "TrendNumber": 50, "TrendRolling": 5, "TrendPer": "36 minutes", "order": "sorted"},
+    "teams, neutral floor": {"TrendKind": "Teams", "TrendPick1": NEUTRAL, "TrendPick2": TEAMS[16], "TrendPick3": "", "TrendWhere": "Away", "TrendStat": "Wins", "TrendStat2": "Losses",
+                             "TrendRolling": 20, "TrendFromPick": SEASONS[NOW - 2]},
+    "teams, wins": {"TrendKind": "Teams", "TrendPick1": NEUTRAL, "TrendPick2": "", "TrendPick3": "", "TrendStat": "Wins", "TrendStat2": "Points off turnovers", "TrendRolling": "", "TrendNumber": 1},
+    "teams, nothing fits": {"TrendKind": "Teams", "TrendPick1": TEAMS[0], "TrendPick2": "Nobody", "TrendPick3": "", "TrendAgainst": "Nobody", "TrendStat": "Points allowed", "TrendStat2": "Losses"},
+    "teams, no first one": {"TrendKind": "Teams", "TrendPick1": "", "TrendPick2": TEAMS[1], "TrendPick3": "", "TrendResult": "Lost", "TrendStat": "Fast-break points"},
 }
 
 
@@ -78,6 +101,9 @@ def _rows(name: str) -> dict:
         single = mine[:9] + rest + mine[9:]
         assert len(rest) > 2000
     rows["PlayerGames"] = single
+    if picks.get("TrendKind") == "Teams":       # the games of the teams picked, and of a few others
+        few = {TEAM_IDS.get(v) for v in picks.values()} | {TEAM_IDS[TEAMS[i]] for i in (11, 22)}
+        rows["TeamGames"] = [r for r in T["TeamGames"] if r["team_id"] in few]
     if picks.get("order") == "sorted":
         rows = {q: random.Random(7).sample(t, len(t)) for q, t in rows.items()}
     return rows
@@ -111,6 +137,39 @@ def case(request):
     return request.getfixturevalue("own" if request.param in OWN else "books")[request.param]
 
 
+TEAM_COLUMNS = {"pts_pg": "team_score", "opp_pts_pg": "opponent_score", "opp_fg3m_pg": "opp.fg3m"}
+
+
+def team_mean(rows, key):
+    """A statistic of a team from single games, by the definitions of the pipeline and straight from the published file: the
+    parts are added up first, then divided. Games without statistics count only as won or lost."""
+    if key in ("wins", "losses"):
+        return sum((r["team_score"] > r["opponent_score"]) == (key == "wins") for r in rows)
+    pairs = [(TEAM_FILE[r["game_id"], r["team_id"]], TEAM_FILE[r["game_id"], r["opponent_id"]]) for r in rows]
+    pairs = [(own, opp) for own, opp in pairs if own["minutes"] is not None]
+
+    def total(column, side=0):
+        return sum(pair[side][column] for pair in pairs)
+
+    def share(part, whole):
+        return part / whole if whole else None
+    if key.endswith("_pg") and key != "margin_pg":
+        column = TEAM_COLUMNS.get(key, key.removesuffix("_pg"))
+        values = [pair[column.startswith("opp.")][column.removeprefix("opp.")] for pair in pairs]
+        values = [v for v in values if v is not None]           # what the file does not have is not a zero
+        return share(sum(values), len(values))
+    possessions = sum(total("fga", i) - total("oreb", i) + total("tov", i) + 0.44 * total("fta", i) for i in (0, 1)) / 2
+    points, allowed = total("team_score"), total("opponent_score")
+    part, whole = {
+        "margin_pg": (points - allowed, len(pairs)), "pace": (48 * possessions, total("minutes")),
+        "off_rtg": (100 * points, possessions), "def_rtg": (100 * allowed, possessions), "net_rtg": (100 * (points - allowed), possessions),
+        "fg_pct": (100 * total("fgm"), total("fga")), "fg3_pct": (100 * total("fg3m"), total("fg3a")), "ft_pct": (100 * total("ftm"), total("fta")),
+        "efg_pct": (100 * total("fgm") + 50 * total("fg3m"), total("fga")), "opp_efg_pct": (100 * total("fgm", 1) + 50 * total("fg3m", 1), total("fga", 1)),
+        "ts_pct": (100 * points, 2 * (total("fga") + 0.44 * total("fta"))), "oreb_rate": (100 * total("oreb"), total("oreb") + total("dreb", 1)),
+        "tov_rate": (100 * total("tov"), possessions), "opp_tov_rate": (100 * total("tov", 1), possessions)}[key]
+    return share(part, whole)
+
+
 class Wanted:
     """What the yellow cells of a case ask for."""
 
@@ -124,18 +183,21 @@ class Wanted:
         self.key = stats[self.stat] or case.fantasy
         self.key2 = (stats[self.stat2] or case.fantasy) if self.stat2 else None
         self.reference = case.pick("TrendReference", "None")
+        self.columns = TEAM_FILTERS if self.teams else FILTERS
         self.set = {n: case.pick(n, "All") for n in FILTERS if case.pick(n, "All") not in ("", "All")}
-        self.filtered = bool(self.set) and not self.teams
+        self.ignored = self.teams and self.set.pop("TrendStarted", None) is not None
+        self.filtered = bool(self.set)
         self.loaded = sorted({r["season"] for r in case.rows["PlayerGames"]})
         ends = [next((y for y, label in SEASONS.items() if label == case.pick(p, "")), None) for p in ("TrendFromPick", "TrendToPick")]
         first, last = ends if None in ends else sorted(ends)
-        self.seasons = [y for y in sorted(SEASONS) if (first or 0) <= y <= (last or 9999) and (not self.filtered or y in self.loaded)]
+        self.seasons = [y for y in sorted(SEASONS) if (first or 0) <= y <= (last or 9999) and (not self.filtered or self.teams or y in self.loaded)]
         self.whole = self.key in ("games", "dd", "td", "wins", "losses")
 
     def games(self, i, kind=None, **where):
         """The single games of a pick that fit the filters, oldest first."""
-        wanted = {FILTERS[n][0]: FILTERS[n][1].get(v, "nothing") for n, v in self.set.items()} | where | {"season_type": kind or self.kind, "player_id": self.ids[i]}
-        found = [r | {"month": r["game_date"].month} for r in self.case.rows["PlayerGames"]] if not self.teams else []
+        wanted = {self.columns[n][0]: self.columns[n][1].get(v, "nothing") for n, v in self.set.items()} | where | {
+            "season_type": kind or self.kind, "team_id" if self.teams else "player_id": self.ids[i]}
+        found = [r | {"month": r["game_date"].month} for r in self.case.rows["TeamGames" if self.teams else "PlayerGames"]]
         return sorted((r for r in found if all(r[k] == v for k, v in wanted.items()) and r["season"] in self.seasons), key=lambda r: r["game_order"])
 
     def mean(self, rows, key):
@@ -144,6 +206,8 @@ class Wanted:
             return sum(r[column] for r in rows)
         if not rows:
             return None
+        if self.teams:
+            return team_mean(rows, key)
         if key in ("games", "dd", "td"):
             return len(rows) if key == "games" else total(key) if key in PLAYER_GAMES else None
         if key.endswith("_pct"):
@@ -173,7 +237,7 @@ class Wanted:
         return self.scaled(found[0] if found else None, key)
 
     def is_loaded(self, i):
-        return any(r["player_id"] == self.ids[i] for r in self.case.rows["PlayerGames"])
+        return any(r["player_id"] == self.ids[i] for r in self.case.rows["PlayerGames"]) if not self.teams else bool(self.ids[i])
 
     def played(self, i, season):
         """The number of games in the table."""
@@ -205,7 +269,7 @@ class Wanted:
 
     def filter_text(self):
         words = {"Home": "home", "Away": "away", "Yes": "as a starter", "No": "off the bench", "Won": "won", "Lost": "lost"}
-        parts = [f"against {v}" if n == "TrendAgainst" else words[v] for n, v in self.set.items() if v in FILTERS[n][1]]
+        parts = [f"against {v}" if n == "TrendAgainst" else words[v] for n, v in self.set.items() if v in self.columns[n][1]]
         return ": " + ", ".join(parts) if self.filtered and parts else ": " if self.filtered else ""
 
     def title(self):
@@ -262,7 +326,7 @@ def test_seasons_and_chart(case, wanted, ws):
             same(ws.cell(top + 6 + i, c), wanted.played(i, y), (case.name, "games", i, y))
     if case.name == "default":
         assert len(years) == 10 and lines[2][2] is None and all(v is None for line in lines[3:] for v in line)      # Durant missed 2019-20
-    if case.name in ("all four filters", "started, lost", "playoffs away per 36", "off the bench", "counts"):
+    if case.name in ("all four filters", "started, lost", "playoffs away per 36", "off the bench", "counts", "teams with a filter", "teams, playoffs", "teams, against", "teams, neutral floor"):
         assert sum(v is not None for line in lines[:3] for v in line) > 4, "the case tests nothing"
 
 
@@ -299,7 +363,7 @@ def test_names_marks_and_notes(case, wanted, ws):
         "  Fantasy points: your own points." if case.pick("ScoringPick", "") == MY_POINTS and "Fantasy points" in (wanted.stat, wanted.stat2) else "")
     who = "players" if wanted.reference == "NBA average" else (average or "").removeprefix("Average of ")
     assert second == ("There is no NBA average of wins and losses." if wanted.key == "losses" and wanted.reference != "None" else
-                      "" if not average else "Dotted line: all teams together." + " Teams have no position." * (wanted.reference == "Position average") if wanted.teams else
+                      "" if not average else "Dotted line: all teams together" + (", from all their games." if wanted.filtered else ".") + " Teams have no position." * (wanted.reference == "Position average") if wanted.teams else
                       f"Dotted line: the plain average of all {who} with 20 or more minutes per game that season"
                       + (", divided by their average minutes and times 36" if wanted.per_36(wanted.key) else "") + (", from all their games." if wanted.filtered else "."))
 
@@ -310,13 +374,13 @@ def test_message(case, wanted, ws):
     for name in ("TrendFromPick", "TrendToPick"):
         if case.pick(name, "") not in ("", *SEASONS.values()):
             text += f"The season {case.pick(name, '')} is not in the list. "
-    unknown = [n.removeprefix("Trend") for n, v in wanted.set.items() if v not in FILTERS[n][1]]
+    unknown = [n.removeprefix("Trend") for n, v in wanted.set.items() if v not in wanted.columns[n][1]]
     text += f"Pick from the list: {', '.join(unknown)}. " if unknown else ""
     if case.pick("TrendPer", "") == "36 minutes" and not wanted.per_36(wanted.key):
         text += f"Per 36 minutes works only for players and statistics per game. It is ignored for {wanted.stat}. "
-    if wanted.teams and wanted.set:
-        text += "Where, Against, Started and Result work only for players. They are ignored here. "
-    if wanted.filtered:
+    if wanted.ignored:
+        text += "Started works only for players. It is ignored here. "
+    if wanted.filtered and not wanted.teams:
         without = [stat for stat, key in ((wanted.stat, wanted.key), (wanted.stat2, wanted.key2)) if key in ("dd", "td") and key not in PLAYER_GAMES]
         text += f"No filter works for {', '.join(without)}. " if without else ""
         missing = [n for i, n in enumerate(wanted.names) if wanted.ids[i] and not wanted.is_loaded(i)]
@@ -326,12 +390,13 @@ def test_message(case, wanted, ws):
         text = text or loaded.format("single games") + "The Start sheet can load more."
     assert (ws["B8"].value or "").strip() == text.strip()
     assert case.name != "not loaded" or RETIRED in text
+    assert case.name != "teams, nothing fits" or text == "Not in the list of teams: Nobody. Pick again. Pick from the list: Against. "
     assert case.name != "nothing fits" or "Pick from the list: Where, Against. " in text
 
 
 def test_game_by_game(case, wanted, ws):
     """The second chart: a dot for each of the latest 82 games, the averages, the typed number, and the dates below."""
-    fits = [] if wanted.teams or not wanted.ids[0] else wanted.games(0)
+    fits = wanted.games(0) if wanted.ids[0] else []
     shown, n = fits[-82:], min(82, len(fits))
     rolling = case.pick("TrendRolling", 10) if case.pick("TrendRolling", 10) in (5, 10, 20) else 0
     newest_first = shown[::-1]
@@ -339,13 +404,28 @@ def test_game_by_game(case, wanted, ws):
     assert places == [pytest.approx(1 - (k + 0.5) / n) for k in range(n)] + [1] * (82 - n)
     dots = [None if wanted.whole or (wanted.per_36(wanted.key) and r["min"] < 10) else wanted.mean([r], wanted.key) for r in newest_first]
     assert column(case, "Shown value", 82) == drawn(dots + [None] * (82 - n))
-    lines = []
+    counted = wanted.teams and wanted.whole                     # wins or losses: the line is their number in 5, 10 or 20 games
+    lines, gaps = [], 0
     for k in range(n):
         end = len(fits) - k
-        lines.append(wanted.mean(fits[end - rolling:end], wanted.key) if rolling and end >= rolling and not wanted.whole else None)
+        window = fits[end - rolling:end] if rolling and end >= rolling and (counted or not wanted.whole) else []
+        if wanted.teams and not counted and sum(wanted.mean([r], wanted.key) is not None for r in window) < rolling - 1:
+            window, gaps = [], gaps + bool(window)              # two or more games without the statistic: no line
+        lines.append(wanted.mean(window, wanted.key) if window else None)
     assert column(case, "Shown rolling average", 82) == drawn(lines + [None] * (82 - n))
-    if case.name in ("default", "center", "off the bench"):
+    assert (gaps > 10) == (case.name == "teams, not in the file") and (case.name != "teams, a gap in the box" or None in dots and not gaps)
+    if case.name in ("teams", "teams, overtime", "teams, neutral floor", "teams, playoffs"):
+        assert lines[0] is not None and n > (20 if case.name == "teams, playoffs" else 81)
+    if case.name in ("default", "center", "off the bench", "teams", "teams, overtime"):
         assert n == 82 and lines[-1] is not None                    # games before the first dot count for the line
+    if case.name == "teams, overtime":
+        assert {48, 53} < {r["minutes"] for r in shown} | {58}
+    if case.name == "teams, not in the file":
+        assert not any(dots[-20:]) and all(dots[:41]) and {r["season"] for r in shown} == {NOW - 9, NOW - 8}
+    if case.name == "teams, a gap in the box":
+        assert n == 82 and dots.count(None) == 1                # a game in which the winner is all that is known
+    if case.name == "teams, neutral floor":
+        assert {r["home_away"] for r in fits} == {"AWAY"} and any(r["home_away"] == "NEUTRAL" for r in case.rows["TeamGames"] if r["team_id"] == wanted.ids[0] and r["season_type"] == "REG")
     if case.name == "all four filters":
         assert n and wanted.games(0, "POST")                        # playoff games that must stay out
 
@@ -359,7 +439,7 @@ def test_game_by_game(case, wanted, ws):
             assert [place for place, _ in steps[2 * i:2 * i + 2]] == [pytest.approx(of_season[0] / n), pytest.approx((of_season[-1] + 1) / n)]
 
     number = case.pick("TrendNumber", None)
-    limit = None if not isinstance(number, (int, float)) else number * 100 if wanted.key.endswith("_pct") and number <= 1 else number
+    limit = None if not isinstance(number, (int, float)) else number * 100 if wanted.key.endswith(("_pct", "_rate")) and number <= 1 else number
     assert column(case, "Number place", 2) == [0, 1]
     assert column(case, "Number height", 2) == drawn([limit if n and not wanted.whole else None] * 2)
 
@@ -370,25 +450,30 @@ def test_game_by_game(case, wanted, ws):
         assert (date and date.date()) == (first and first["game_date"]), (case.name, tenth)
     who, games_of = wanted.names[0], f"{'playoff' if wanted.kind == 'POST' else 'regular-season'} game{'' if n == 1 else 's'}"
     assert ws.cell(top - 1, 2).value == (
-        "Game by game: single games of a team are not in the data." if wanted.teams else
+        f"Game by game: pick a first {'team' if wanted.teams else 'player'}." if not wanted.ids[0] else
         f"{who}, game by game: " + ("no single games are loaded for this player." if not wanted.is_loaded(0) else
-                                    f"{wanted.stat} has no value for a single game. Pick another statistic." if wanted.whole else "no loaded game fits." if not n else
-                                    f"{wanted.stat.lower()}{' per 36 minutes' if wanted.per_36(wanted.key) else ''}, latest {n if n > 1 else ''} {games_of}".replace("  ", " ") + wanted.filter_text()))
+                                    f"{wanted.stat} has no value for a single game. Pick another statistic." if wanted.whole and not wanted.teams else "no loaded game fits." if not n else
+                                    f"{wanted.stat.lower()}{' per 36 minutes' if wanted.per_36(wanted.key) else ''}{f' in {rolling} games at a time' if counted and rolling else ''}, latest {n if n > 1 else ''} {games_of}".replace("  ", " ") + wanted.filter_text()))
     drawn_dots = [d for d in dots if d is not None]
     reached = sum(d >= limit - 1e-6 for d in drawn_dots) if limit is not None else 0
     texts = [ws.cell(top, c).value or "" for c in (7, 8, 10, 12)]
     assert texts == [
-        "●  One game" if n else "",
-        "" if case.pick("TrendRolling", 10) == "" else "Pick 5, 10 or 20 games." if not rolling else "" if not n else
-        f"▬  Average of {rolling} games" if len(fits) >= rolling else f"Fewer than {rolling} games fit.",
-        "· · ·  Average of the season" if n else "",
-        ("– –  Type a number to compare" if n else "") if number is None else "Type your number as a number." if limit is None else
+        "●  One game" if n and not counted else "",
+        "" if case.pick("TrendRolling", 10) == "" and not counted else "Pick 5, 10 or 20 games." if not rolling else "" if not n else
+        f"▬  {wanted.stat + ' in' if counted else 'Average of'} {rolling} games" if len(fits) >= rolling else f"Fewer than {rolling} games fit.",
+        "· · ·  Average of the season" if n and not counted else "",
+        ("– –  Type a number to compare" if n and not counted else "") if number is None else "Type your number as a number." if limit is None else
         f"– –  {limit:g} reached in {reached} of {len(drawn_dots)} games" if drawn_dots else ""]
+
+
+    note = ws.cell(top + 16, 2).value or ""
+    before = "The line counts a game and the" if counted else "The rolling average is that of a game and the"
+    assert (f"{before} {rolling - 1} before it that fit." in note) == bool(n and rolling and len(fits) >= rolling) and bool(note) == bool(n)
 
 
 def test_months(case, wanted, ws):
     top = row_of(ws, "October")
-    assert ws.cell(top - 1, 2).value == f"{wanted.names[0]} by month"
+    assert ws.cell(top - 1, 2).value == (f"{wanted.names[0]} by month" if wanted.names[0] else "Month by month")
     for r, (number, label) in enumerate(MONTHS, start=top):
         assert ws.cell(r, 2).value == label
         for c in range(4, 14):
@@ -430,10 +515,10 @@ def test_the_second_chart_has_dots_and_three_lines(charts):
 
 
 def test_without_a_filter_only_the_second_chart_reads_single_games(charts):
-    """PlayerGames has about 100,000 rows. A formula that adds up its rows waits for a filter."""
+    """PlayerGames has about 100,000 rows, and TeamGames 24,000. A formula that adds up their rows waits for a filter."""
     found = 0
     for cell in (c for name in ("Trends", "Lists") for row in charts[0][name].iter_rows() for c in row if "Trend" in str(c.value)):
-        before, *after = re.split(r"\b(?:COUNTIFS?|SUMIFS?|AVERAGEIFS?|MIN|MAX|SUMPRODUCT|LARGE|SMALL)\((?:INDEX\()?PlayerGames\[(?!#Headers)", cell.value)
+        before, *after = re.split(r"\b(?:COUNTIFS?|SUMIFS?|AVERAGEIFS?|MIN|MAX|SUMPRODUCT|LARGE|SMALL)\((?:INDEX\()?(?:Player|Team)Games\[(?!#Headers)", cell.value)
         if after:
             found += 1
             assert "TrendFiltered," in before, cell.coordinate
@@ -447,3 +532,33 @@ def test_no_player_has_more_games_than_there_is_room_for(charts):
         if r["is_total"] == 1:
             counted[r["player_id"]] = counted.get(r["player_id"], 0) + r["games"]
     assert max(counted.values()) < 0.95 * room
+    teams = [r["team_id"] for r in T["TeamGames"]]
+    assert max(map(teams.count, TEAM_IDS.values())) < 0.95 * room
+
+
+def test_single_games_of_teams_add_up_to_the_seasons():
+    """Every statistic of a team, from the single games of each season, is that of team_seasons.csv."""
+    groups, checked = {}, 0
+    for r in T["TeamGames"]:
+        groups.setdefault((r["team_id"], r["season"], r["season_type"]), []).append(r)
+    for r in T["TeamSeasons"]:
+        games_of = groups.pop((r["team_id"], r["season"], r["season_type"]), None)
+        assert (games_of is None) == (r["team"] == "LEAGUE")
+        for _, key in TEAM_TRENDS if games_of else ():
+            found, scale = team_mean(games_of, key), 100 if key.endswith(("_pct", "_rate")) else 1
+            assert found == (None if r[key] is None else pytest.approx(r[key] * scale, abs=0.0051)), (r["team"], r["season"], key)       # two decimals in the file
+            checked += found is not None
+    assert checked > 12000 and {kind for *_, kind in groups} <= {"PLAYIN", "CUP"}
+
+
+def test_the_columns_of_each_statistic_of_teams():
+    """TEAM_GAMES, the sums the formulas make, for every statistic and every single game of a team: exact, and nothing where the file has nothing."""
+    for _, key in TEAM_TRENDS:
+        if key in ("wins", "losses"):
+            continue
+        top, more, bottom, below, factor = trends._team_game(key)
+        for r in T["TeamGames"]:
+            known = r["minutes"] is not None and r[top] is not None
+            above = known and r[top] + (more[0] * r[more[1]] if more else 0)
+            under = known and ((r[bottom] + (below[0] * r[below[1]] if below else 0)) if bottom else 1)
+            assert (above / under * factor if under else None) == pytest.approx(team_mean([r], key), abs=1e-9), (key, r["team"], r["game_date"])

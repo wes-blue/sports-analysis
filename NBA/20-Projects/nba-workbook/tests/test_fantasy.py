@@ -46,7 +46,7 @@ def slots(*numbers) -> dict:
 
 
 def scoring(**values) -> dict:
-    """Points typed, and chosen on the Start sheet."""
+    """Points typed, and the choice that they count."""
     return {"ScoringPick": OWN} | {f"Fantasy!C{36 + STATS.index(k)}": v for k, v in values.items()}
 
 
@@ -242,7 +242,7 @@ def test_the_cases_cover_what_matters(books):
     assert any(r["score"] < 0 for r in seen["own points"].mine) and any(r["score"] >= 0 for r in seen["own points"].mine)
     assert len({r["score"] for r in seen["equal scores"].mine}) < len(seen["equal scores"].mine)
     states = {c("E34") or "" for c in books.values()}
-    assert len(states) == 3 and not books["own points, as at the refresh"]("E34") and "not count" in books["points that do not count"]("E34")
+    assert len(states) == 3 and books["own points, as at the refresh"]("E34") == "Points that count:" and "not count" in books["points that do not count"]("E34")
     assert not seen["no slots"].adds and not seen["no points"].adds and not seen["after the season"].show and seen["just before"].show_weeks
     before, after = ([r["name"] for r in League(CASES["16 players, 14 days"][0], T).adds], [r["name"] for r in seen["taken"].adds])
     assert not set(before[:6]) & set(after) and after[:9] == before[6:] and len(after) == 15
@@ -301,13 +301,13 @@ def test_messages(case):
     else:
         wanted = "No games on these days."
     same(case("B5"), wanted, "B5")
-    state = "The other sheets still use your old points. Click Refresh All." if x.own and x.points != fill.counted(fill.MINE) else \
-        "These points do not count now. Pick My own points on the Start sheet." if not x.own and x.points != fill.counted(ESPN) else None
+    state = "New points: click Refresh All for the other sheets.  Points that count:" if x.own and x.points != fill.counted(fill.MINE) else \
+        "These points do not count now. To use them, pick My own points:" if not x.own and x.points != fill.counted(ESPN) else "Points that count:"
     same(case("E34"), state, "E34")
-    same(case("E35"), f"Counts: {OWN if x.own else 'ESPN_Points'}", "E35")
+    same(case("E35"), OWN if x.own else "ESPN_Points", "E35")
     drop, used = str(x.cell("DropPick", "")).strip(), sum(r["first"] and not r["out"] for r in x.rows)
     free = x.places - used
-    same(case("P53"), None if not x.show else f"The drop costs {rounded(x.lost(x.drop['i']), 1):.1f} points in 4 weeks." if x.drop else
+    same(case("P53"), None if not x.show else f"Without {x.drop['found']['player']} you lose {rounded(x.lost(x.drop['i']), 1):.1f} points in 4 weeks." if x.drop else
          "That player is not on your team. Nobody is dropped." if drop else f"{free} of {x.places} places are free." if free > 0 else
          f"Your {x.places} places are full. Pick whom to drop.", "P53")
     most = x.cell("AddMost", "")
@@ -368,9 +368,10 @@ def empty(tmp_path_factory):
 def test_before_the_first_refresh(empty):
     ws = empty[1]["Fantasy"]
     assert ws["B5"].value == NO_DATA
-    for area in ("G10:AC12", "G13:AC28", "G34:AC49", "G57:AC71", "E34:E34", "E8:E9", "E11:E26", "E36:E206"):
+    for area in ("G10:AC12", "G13:AC28", "G34:AC49", "G57:AC71", "E8:E9", "E11:E26", "E36:E206"):
         cells = [c for row in ws[area] for c in row if c.value not in (None, "")]
         assert [c.value for c in cells] == (["Empty slots", "My players with a game", "Left on the bench"] if area == "G10:AC12" else []), area
+    assert ws["E34"].value == "Points that count:" and ws["E35"].value == "ESPN_Points"
     assert not [c.coordinate for row in empty[1]["FantasyCalc"].iter_rows() for c in row if str(c.value).startswith("#")]
 
 
@@ -382,7 +383,51 @@ def test_the_block_to_copy_holds_only_plain_cells(empty):
     assert not [str(m) for m in ws.merged_cells.ranges if m.min_col <= 4 and m.max_row >= 8]
     yellow = {c.coordinate for row in ws.iter_rows() for c in row if c.fill.fgColor.rgb == "FFFFF6D6"}
     inside = {c.coordinate for row in block for c in row}
-    assert yellow - inside == {"H53", "H54", "N53", "N54"} and len(yellow & inside) == 2 + 3 * 16 + 5 + 17 + 150
+    assert yellow - inside == {"E35", "H53", "H54", "N53", "N54"} and len(yellow & inside) == 2 + 3 * 16 + 5 + 17 + 150
+
+
+def test_the_choice_of_the_scoring_stands_next_to_the_points(empty):
+    book = empty[0]
+    ws, start = book["Fantasy"], book["Start"]
+    assert book.defined_names["ScoringPick"].attr_text == "Fantasy!$E$35" and [ws[c].value for c in ("B35", "C35", "E35")] == ["Scoring", "Points", "ESPN_Points"]
+    assert [v.formula1 for v in ws.data_validations.dataValidation if "E35" in v.sqref] == ["ScoringList"]
+    row = next(r for r in range(1, 40) if start.cell(r, 2).value == "Fantasy scoring")
+    shown = start.cell(row, 3)
+    assert shown.value == "=ScoringName" and shown.hyperlink.location == "'Fantasy'!E35" and shown.fill.fgColor.rgb != "FFFFF6D6"
+    assert [n for n, d in book.defined_names.items() if d.attr_text.startswith("Start!")] == ["GameLogSeason", "HistorySeasons"]
+    # Who is sent to the Start sheet for a setting finds it there
+    texts = [str(c.value) for s in book if s.title not in ("Lists", "FantasyCalc") for row in s.iter_rows() for c in row if c.value]
+    assert not [t for t in texts if "Start" in t and re.search("scoring|own points", t)]
+    # Three texts name the cell on Start and Fantasy, and one in the Dictionary
+    assert sum("(E35)" in t or "Fantasy E35" in t or "cell E35" in t for t in texts) == 4
+
+
+@pytest.mark.parametrize("version", ["1.002.03", "1.003.00"])
+def test_the_values_of_an_old_version_can_be_pasted(tmp_path, version):
+    """The block to copy, typed in an old workbook and pasted here as values: all cells, also the empty ones."""
+    if not shutil.which("soffice"):
+        pytest.skip("needs LibreOffice")
+    old = openpyxl.load_workbook(next((fill.PIPELINE.parents[1]).glob(f"*/NBA-Analysis-{version}.xlsx")))["Fantasy"]
+    picks = team(KNOWN[:12], TWO, [4]) | slots(1, 2, 1, 2, 4) | scoring(pts=0.5, ast=4) | {START: MIDDLE, DAYS: 9, "Fantasy!B57": KNOWN[30], "Fantasy!B58": KNOWN[31]}
+    for cell, value in picks.items():
+        if "!" in cell:
+            assert old[cell.split("!")[1]].fill.fgColor.rgb == "FFFFF6D6"
+            old[cell.split("!")[1]] = value
+    typed, pasted = tmp_path / "typed.xlsx", tmp_path / "pasted.xlsx"
+    fill.write(typed, T, picks)
+    fill.write(pasted, T)
+    book = openpyxl.load_workbook(pasted)
+    for row in old["B8:D206"]:
+        for c in row:
+            book["Fantasy"][c.coordinate].value = c.value
+    book[book.defined_names["ScoringPick"].attr_text.split("!")[0]][book.defined_names["ScoringPick"].attr_text.split("!")[1].replace("$", "")] = OWN
+    book.save(pasted)
+    folder = fill.calculate(typed, tmp_path, pasted).parent
+    got, wanted = (openpyxl.load_workbook(folder / f"{n}.xlsx", data_only=True) for n in ("pasted", "typed"))
+    for sheet in ("Fantasy", "Start"):
+        cells = {c.coordinate: c.value for row in wanted[sheet].iter_rows() for c in row}
+        assert {k: got[sheet][k].value for k in cells} == cells and len(cells) > 100, sheet
+    assert got["Fantasy"]["E35"].value == OWN and got["Fantasy"]["E34"].value.endswith("Points that count:") and got["Fantasy"]["I57"].value
 
 
 def test_the_shipped_file_has_the_standard_points_and_nobodys_team(empty):

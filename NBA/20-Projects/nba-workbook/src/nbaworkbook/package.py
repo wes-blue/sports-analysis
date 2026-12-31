@@ -48,7 +48,7 @@ def _zip(files: dict[str, bytes]) -> bytes:
             info.compress_type = zipfile.ZIP_DEFLATED
             info.create_system = 0
             info.external_attr = 0
-            z.writestr(info, data)
+            z.writestr(info, data, compresslevel=9)
     return out.getvalue()
 
 

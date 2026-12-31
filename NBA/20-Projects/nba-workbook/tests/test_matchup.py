@@ -2,7 +2,7 @@
 
 import pytest
 
-from cases import ABBR, EDGE_KEYS, NOW, SEASONS, T, TEAM_IDS, one, rank, rank_mark, row_of, same
+from cases import ABBR, EDGE_KEYS, NOW, SEASONS, T, TEAM_IDS, clock, one, rank, rank_mark, row_of, same
 from nbaworkbook.sheets.stats import DEFENSE_STATS, TEAM_STATS
 
 STATS = {label: (key, high == 1, bool(judged)) for label, key, high, judged in TEAM_STATS}
@@ -45,7 +45,7 @@ def test_heading_and_message(case, match):
                                       "The game you picked is no longer listed. This is the next one." if picked.startswith("2001") else "")
     assert (ws["B6"].value, ws["I6"].value) == (TEAMS[away], TEAMS[home])
     assert ws["H6"].value == ("at (neutral site)" if game and game["neutral_site"] else "at")
-    when = f"{game['game_date']:%a, %b} {game['game_date'].day}" + (f", {game['tipoff_et']} ET" if game["tipoff_et"] else "") if game else "Your own pick"
+    when = f"{game['game_date']:%a, %b} {game['game_date'].day}" + (f", {clock(game['tipoff_et'])} ET" if game["tipoff_et"] else "") if game else "Your own pick"
     assert ws["H8"].value == when
 
 

@@ -55,7 +55,7 @@ function csv(text) {
 }
 
 const read = [];
-// Name: [number of arguments, function]. Excel 2019 does not know the fifth argument of Table.AddIndexColumn, the type.
+// Name: [number of arguments, or the numbers allowed, function]. Excel 2019 does not know the fifth argument of Table.AddIndexColumn, the type.
 const FUNCTIONS = {
   "#duration": [4, () => ({ k: "duration" })],
   "Web.Contents": [2, (site, o) => {
@@ -73,7 +73,7 @@ const FUNCTIONS = {
   }],
   "Table.PromoteHeaders": [2, (t, o) => get(o, "PromoteAllScalars") === true ? table(t.cols.map(c => column(t, c)[0]), t.cols.map(c => column(t, c).slice(1))) : err("PromoteHeaders: options")],
   "Table.ColumnNames": [1, t => [...need(t, "table", "ColumnNames").cols]],
-  "Table.SelectColumns": [2, (t, names) => table(names, need(names, "list", "SelectColumns").map(n => column(t, n)), t.types)],
+  "Table.SelectColumns": [[2, 3], (t, names, missing) => table(names, need(names, "list", "SelectColumns").map(n => missing === "use null" && !t.data.has(n) ? Array(t.n).fill(null) : column(t, n)), t.types)],
   "Table.ReplaceValue": [5, (t, old, value, replacer, names) => replacer === "replace value" ? change(t, names, v => eq(v, old) ? value : v) : err("ReplaceValue: replacer")],
   "Table.TransformColumnTypes": [3, (t, types, culture) => {
     culture === "en-US" || err("TransformColumnTypes: culture");
@@ -120,6 +120,7 @@ const FUNCTIONS = {
     return record(new Map(names.map((n, i) => [need(n, "text", "Record.FromList"), l[i]])));
   }],
   "Record.FieldOrDefault": [2, (r, n) => need(r, "record", "FieldOrDefault").has(need(n, "text", "FieldOrDefault")) ? r.get(n) : null],
+  "Number.FromText": [2, (t, culture) => culture === "en-US" ? t === null ? null : number(t) : err("Number.FromText: culture")],
   "Number.From": [1, v => v === null || typeof v === "number" ? v : typeof v === "boolean" ? Number(v) : number(v)],
   // Of two numbers as near, the even one. 15 digits, so that 2.675 is as near to 2.67 as to 2.68
   "Number.Round": [2, (v, digits) => v === null ? null : toEven(Number((need(v, "number", "Number.Round") * 10 ** need(digits, "number", "Number.Round")).toPrecision(15))) / 10 ** digits],
@@ -136,8 +137,8 @@ const FUNCTIONS = {
     return table(["Content", "Name"], [Object.values(job.cells).map(v => table(["Column1"], [(isL(v) ? v : [v]).map(cell)])), Object.keys(job.cells)]);
   }],
 };
-const exactly = (n, f, name) => (...a) => a.length === n ? f(...a) : err(`${name}: ${a.length} arguments instead of ${n}`);
-const library = { "Int64.Type": "Int64.Type", "QuoteStyle.Csv": "csv", "Order.Ascending": 1, "Order.Descending": -1, "Replacer.ReplaceValue": "replace value" };
+const exactly = (n, f, name) => (...a) => [n].flat().includes(a.length) ? f(...a) : err(`${name}: ${a.length} arguments instead of ${n}`);
+const library = { "Int64.Type": "Int64.Type", "QuoteStyle.Csv": "csv", "Order.Ascending": 1, "Order.Descending": -1, "Replacer.ReplaceValue": "replace value", "MissingField.UseNull": "use null" };
 for (const [name, [n, f]] of Object.entries(FUNCTIONS)) library[name] = exactly(n, f, name);
 
 // The language
