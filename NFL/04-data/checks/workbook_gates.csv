@@ -1,0 +1,2 @@
+gate_id,gate,severity,result,detail
+WB-DATA,Workbook files agree with the season files and the schedule,advisory,PASS,70978 player games and 2766 scheduled games
