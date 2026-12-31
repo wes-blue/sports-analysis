@@ -317,8 +317,8 @@ function continueRefresh() {
 
 function dailyOn() {
   stopClock('dailyRefresh');
-  ScriptApp.newTrigger('dailyRefresh').timeBased().everyDays(1).atHour(6).create();
-  SpreadsheetApp.getActive().toast('On: new data is loaded every day between 6 and 7 in the morning, also when this spreadsheet is closed.', 'NFL', 15);
+  ScriptApp.newTrigger('dailyRefresh').timeBased().everyDays(1).atHour(2).create();
+  SpreadsheetApp.getActive().toast('On: new data is loaded every day between 2 and 3 in the morning, also when this spreadsheet is closed.', 'NFL', 15);
 }
 
 function dailyOff() {
