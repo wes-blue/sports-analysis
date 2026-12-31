@@ -14,7 +14,8 @@ from nbaworkbook.__main__ import build
 from nbaworkbook.queries import DATES, ORDER, queries
 from nbaworkbook.sheets.style import NO_DATA
 
-ANALYSIS = ("Start", "Player", "Matchup", "Matchup Props", "Milestones", "Tonight", "Tonight Milestones", "Props", "Trends", "Fantasy", "Dictionary")
+ANALYSIS = ("Start", "Player", "Matchup", "Matchup Props", "Milestones", "Tonight", "Tonight Milestones", "Props", "Trends", "Fantasy",
+            "Draft", "Draft Teams", "Draft Positions", "Draft History", "Draft Nights", "Dictionary")
 
 
 @pytest.fixture(scope="module")
@@ -26,8 +27,8 @@ def shipped(tmp_path_factory):
 
 def test_tab_colors(shipped):
     book = openpyxl.load_workbook(shipped)
-    assert book.sheetnames == [*ANALYSIS, "FantasyCalc", *ORDER, "Lists"]
-    wanted = {"Start": "1D2B4F", "Player": "2F5D9B", "Matchup": "2F5D9B", "Matchup Props": "2F5D9B", "Milestones": "2F5D9B", "Tonight": "2F5D9B", "Tonight Milestones": "2F5D9B", "Props": "2F5D9B", "Trends": "2F5D9B", "Fantasy": "2F5D9B"}
+    assert book.sheetnames == [*ANALYSIS, "FantasyCalc", "DraftCalc", *ORDER, "Lists"]
+    wanted = {"Start": "1D2B4F", "Player": "2F5D9B", "Matchup": "2F5D9B", "Matchup Props": "2F5D9B", "Milestones": "2F5D9B", "Tonight": "2F5D9B", "Tonight Milestones": "2F5D9B", "Props": "2F5D9B", "Trends": "2F5D9B", "Fantasy": "2F5D9B", "Draft": "2F5D9B", "Draft Nights": "2F5D9B"}
     assert {ws.title: ws.sheet_properties.tabColor.rgb[2:] for ws in book} == {n: wanted.get(n, "D00000") for n in book.sheetnames}
     assert book["Lists"].sheet_state == "hidden"
 

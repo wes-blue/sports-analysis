@@ -19,7 +19,7 @@ TYPE_A_NAME = "Pick a name from the list, or type the full name. Microsoft 365 s
 NAVY, BLUE, RED_TAB = "#1D2B4F", "#2F5D9B", "#D00000"
 BAND, LINE, GROUP, PANEL = "#DCE6F1", "#95B3D7", "#B8CCE4", "#EEF2F8"
 INPUT, INPUT_EDGE = "#FFF6D6", "#C9B458"
-GOOD, BAD = ("#BCE4C6", "#0B4F24"), ("#F8C9C2", "#7A1410")      # fill, text
+GOOD, BAD, AMBER = ("#BCE4C6", "#0B4F24"), ("#F8C9C2", "#7A1410"), ("#FFE3B3", "#7A4A00")        # fill, text
 NOTE, LEAGUE, WARNING = "#4F5B6B", "#5B6675", "#B42318"
 
 
@@ -34,8 +34,8 @@ class Value:
 @dataclass(frozen=True)
 class Column:
     """A column of texts or formulas on the Lists sheet. A sheet finds its cells with page.book.area(head). "{above}" in a
-    formula stands for the cell above, "{above:Head}" for the one above in the column with that head. A formula must not name
-    the column it is in, nor one that names its own, or Excel may see a circle."""
+    formula stands for the cell above, "{above:Head}" for the one above in the column with that head, "{here:Head}" for the one
+    beside it. A formula must not name the column it is in, nor one that names its own, or Excel may see a circle."""
     head: str
     cells: list             # texts, formulas or numbers
     name: str = ""
@@ -128,8 +128,9 @@ class Page:
             room = {"num_format": "@_)"} if side == "right" else {}
             self.write(row, c, content, self.fmt(bg_color=color, font_color="white", bold=True, align=side, **edge, **room, **more))
 
-    def pick(self, name: str, row: int, col: int, value, source=None, message: str = "", last: int | None = None, least: float = 0, refuse: bool = True, **more) -> None:
-        """A yellow cell, known to the formulas by its name, with a list to pick from. Without a source: a number from `least` up.
+    def pick(self, name: str, row: int, col: int, value, source=None, message: str = "", last: int | None = None, least: float = 0, refuse: bool = True, most: int | None = None, **more) -> None:
+        """A yellow cell, known to the formulas by its name, with a list to pick from. Without a source: a number from `least` up,
+        or a whole one from `least` to `most`.
         `more`: for its look. `refuse`: Excel takes only what is in the list. Not for names of players: names.py also finds those spelled another way.
         A number stays a number: in a cell with the text format, Excel would store even a picked one as text."""
         self.name(name, row, col)
@@ -139,7 +140,8 @@ class Page:
                    self.fmt(**look, align="left" if source else "center",
                             num_format="General" if numbers else "@"), last)
         rule = ({"validate": "list", "source": source, "ignore_blank": True, "error_title": "Not in the list", "error_message": message, "show_error": refuse} if source
-                else {"validate": "decimal", "criteria": ">=", "value": least, "error_title": "Not a number", "error_message": message})
+                else {"validate": "decimal", "criteria": ">=", "value": least, "error_title": "Not a number", "error_message": message} if most is None
+                else {"validate": "integer", "criteria": "between", "minimum": least, "maximum": most, "error_title": "Not a number that fits", "error_message": message})
         self.ws.data_validation(row, col, row, col, rule)
 
     def link(self, row: int, col: int, to: tuple[int, int, int, int], look, text: str, tip: str = "", last: int | None = None) -> None:

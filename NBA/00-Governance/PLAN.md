@@ -1,6 +1,6 @@
 # NBA plan
 
-Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026-12-26. Stages 6 and 7 were built without a stop in between and tested by the owner once. The owner asked for Stage 8 on 2026-12-26 and for Stage 9 on 2026-12-28, after seeing pictures of each change; the draft sheet moved to Stage 10. Refer to any item by number and letter, for example 6B.
+Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026-12-26. Stages 6 and 7 were built without a stop in between and tested by the owner once. The owner asked for Stage 8 on 2026-12-26 and for Stage 9 on 2026-12-28, after seeing pictures of each change; the draft sheet moved to Stage 10, and the owner brought it forward on 2026-12-31. Refer to any item by number and letter, for example 6B.
 
 **Goal:** NBA statistics refreshed daily by GitHub Actions and loaded into Excel with Refresh All, for player, team, player props, fantasy league and 10-season trend analysis.
 
@@ -14,7 +14,7 @@ Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026
 | 7 | New Props and Fantasy sheets: workbook 1.001.00 holds 6 and 7 | Done, passed the owner's Excel test on 2026-12-26 |
 | 8 | New Matchup Props sheet: workbook 1.002.03 | Done. 1.002.00 listed wrong players in Excel, 1.002.01 the right ones, 1.002.02 and 1.002.03 are easier to read |
 | 9 | Six ideas from the NFL project and the owner: workbook 1.003.00. Then five extras and the Tonight sheet: workbook 1.004.00. Then the Milestones sheet: workbook 1.005.00. Then Tonight Milestones: workbook 1.006.00 | 9A to 9E done: 1.005.00 passed the owner's Excel test on 2026-12-30. 9F is built and reviewed, the owner's Excel test is open |
-| 10 | Draft sheet, for September 2027 | Approved |
+| 10 | Five Draft sheets: workbook 1.007.00. Then the new season in October 2027 | 10A is built and reviewed, the owner's Excel test is open |
 
 ## Stage 1. Foundation: done
 
@@ -222,15 +222,22 @@ All sheets stay. The owner saw each of the six as a picture, before and after, a
 - Tonight and this sheet use the same code, so a later change reaches both. Each has its own yellow cells.
 - Independent review, then the owner's Excel test. *Done when: the left part equals Tonight, every step matches its separate calculation, and Refresh All works in the owner's Excel.*
 
-## Stage 10. Draft and new season (September and October 2027)
+## Stage 10. Draft and new season
 
-**10A. Draft sheet**
-- Value of each player over the best one left at the position, share of games played in three seasons, and clashes with the picks made so far.
+**10A. Draft sheets: workbook 1.007.00**
+- The owner asked on 2026-12-31 for a tab for the live draft that shows whom to draft from NBA teams they don't have yet. They saw pictures of five sheets and wanted all of them, each on its own tab, to delete what they don't use.
+- Draft: yellow cells for my picks and for the players others took, a last name is enough. Two lists of the best players left: any team, and only teams I don't have. Also whose turn it is, who is not shown and why, and the positions still to fill.
+- Draft Teams, Draft Positions, Draft History (four seasons) and Draft Nights read the names from Draft. Each of the four can be deleted without harm to the others.
+- Ranked by fantasy points per game this season, last season or expected, or with missed games as 0. Before a season has enough games, last season counts.
+- Calculated for the schedule of 2026-27, 10 places in the lineup and everybody healthy: one pair of teammates costs about 2 games a season, two groups of three about 13. So a teammate who is about 1 point per game better is worth it.
+- Independent review, then the owner's Excel test. *Done when: every list and mark matches its separate calculation, a name shows its effect at once, and Refresh All works in the owner's Excel.*
 
 **10B. New season**
-- Watch the change to 2027-28 in October.
+- Watch the change to 2027-28 in October, and the Draft sheets before the first game.
 
 **Later, if the owner asks**
+- Positions as ESPN's fantasy game has them, several per player. The source has one of guard, forward and center. This needs a new source.
+- Fantasy: names that are cut and pasted (not copied) break the sheet's formulas, as Excel then changes them. Draft reads its yellow cells in a way that avoids this.
 - Category leagues.
 
 ## Who does the work

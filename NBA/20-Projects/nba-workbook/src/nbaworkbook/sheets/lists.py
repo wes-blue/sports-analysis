@@ -54,7 +54,7 @@ def write(page: Page, columns: list[Column], values: list[Value]) -> None:
             if isinstance(text, int):
                 page.write(FIRST + i, col, text)
                 continue
-            text = re.sub(r"{above(?::(.+?))?}", lambda m: xl_rowcol_to_cell(FIRST + i - 1, heads.index(m[1]) if m[1] else col), text)
+            text = re.sub(r"{(above|here)(?::(.+?))?}", lambda m: xl_rowcol_to_cell(FIRST + i - (m[1] == "above"), heads.index(m[2]) if m[2] else col), text)
             page.write(FIRST + i, col, (text, shown[i]) if text.startswith(("=", "{=")) else text)
         page.book.areas[column.head] = (FIRST, col, FIRST + len(column.cells) - 1, col)
         if column.name:

@@ -89,11 +89,17 @@ def test_it_is_short_plain_and_easy_to_search(ws, lines):
 
 # The short names and marks on the analysis sheets
 
-SHEETS = ("Player", "Matchup", "Matchup Props", "Milestones", "Tonight", "Tonight Milestones", "Props", "Trends", "Fantasy")
+SHEETS = ("Player", "Matchup", "Matchup Props", "Milestones", "Tonight", "Tonight Milestones", "Props", "Trends", "Fantasy",
+          "Draft", "Draft Teams", "Draft Positions", "Draft History", "Draft Nights")
 # Names of statistics that say everything themselves
 PLAIN = {"Points", "Rebounds", "Assists", "Steals", "Blocks", "Turnovers", "Minutes", "Games played", "Wins", "Losses", "Points scored", "Efficiency", "Fantasy points",
          "Points + rebounds + assists", "Points + rebounds", "Points + assists", "Rebounds + assists", "Steals + blocks", "Three-pointers made", "Three-pointers attempted",
          "Field goals attempted", "Free throws attempted", "Field goal %", "Three-point %", "Free throw %"}
+# Bars and calls on the sheets of the draft: plain words in capitals
+CAPITALS = {sheet: set(re.findall("[A-Z]+", text)) for sheet, text in {
+    "Draft": "MY PICKS, TAKEN BY OTHERS, MY TEAM SO FAR, YOUR TURN, BEST PLAYERS LEFT, ANY TEAM, ONLY TEAMS YOU DON'T HAVE, FEWER THAN OF YOURS ON THE TEAM",
+    "Draft Teams": "TEAM, THE THREE BEST PLAYERS LEFT, WITH, PER GAME, MISSED GAMES", "Draft Positions": "GUARDS, FORWARDS, CENTERS",
+    "Draft History": "PLAYER, ALL FOUR", "Draft Nights": "MY TEAM, WEEK OF, GAMES"}.items()}
 MARKS = "\u25b2\u25bc\u25ba\u25c4\u25cf\u25a0\u25a1\u25ac"
 
 
@@ -132,13 +138,13 @@ def test_a_short_name_means_the_same_as_the_long_one(shorts):
 def test_what_the_sheets_show_is_explained(book, shorts):
     """Every word in capitals, every mark, and on the right sheets."""
     # The values of the data that formulas look for are not shown. FPTS is replaced on Trends, and three cells are named on Fantasy
-    codes = {"NBA", "HOME", "AWAY", "NEUTRAL", "LEAGUE", "TOT", "REG", "POST", "PLAYIN", "CUP", "SEASON", "LAST20", "LAST10", "LAST5", "B8", "D206", fantasy.COUNTS_AT}
+    codes = {"NBA", "ESPN", "HOME", "AWAY", "NEUTRAL", "LEAGUE", "TOT", "REG", "POST", "PLAYIN", "CUP", "SEASON", "LAST20", "LAST10", "LAST5", "B8", "D206", fantasy.COUNTS_AT}
     on = {name: {s for names, _, sheets in shorts if name in names for s in sheets} | ({"Trends"} if name == "FPTS" else set()) for listed, *_ in shorts for name in listed}
     for names, _, sheets in shorts:
         assert set(sheets) <= {*SHEETS, "Start and all sheets with a blue tab"}, names
     for sheet, texts in texts_of(book).items():
         words = {w for t in texts for w in re.findall(r"(?<![\w%+])(?:[A-Z][A-Z0-9]+%?|[A-Z](?:\+[A-Z])+|\d[A-Z]+%?|[a-z]?[A-Z]{2,}%|[A-Z]\d?[A-Z]*%)(?![\w%+])", t)}
-        assert not [w for w in words - codes if sheet not in on.get(w, ())], sheet
+        assert not [w for w in words - codes - CAPITALS.get(sheet, set()) if sheet not in on.get(w, ())], sheet
         assert words - codes, sheet
         for mark in MARKS:
             if any(mark in t for t in texts):
@@ -146,6 +152,6 @@ def test_what_the_sheets_show_is_explained(book, shorts):
 
 
 def test_the_short_names_are_short_and_plain(shorts):
-    assert 50 < len(shorts) < 75 and all(len(meaning) < 140 for _, meaning, _ in shorts)
+    assert 50 < len(shorts) < 90 and all(len(meaning) < 140 for _, meaning, _ in shorts)
     names = [(name, sheet) for names, _, sheets in shorts for name in names for sheet in sheets if name not in MARKS + "PF"]
     assert len(names) == len(set(names))

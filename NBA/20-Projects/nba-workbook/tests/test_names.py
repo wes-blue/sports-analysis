@@ -310,4 +310,4 @@ def test_the_plain_formulas_use_no_array_formula():
     columns = {c.head: c for c in names.columns([Typed("Test", ["PlayerPick"])])}
     exact, = columns["Place by the text"].cells
     assert exact.startswith("=") and not re.search("NameKeys|TypedKeys|TypedNearest|TypedPlaces|" + "|".join(names.FORMULAS), exact)
-    assert columns["Place of the name"].cells[0].startswith("=IF(INDEX(TypedExact,1)>0,INDEX(TypedExact,1),") and not columns["Text or key"].cells[0].startswith("{")
+    assert columns["Place of the name"].cells[0].startswith("=IF({here:Place by the text}>0,{here:Place by the text},") and not columns["Text or key"].cells[0].startswith("{")

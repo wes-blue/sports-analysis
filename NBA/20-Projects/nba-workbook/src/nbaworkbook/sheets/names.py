@@ -23,10 +23,11 @@ tells whether the sheet should show the name.
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from bisect import bisect_right
 
-from xlsxwriter.utility import xl_range_abs
+from xlsxwriter.utility import xl_range_abs, xl_rowcol_to_cell
 
 from .style import FIRST, Column, Page, Typed
 
@@ -136,9 +137,9 @@ def _nearest(text: str) -> str:
     return f'IF({text}="",0,IFERROR(MATCH({padded},NameKeys,0),IFERROR(MATCH({_flat(text)},FlatKeys,0),MOD(9999-MOD({best},1E4),9999))))'
 
 
-def _place(text: str, near: str) -> str:
-    """That place, or -1 when the text holds more names than the one found holds itself."""
-    padded, name = f'" "&{text}&" "', f"INDEX(NameKeys,{near})"
+def _place(text: str, near: str, name: str) -> str:
+    """That place, or -1 when the text holds more names than the one found holds itself. `name`: the key of the one found."""
+    padded = f'" "&{text}&" "'
     return (f"IF({near}=0,0,IF({padded}={name},{near},IF({_held(padded)}=SUM(--(NameKeys={name})),{near},"
             f"IF({_held(padded)}>{_held(name)},-1,{near}))))")
 
@@ -163,7 +164,7 @@ def _exact(cell: str) -> str:
 # 0. Below each other, or with the whole formula in each cell, they would make the file much larger. So the formulas have
 # names and find their place themselves. MAX makes one number of COLUMN or ROW, which give a list in an array formula.
 KEYS_FROM = 100
-_COLUMN, _ROW = f"MAX(COLUMN())-{KEYS_FROM}", f"MAX(ROW())-{FIRST}"
+_COLUMN = f"MAX(COLUMN())-{KEYS_FROM}"
 FORMULAS = {
     "NamePlaces": f"ROW(Lists!$A$1:$A${NAME})",                     # 1, 2, 3, ...
     "TextPlaces": f"ROW(Lists!$A$1:$A${TEXT})",
@@ -173,15 +174,17 @@ FORMULAS = {
     "ShortKeys": 'LEFT(NameKeys,FIND("+",NameKeys&"+")-1)&" "',     # without Jr. A name that has none ends in two spaces: in no text
     "FlatKeys": _flat("NameKeys"),
     "NameRanks": f"1E4*LEN(NameKeys)+9999+{KEYS_FROM}-COLUMN(NameKeys)",
-    "NearestName": _nearest(f"INDEX(TypedKeys,{_ROW})"),
-    "PlaceOfName": _place(f"INDEX(TypedKeys,{_ROW})", f"INDEX(TypedNearest,{_ROW})"),
+    # {Head}: the cell in the same row of that column. INDEX(TypedKeys,...) would need all of them: with one name typed, Excel
+    # would look for every other one again, and calculate all sheets that show players
+    "NearestName": _nearest("{Names typed}"),
+    "PlaceOfName": _place("{Names typed}", "{Nearest name}", "{Key of that name}"),
 }
 
 
-def _text(cell: str, n: int) -> str:
+def _text(cell: str) -> str:
     """What the sheets get as the text of a cell. Letters without a key are a name that was not found, not an empty cell."""
-    typed = f"INDEX(TypedKeys,{n})"
-    return (f'=IF(INDEX(TypedExact,{n})>0,"{SAME}",IFERROR(IF({typed}<>"",{typed},IF(EXACT(UPPER({cell}),LOWER({cell})),"","{FOREIGN}")),'
+    typed = "{here:Names typed}"
+    return (f'=IF({{here:Place by the text}}>0,"{SAME}",IFERROR(IF({typed}<>"",{typed},IF(EXACT(UPPER({cell}),LOWER({cell})),"","{FOREIGN}")),'
             f'IF(TRIM({cell})="","","{FOREIGN}")))')
 
 
@@ -193,12 +196,12 @@ def columns(typed: list[Typed]) -> list[Column]:
         Column("What they become", [letter for _, letter in LETTERS], "Letters"),
         Column("Names typed", [array(f'IF(LEN({c})>{TEXT},"{FOREIGN}",{_key_of(c, "TextPlaces")})') for c, _ in cells], "TypedKeys", [key(s) for _, s in cells]),
         Column("Nearest name", [array("NearestName")] * len(cells), "TypedNearest", 0),
+        Column("Key of that name", ['=IF({here:Nearest name}=0,"",INDEX(NameKeys,{here:Nearest name}))'] * len(cells)),
         Column("Place by the key", [array("PlaceOfName")] * len(cells), "TypedPlaces", 0),
         # From here on without array formulas
         Column("Place by the text", [_exact(c) for c, _ in cells], "TypedExact", 0),
-        Column("Place of the name", [f'=IF(INDEX(TypedExact,{n})>0,INDEX(TypedExact,{n}),IF(TRIM({c})="",0,IFERROR(N(INDEX(TypedPlaces,{n})),0)))' for n, (c, _) in enumerate(cells, start=1)],
-               shown=0),
-        Column("Text or key", [_text(c, n) for n, (c, _) in enumerate(cells, start=1)], shown=[key(s) for _, s in cells]),
+        Column("Place of the name", [f'=IF({{here:Place by the text}}>0,{{here:Place by the text}},IF(TRIM({c})="",0,IFERROR(N({{here:Place by the key}}),0)))' for c, _ in cells], shown=0),
+        Column("Text or key", [_text(c) for c, _ in cells], shown=[key(s) for _, s in cells]),
     ]
 
 
@@ -211,9 +214,11 @@ def write(page: Page, typed: list[Typed]) -> None:
         page.write(0, KEYS_FROM + i, (array("NameKey"), NO_NAME))
     name("NameKeys", 0, KEYS_FROM, 0, KEYS_FROM + ACTIVE + EVERYONE - 1)
     for text, formula in FORMULAS.items():
-        page.book.wb.define_name(text, f"={formula}")
+        beside = re.sub(r"{(\w[\w ]+)}", lambda m: "Lists!" + xl_rowcol_to_cell(0, page.book.areas[m[1]][1], col_abs=True), formula)
+        page.book.wb.define_name(text, f"={beside}")
     for head, end in (("Text or key", "Text"), ("Place of the name", "At")):
         row, col, *_ = page.book.areas[head]
         for t in typed:
-            name(t.name + end, row, col, row + len(t.cells) - 1, col)
+            page.book.areas[t.name + end] = row, col, row + len(t.cells) - 1, col
+            name(t.name + end, *page.book.areas[t.name + end])
             row += len(t.cells)

@@ -10,7 +10,7 @@ from __future__ import annotations
 from fnmatch import fnmatchcase as fnmatch
 
 from ..queries import OWN, PARTS, Query
-from . import fantasy, matchup, matchup_props, milestones, props
+from . import draft, fantasy, matchup, matchup_props, milestones, props
 from .stats import DEFENSE_STATS, PLAYER_STATS, PLAYER_TRENDS, TEAM_STATS, TEAM_TRENDS, is_share
 from .style import GROUP, LINE, NAVY, RED_TAB, Page, Sheet, band
 
@@ -146,11 +146,13 @@ MORE = {
     "fg_pct": ": shots made divided by shots attempted", "fg3_pct": ": threes made divided by threes attempted", "ft_pct": ": free throws made divided by free throws attempted",
     "ts_pct": ": points for each shot, divided by 2. A free throw attempted counts as 0.44 of a shot",
 }
+DRAFT = "Draft, Draft Teams, Draft Positions, Draft History, Draft Nights"
 SHOWN = {       # sheet -> the short names it has
     "Player": [s for s, _ in PLAYER_STATS], "Matchup": [s for s, _ in DEFENSE_STATS], "Matchup Props": ["MIN", *(s for s, _ in matchup_props.STATS)],
     "Milestones": ["MIN", *milestones.SHORT],
     "Tonight": [s for s, _ in PLAYER_STATS], "Tonight Milestones": [s for s, _ in PLAYER_STATS],
     "Props": [s for s, key in PLAYER_STATS if not is_share(key)], "Fantasy": ["EFF", *(text.split("  ")[0] for text, _ in fantasy.SCORING)],
+    **{name: ["FPTS"] for name in DRAFT.split(", ")},
 }
 # Names of statistics as Matchup and Trends write them. "..." stands for the rest of a name
 TEAM_WORDS = [
@@ -170,11 +172,11 @@ TEAM_WORDS = [
     ("Plus/minus", "Points scored minus points allowed while the player is on court"),
     ("Double-doubles, Triple-doubles", "Games with 10 or more in two, or in three, of these: points, rebounds, assists, steals, blocks"),
 ]
-EVERY = "Player, Matchup, Matchup Props, Milestones, Tonight, Tonight Milestones, Props, Fantasy"
+EVERY = f"Player, Matchup, Matchup Props, Milestones, Tonight, Tonight Milestones, Props, Fantasy, {DRAFT}"
 WORDS = [
     ("Games, teams and positions", [
-        ("G, F, C", "Guard, forward, center. G/F: plays both", "Matchup Props, Milestones, Tonight, Tonight Milestones, Fantasy"),
-        ("PG, SG, SF, PF, UTIL", "Lineup slots: point guard, shooting guard, small forward, power forward, and any position", "Fantasy"),
+        ("G, F, C", "Guard, forward, center. G/F: plays both", f"Matchup Props, Milestones, Tonight, Tonight Milestones, Fantasy, {DRAFT}"),
+        ("PG, SG, SF, PF, UTIL", "Lineup slots: point guard, shooting guard, small forward, power forward, and any position", "Fantasy, Draft"),
         ("BOS, LAL, NY ...", "Short names of the teams. The Teams sheet lists all 30", EVERY),
         ("vs, at, @", "vs: at home against. at and @: away against", "Player, Matchup, Milestones, Tonight, Tonight Milestones, Props"),
         ("W, L, W-L", "Won, lost, and both: 20-11 is 20 games won and 11 lost", "Player, Matchup"),
@@ -205,6 +207,17 @@ WORDS = [
         ("Average", "The same average can differ by 0.1 between two sheets: the published averages are already rounded once", EVERY),
         ("few games", f"{props.SMALL} to {props.ENOUGH - 1} games: too few for a percentage", "Props"),
         ("Yellow", "Cells for you: pick from the list, or type", "Start and all sheets with a blue tab"),
+    ]),
+    ("The draft", [
+        ("Rank", "The place among all players with enough games, best first. Drafted players keep theirs", "Draft, Draft Positions, Draft History"),
+        ("Games played", "The share of the team's regular-season games. Of a season that is over: of the most games any team played", "Draft, Draft History"),
+        ("To the next", "The player's FPTS minus those of the next one at the position whose team you may still take", "Draft Positions"),
+        ("Orange", "A team that one of your players is on. On Draft Teams: a team you may take no more players from", "Draft, Draft Teams, Draft Positions, Draft History"),
+        ("green position", "You still have a place to fill for it, with the places of the Fantasy sheet", "Draft"),
+        ("dashed line", "The players above it may be gone at your next turn: so many are picked until then", "Draft"),
+        ("Not shown", f"Good players in no list: they missed {draft.OUT} or more games in a row, or played too few", "Draft"),
+        ("●", "The player's team has a game on that day", "Draft Nights"),
+        ("–", "Nobody, or nothing. On Draft History: no game in that season, or before the player's first season in the data", "Draft Teams, Draft History, Draft Nights"),
     ]),
 ]
 PARTS = "Short names and marks on the sheets", "Columns of the data sheets"
