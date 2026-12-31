@@ -107,10 +107,11 @@ class Stage:
 
     def copy_in(self, source: Path, relative: str) -> None:
         """Copy a published file into the stage, with CRLF line endings (a Windows checkout)
-        turned back into the published ``\n``."""
+        turned back into the published ``\n``. A compressed file is copied byte for byte."""
         target = self.path(relative)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(lf_bytes(Path(source).read_bytes()))
+        data = Path(source).read_bytes()
+        target.write_bytes(data if relative.endswith(".gz") else lf_bytes(data))
 
     def files(self) -> list[str]:
         """Every staged file, relative with '/' separators, sorted."""
