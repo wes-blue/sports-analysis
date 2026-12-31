@@ -28,6 +28,9 @@ AUTOMATIC, UNITS = "Automatic", (1, 2, 5)   # points in steps of
 BIG, SMALL, LIMIT = 5, 2, 15                # automatic: steps of 5 for a player with an average of 15 or more
 FAINT = "#6F7886"                           # the steps never reached: quiet, but still easy to read
 OFTEN = 6                                   # of 10 games: how often a safer step was reached at least
+SORTED = "The PlayerGames sheet was sorted. There, click Data > Clear (next to Sort), then Data > Refresh All."
+SIZES = f"Steps of {BIG}, or of {SMALL} for a player whose averages are all under {LIMIT}"
+FEWER = "Fewer is better. Green and dashed only say how often."
 # Name, column of PlayerGames ("": the chosen fantasy scoring), steps shown
 GROUPS = (
     ("Points", "pts", 10), ("Rebounds", "reb", 10), ("Assists", "ast", 10), ("Threes made", "fg3m", 10), ("Points + rebounds + assists", "pra", 10),
@@ -78,9 +81,9 @@ def _roster(side: str, k: int) -> dict[str, str]:
     }
 
 
-def _games(column: str, first: str, last: str) -> str:
-    """Formula: a column of PlayerGames from one row to another. "": the fantasy points."""
-    return ":".join(f"INDEX(PlayerGames[{column}],{r})" if column else f"INDEX(PlayerGames[#Data],{r},MsScoring)" for r in (first, last))
+def games(column: str, first: str, last: str, place: str = "MsScoring") -> str:
+    """Formula: a column of PlayerGames from one row to another. "": the column with the number `place`, here the fantasy points."""
+    return ":".join(f"INDEX(PlayerGames[{column}],{r})" if column else f"INDEX(PlayerGames[#Data],{r},{place})" for r in (first, last))
 
 
 def _met(slot: int) -> tuple[str, str]:
@@ -103,7 +106,7 @@ def _man(n: int) -> dict[str, str]:
     above = f'+COUNTIF({_at("MsWishes", first_of_team)}:{_at("MsWishes", n - 1)},{wish})' if k > 1 else ""
     whole, end = "PlayerGames[player_id]", f"{first}+{count}-1"
     order = "PlayerGames[game_order]"
-    those, orders = _games("player_id", first, end), _games("game_order", first, end)
+    those, orders = games("player_id", first, end), games("game_order", first, end)
     return {
         # Rows of FantasyPlayers: the main player, and the one in the yellow cell. 0: not on this team
         "MsMains": f'IF({k}>Ms{side}Count,"",INDEX(Ms{side}Listed,{k}))',
@@ -120,7 +123,7 @@ def _man(n: int) -> dict[str, str]:
                       f"IFERROR(IF(AND(INDEX({order},{first})=MAX({orders}),INDEX({order},{end})=MIN({orders})),1,0),1))))",
         "MsLast": f'IF(OR({first}=0,COUNTIF(MsTogether,0)>0),0,{end})',
         # This season, and in the seasons that count against the opponent
-        **{name: f'IF({last}=0,0,COUNTIF({_games("season", first, last)},">="&{since}))' for name, since in (("MsSeasonGames", "CurrentSeason"), ("MsRecentGames", "MsSince"))},
+        **{name: f'IF({last}=0,0,COUNTIF({games("season", first, last)},">="&{since}))' for name, since in (("MsSeasonGames", "CurrentSeason"), ("MsRecentGames", "MsSince"))},
     }
 
 
@@ -135,20 +138,58 @@ def _count(i: int) -> str:
     n, k = divmod(i - 1, len(CHOICES))
     season, (rows, rival) = _at("MsSeasonGames", n + 1), _met(n + 1)
     if k == VERSUS - 1:
-        return f'IF({_at("MsRecentGames", n + 1)}=0,0,COUNTIF({_games("opponent", *rows)},{rival}))'
+        return f'IF({_at("MsRecentGames", n + 1)}=0,0,COUNTIF({games("opponent", *rows)},{rival}))'
     return season if k == 0 else f"MIN({LAST_GAMES[k - 1]},{season})"
 
 
 # ---------------------------------------------------------------- the rows of the tables
+# The rules of the steps. Tonight Milestones has the same, so they get the cells and names to read. Steps are counted from 1: with steps of 5, the third one is 15+
+def reached(values: str, number: str, opponents: str, rival: str) -> str:
+    """Formula: in how many games the player had this number or more. `rival`: "*" counts the games against any team."""
+    return f'COUNTIFS({values},">="&{number},{opponents},{rival})'
+
+
+def step_text(number: str, n: str, times: str) -> str:
+    """Formula: 20+  7/10, or only 20+ without a game."""
+    return f'{number}&"+"&IF({n}=0,"","  "&{times}&"/"&{n})'
+
+
+def usual_unit(means: str) -> str:
+    """Formula: the size of the steps for points, which follows from the five averages of the player."""
+    return f"IF(ROUND(MAX({means}),9)>={LIMIT},{BIG},{SMALL})"
+
+
+def middle(means: str, unit: str) -> str:
+    """Formula: the first of ten steps around the five averages."""
+    return f"MAX(1,INT(ROUND((MIN({means})+MAX({means}))/2/{unit},9))-{len(STEPS) // 2 - 1})"
+
+
+def green_step(means: str, which: str, n: str, unit: str) -> str:
+    """Formula: the highest step at or below the average that counts, 0 for none. `n`: its games."""
+    return f"IF({n}=0,0,MAX(0,INT(ROUND(INDEX({means},{which})/{unit},9))))"
+
+
+def safer_step(which: str, n: str, unit: str, green: str, hits: str, values: str, opponents: str, rival: str) -> str:
+    """Formula: the next step to the left that was reached more often than green (`hits`), and often enough. Without a green step it can only be the first one."""
+    enough = f"MAX({hits}+1,INT(({OFTEN}*{n}+9)/10))"                                       # games: more than green, and at least 60%
+    # LARGE takes one column only: the games against others become 0 here, far below all games against the opponent
+    large = f"IF({which}={VERSUS},SUMPRODUCT(LARGE(({opponents}={rival})*({values}+1000),{enough}))-1000,LARGE({values},{enough}))"
+    return f"IF({n}=0,0,IF({enough}>{n},0,MAX(0,MIN(MAX(1,{green}),INT(ROUND({large}/{unit},9))))))"
+
+
+def first_step(green: str, safe: str, around: str, back: str) -> str:
+    """Formula: the first step shown. `around`: the one around the averages, but with green and one step above it, and with the safer one if both fit. `back`: 2 minus the steps shown."""
+    return f"IF({green}=0,IF({safe}=0,{around},1),MAX(1,MIN(MAX({around},{green}+{back}),IF(AND({safe}>0,{safe}>={green}+{back}),{safe},{green}))))"
+
+
 def _reached(i: int, number: str) -> str:
-    """Formula: in how many of the games that count for a row the player had this number or more."""
     g, slot = divmod(i - 1, SLOTS)
     rows = _at("MsFirst", slot + 1), _at("MsTo", i)
-    return f'COUNTIFS({_games(GROUPS[g][1], *rows)},">="&{number},{_games("opponent", *rows)},{_at("MsRivals", i)})'
+    return reached(games(GROUPS[g][1], *rows), number, games("opponent", *rows), _at("MsRivals", i))
 
 
 def _line(i: int) -> dict[str, str]:
-    """What the steps of row i need. Steps are counted from 1: with steps of 5, the third one is 15+."""
+    """What the steps of row i need."""
     g, slot = divmod(i - 1, SLOTS)
     slot += 1
     _, key, shown = GROUPS[g]
@@ -156,25 +197,18 @@ def _line(i: int) -> dict[str, str]:
     means = f"Milestones!{xl_range_abs(r, MEANS[0], r, MEANS[-1])}"
     which, n, unit, green, hits, safe = (_at(name, i) for name in ("MsWhich", "MsGames", "MsUnits", "MsGreen", "MsGreenHits", "MsSafe"))
     first, to = _at("MsFirst", slot), _at("MsTo", i)
-    values, enough = _games(key, first, to), f"MAX({hits}+1,INT(({OFTEN}*{n}+9)/10))"       # games: more than green, and at least 60%
-    # LARGE takes one column only: the games against others become 0 here, far below all games against the opponent
-    large = f"IF({which}={VERSUS},SUMPRODUCT(LARGE(({_games('opponent', first, to)}={_rival(slot)})*({values}+1000),{enough}))-1000,LARGE({values},{enough}))"
-    middle = "1" if shown < len(STEPS) else f"MAX(1,INT(ROUND((MIN({means})+MAX({means}))/2/{unit},9))-{shown // 2 - 1})"
     return {
         "MsWhich": f'IF(MsOwn{i}="",MsBy,IFERROR(MATCH(MsOwn{i},MsChoices,0),MsBy))',
         "MsGames": _at("MsCounts", f"{(slot - 1) * len(CHOICES)}+{which}"),
         # The games that count: down to which row of PlayerGames, and against whom. "*": any team
         "MsTo": f"{first}+IF({which}={VERSUS},{_at('MsRecentGames', slot)},{n})-1",
         "MsRivals": f'IF({which}={VERSUS},{_rival(slot)},"*")',
-        "MsUnits": f"IF(MsUnit>0,MsUnit,IF(ROUND(MAX({means}),9)>={LIMIT},{BIG},{SMALL}))" if key in POINTS else "1",
-        # The highest step at or below the average, 0 for none
-        "MsGreen": f"IF({n}=0,0,MAX(0,INT(ROUND(INDEX({means},{which})/{unit},9))))",
+        "MsUnits": f"IF(MsUnit>0,MsUnit,{usual_unit(means)})" if key in POINTS else "1",
+        "MsGreen": green_step(means, which, n, unit),
         "MsGreenHits": f"IF({green}=0,0,{_reached(i, f'{green}*{unit}')})",
-        # The next step to the left that was reached more often, and often enough. Without a green step it can only be the first one
-        "MsSafe": f"IF({n}=0,0,IF({enough}>{n},0,MAX(0,MIN(MAX(1,{green}),INT(ROUND({large}/{unit},9))))))",
+        "MsSafe": safer_step(which, n, unit, green, hits, games(key, first, to), games("opponent", first, to), _rival(slot)),
         "MsSafeHits": f"IF({safe}=0,0,{_reached(i, f'{safe}*{unit}')})",
-        # The first step shown: around the averages, but with green and one step above it, and with the safer one if both fit
-        "MsStart": f"IF({green}=0,IF({safe}=0,{middle},1),MAX(1,MIN(MAX({middle},{green}+{2 - shown}),IF(AND({safe}>0,{safe}>={green}+{2 - shown}),{safe},{green}))))",
+        "MsStart": first_step(green, safe, middle(means, unit) if shown == len(STEPS) else "1", str(2 - shown)),
     }
 
 
@@ -198,7 +232,7 @@ def _problems() -> str:
         unknown("MsByPick", "MsChoices", f"Highlight by: not in the list. {CHOICES[USUAL - 1]} is used."),
         unknown("MsVsPick", "MsSeasonsList", f"Against opponent: not in the list. {SEASONS[USUAL_SEASONS - 1][0]} is used."),
         f'IF(OR(MsUnit>0,MsStepPick="",MsStepPick="{AUTOMATIC}"),"","  Points in steps of: pick {AUTOMATIC}, 1, 2 or 5. {AUTOMATIC} is used.")',
-        'IF(COUNTIF(MsTogether,0)=0,"","  The PlayerGames sheet was sorted. There, click Data > Clear (next to Sort), then Data > Refresh All.")',
+        f'IF(COUNTIF(MsTogether,0)=0,"","  {SORTED}")',
         f'IF(MsFault=0,"","  Swap for: """&CHOOSE(MsFault,{",".join(f"MsSwap{n}" for n in range(1, SLOTS + 1))})&""" is "&IF(INDEX(MsFaults,MsFault)=1,"not on this team",'
         f'"already a main player or chosen above")&" and does not count."&IF({bad}=1,"",IF({bad}=2,"  One more does not count.","  "&{bad}-1&" more do not count.")))'))
 
@@ -379,26 +413,25 @@ def _table(page: Page, g: int) -> None:
         page.write(r, PLAYER, ("=" + _at("MsNames", slot), ""), look(PLAYER, bold=True, align="left", indent=1))
         page.write(r, TEAM, (f'=IF({man}="","",{"MsAwayCode" if slot <= MAIN else "MsHomeCode"})', ""), look(TEAM))
         for w, c in enumerate(MEANS, start=1):
-            games, first = _at("MsCounts", (slot - 1) * len(CHOICES) + w), _at("MsFirst", slot)
+            n, first = _at("MsCounts", (slot - 1) * len(CHOICES) + w), _at("MsFirst", slot)
             if w == VERSUS:
                 rows, rival = _met(slot)
-                blank, total = f'IF({man}="","","–")', f"SUMIFS({_games(key, *rows)},{_games('opponent', *rows)},{rival})"
+                blank, total = f'IF({man}="","","–")', f"SUMIFS({games(key, *rows)},{games('opponent', *rows)},{rival})"
             else:
-                blank, total = '""', f"SUM({_games(key, first, f'{first}+{games}-1')})"
-            page.write(r, c, (f"=IF({games}=0,{blank},{total}/{games})", ""), look(c, num_format="0.0"))
+                blank, total = '""', f"SUM({games(key, first, f'{first}+{n}-1')})"
+            page.write(r, c, (f"=IF({n}=0,{blank},{total}/{n})", ""), look(c, num_format="0.0"))
         page.pick(f"MsOwn{i}", r, OWN, "", "=MsChoices", "Pick one of the five averages, or clear the cell: then the one at the top counts.", valign="vcenter", **dark)
         for j, c in enumerate(STEPS):
             number = f"({_at('MsStart', i)}+{j})*{_at('MsUnits', i)}"
-            page.write(r, c, (f'=IF({man}="","",{number}&"+"&IF({_at("MsGames", i)}=0,"","  "&{_reached(i, number)}&"/"&{_at("MsGames", i)}))', "") if j < shown else None, look(c))
+            page.write(r, c, (f'=IF({man}="","",{step_text(number, _at("MsGames", i), _reached(i, number))})', "") if j < shown else None, look(c))
 
 
 def _remark(page: Page, key: str):
     """What a reader of the table should know, in its bar."""
-    shown = f"Steps of {BIG}, or of {SMALL} for a player whose averages are all under {LIMIT}"
-    steps = f'IF(MsUnit>0,"Steps of "&MsUnit,"{shown}")'
+    steps = f'IF(MsUnit>0,"Steps of "&MsUnit,"{SIZES}")'
     if key == "":
-        return f'={steps}&".  Scoring: "&SUBSTITUTE(ScoringName,"_"," ")&", picked on the Fantasy sheet"', f"{shown}.  Scoring: {page.book.scoring[0].replace('_', ' ')}, picked on the Fantasy sheet"
-    return (f"={steps}", shown) if key in POINTS else "Fewer is better. Green and dashed only say how often." if key == "tov" else None
+        return f'={steps}&".  Scoring: "&SUBSTITUTE(ScoringName,"_"," ")&", picked on the Fantasy sheet"', f"{SIZES}.  Scoring: {page.book.scoring[0].replace('_', ' ')}, picked on the Fantasy sheet"
+    return (f"={steps}", SIZES) if key in POINTS else FEWER if key == "tov" else None
 
 
 def _marks(page: Page) -> None:

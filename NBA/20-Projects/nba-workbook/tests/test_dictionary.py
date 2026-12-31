@@ -89,7 +89,7 @@ def test_it_is_short_plain_and_easy_to_search(ws, lines):
 
 # The short names and marks on the analysis sheets
 
-SHEETS = ("Player", "Matchup", "Matchup Props", "Milestones", "Tonight", "Props", "Trends", "Fantasy")
+SHEETS = ("Player", "Matchup", "Matchup Props", "Milestones", "Tonight", "Tonight Milestones", "Props", "Trends", "Fantasy")
 # Names of statistics that say everything themselves
 PLAIN = {"Points", "Rebounds", "Assists", "Steals", "Blocks", "Turnovers", "Minutes", "Games played", "Wins", "Losses", "Points scored", "Efficiency", "Fantasy points",
          "Points + rebounds + assists", "Points + rebounds", "Points + assists", "Rebounds + assists", "Steals + blocks", "Three-pointers made", "Three-pointers attempted",

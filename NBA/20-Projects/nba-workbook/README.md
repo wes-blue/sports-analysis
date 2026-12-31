@@ -1,6 +1,6 @@
 # NBA workbook
 
-Builds [`NBA-Analysis-1.005.00.xlsx`](../../30-Deliverables/NBA-Analysis-1.005.00.xlsx). The workbook ships without data. **Data > Refresh All** loads the published files.
+Builds [`NBA-Analysis-1.006.00.xlsx`](../../30-Deliverables/NBA-Analysis-1.006.00.xlsx). The workbook ships without data. **Data > Refresh All** loads the published files.
 
 To use the workbook, see its Start sheet or [the project page](../../README.md#the-workbook).
 
@@ -9,7 +9,7 @@ To use the workbook, see its Start sheet or [the project page](../../README.md#t
 | File | Holds |
 |---|---|
 | `src/nbaworkbook/queries.py` | One Power Query per published file (`TeamGames` adds who won, the order of the games, and what the pace and the ratings need from the opponent's row), and two that read the files of single games: `GameLog` for one season, `PlayerGames` for the players of today over several seasons. `Scoring` reads the scoring file. The queries also calculate the points for "My own points", and the efficiency. `PlayerHistory` keeps only what Matchup Props needs: it turns shots, free throws, fouls and double-doubles into the totals for `FPTS`, `EFF` and `TS%`, and leaves those columns out. Every column gets its type by name. |
-| `src/nbaworkbook/sheets/` | The sheets: one module each for Start, Player, Matchup, Matchup Props, Milestones, Tonight, Props, Trends and Fantasy (with its sheet of calculations), `dictionary.py` for the Dictionary, `data.py` for the data sheets, `lists.py` for the hidden Lists sheet with helper cells, `stats.py` for the statistics each sheet shows, `names.py` to find the player a typed name means, and `style.py` for the colors and shared helpers |
+| `src/nbaworkbook/sheets/` | The sheets: one module each for Start, Player, Matchup, Matchup Props, Milestones, Tonight, Tonight Milestones, Props, Trends and Fantasy (with its sheet of calculations), `dictionary.py` for the Dictionary, `data.py` for the data sheets, `lists.py` for the hidden Lists sheet with helper cells, `stats.py` for the statistics each sheet shows, `names.py` to find the player a typed name means, and `style.py` for the colors and shared helpers |
 | `src/nbaworkbook/package.py` | Adds the queries to the file, in the form Excel writes them |
 
 **To add a sheet:**
@@ -38,6 +38,8 @@ A name must not equal the name of a table, or Excel rejects the file. A test che
 - `EFF` is the efficiency: PTS + REB + AST + STL + BLK, minus missed field goals, missed free throws and turnovers.
 
 **Milestones.** `PlayerGames` holds the games of a player together, the newest first. So the sheet looks up each player once and counts in a few hundred rows instead of 100,000. When somebody sorts that table, the sheet shows no numbers and says how to undo it: Data > Clear on `PlayerGames`, then Refresh All, because Excel keeps a sort at a refresh.
+
+**Tonight Milestones.** The list comes from `sheets/tonight.py` and the rules of the steps from `sheets/milestones.py`, so a change there reaches both sheets. Lists walks through `PlayerGames` once, from player to player, and only when the data changes: a click in a yellow cell counts in the games of the shown players alone.
 
 **Shares and ratings.** A percentage, a rate, the pace or a rating of several games is never the average of their values: the parts are added up first, then divided. `TEAM_GAMES` in `sheets/trends.py` lists the parts for teams. A game without statistics counts as won or lost, but not in an average.
 
@@ -80,6 +82,7 @@ The tests need Node.js and LibreOffice. GitHub runs them on every pull request t
 | `test_props.py` | The same for Props, with lists of real players: a full one, one with opponents of your own, one without a coming game, one full of mistakes, and an empty one |
 | `test_matchup_props.py` | The same for Matchup Props, with eleven games and settings: also teams with nobody at a position, more than 40 players, a player who changed teams, and yellow cells full of mistakes |
 | `test_tonight.py` | The same for Tonight, in both layouts, with 33 days, filters and data sheets: also a day with 15 games, one game, teams without a player, neutral sites, your own points, a player who changed teams, days gone by, no games at all, and yellow cells that are empty or full of mistakes. The same numbers as on Props, Matchup Props and Matchup |
+| `test_milestones.py`, `test_tonight_milestones.py` | The same for the steps of these two sheets, with every mark and message, also when somebody sorted `PlayerGames` or it is empty. The left part of Tonight Milestones equals Tonight |
 | `test_excel_columns.py` | No function gets a whole column where Excel would calculate one row only. LibreOffice hides that mistake |
 | `test_fantasy.py` | Every lineup, drop and suggestion equals the separate calculation in `league.py`, for 24 teams: no players, 16 players, only centers, own points, unknown names, days outside the season, and random teams. The yellow cells of older versions can be pasted in. |
 | `test_workbook.py` | The tab colors, the texts before the first refresh, room for every value on the data sheets, and marks there that follow filters and sorting |

@@ -9,11 +9,17 @@ Both layouts use the same cells. What stands in a row is decided once, by a key 
     3002    Game by game: the player in place 2 of the team on side 3 (sides: see _side)
     3000    the heading of that team
     -3      the heading of the third game of the day
+
+The sheet Tonight Milestones (tonight_milestones.py) has the same list, with yellow cells of its own and more columns. Everything is
+written here once, with the names of Tonight. For the other sheet, `named` puts Tm in the place of Tonight in every name.
 """
 
 from __future__ import annotations
 
-from xlsxwriter.utility import xl_range_abs, xl_rowcol_to_cell
+import re
+from dataclasses import replace
+
+from xlsxwriter.utility import quote_sheetname, xl_range_abs, xl_rowcol_to_cell
 
 from .fantasy import LEAGUE, P_ID, POOL
 from .props import SUMS
@@ -44,6 +50,45 @@ WIDTHS = (7, 26, 6, 7, 13, 10, 9, *[8] * len(AVERAGES), 10, 10, 13, 9)
 HEAD = 7                                    # the two rows of headings
 FIRST = HEAD + 2
 LAST = FIRST + ROWS - 1
+# What depends on the data alone. Both sheets with the list use it
+SHARED = {"TonightStatList", "TonightStatKeys", "TonightSumOne", "TonightSumTwo", "TonightDays", "TonightDayNames", "TonightDayList", "TonightRows", "TonightIDs"}
+
+
+def named(text: str, prefix: str) -> str:
+    """A formula, or a name, for the sheet whose names begin with `prefix` instead of Tonight."""
+    return re.sub(r"\bTonight[A-Z]\w*", lambda m: m[0] if m[0] in SHARED else prefix + m[0].removeprefix("Tonight"), text)
+
+
+class ListPage(Page):
+    """A page with the list. All that is written on it gets the names of its sheet. `more`: columns between Rank and the hidden ones."""
+
+    def __init__(self, page: Page, prefix: str = "Tonight", more: int = 0) -> None:
+        super().__init__(page.book, page.ws)
+        self.prefix, self.more, self.right = prefix, more, RANK + more
+
+    def named(self, text: str) -> str:
+        return named(text, self.prefix)
+
+    def at(self, c: int) -> int:
+        """Where a column of Tonight stands on this sheet."""
+        return c if c <= RANK else c + self.more
+
+    def define(self, name: str, formula: str) -> None:
+        """A name for more than one cell. The other sheet shares some of them: they are there already."""
+        if self.prefix == "Tonight" or name not in SHARED:
+            self.book.wb.define_name(self.named(name), self.named(formula))
+
+    def name(self, name: str, row: int, col: int) -> None:
+        super().name(self.named(name), row, col)
+
+    def write(self, row: int, col: int, content, *args, **options) -> None:
+        super().write(row, col, (self.named(content[0]), content[1]) if isinstance(content, tuple) else content, *args, **options)
+
+    def pick(self, name: str, row: int, col: int, value, source=None, *args, **options) -> None:
+        super().pick(self.named(name), row, col, value, self.named(source) if isinstance(source, str) else source, *args, **options)
+
+    def rule(self, area: tuple[int, int, int, int], criteria: str, **look) -> None:
+        super().rule(area, self.named(criteria), **look)
 
 
 _EMPTY = '""'
@@ -218,36 +263,47 @@ VALUES = (
 )
 
 
+def helpers(prefix: str) -> tuple[tuple[Value, ...], tuple[Column, ...]]:
+    """VALUES and COLUMNS for the other sheet with the list, without what both share."""
+    return (tuple(replace(v, name=named(v.name, prefix), formula=named(v.formula, prefix)) for v in VALUES),
+            tuple(replace(c, head=named(c.head, prefix), name=named(c.name, prefix), cells=[named(x, prefix) if isinstance(x, str) else x for x in c.cells]) for c in COLUMNS if c.name not in SHARED))
+
+
 def write(page: Page) -> None:
-    ws = page.ws
-    page.title("Tonight", RANK, through=True)
+    draw(ListPage(page))
+
+
+def draw(page: ListPage, problems: tuple[str, ...] = ()) -> None:
+    """The list with all that stands above it. `problems`: more texts for the red line on top, as in _notes."""
+    ws, sheet = page.ws, quote_sheetname(page.ws.get_name())
+    page.title(ws.get_name(), page.right, through=True)
     ws.set_column(KEY, KEY, None, None, {"hidden": True})
     for c, width in enumerate(WIDTHS, start=PLACE):
         ws.set_column(c, c, width)
-    ws.set_column(ROSTER, PLAYED, None, None, {"hidden": True})
+    ws.set_column(page.at(ROSTER), page.at(PLAYED), None, None, {"hidden": True})
     ws.freeze_panes(FIRST, POSITION)
     ws.set_zoom(85)                         # so that a laptop shows every column
     ws.repeat_rows(HEAD, HEAD + 1)
     # Only the rows of the list are printed
-    page.book.wb.define_name("Tonight!_xlnm.Print_Area", f"=Tonight!{xl_rowcol_to_cell(0, PLACE, True, True)}:"
-                             f"INDEX(Tonight!{xl_range_abs(0, RANK, LAST, RANK)},{FIRST}+MAX(1,MIN({ROWS},TonightLength)))")
+    page.define(f"{sheet}!_xlnm.Print_Area", f"={sheet}!{xl_rowcol_to_cell(0, PLACE, True, True)}:"
+                f"INDEX({sheet}!{xl_range_abs(0, page.right, LAST, page.right)},{FIRST}+MAX(1,MIN({ROWS},TonightLength)))")
     _picks(page)
-    _notes(page)
+    _notes(page, problems)
     _heads(page)
     _list(page)
     _marks(page)
 
 
-def _filled(page: Page, name: str, count: str) -> str:
+def _filled(page: ListPage, name: str, count: str) -> str:
     """The first cells of a list, without the empty ones below them."""
-    first, col, last, _ = page.book.areas[name]
+    first, col, last, _ = page.book.areas[page.named(name)]
     return f"=Lists!{xl_rowcol_to_cell(first, col, True, True)}:INDEX(Lists!{xl_range_abs(first, col, last, col)},1+{count})"
 
 
-def _picks(page: Page) -> None:
-    page.book.wb.define_name("TonightIDs", "=" + LEAGUE.down(P_ID))         # as numbers, in the order of FantasyPlayers
-    page.book.wb.define_name("TonightDayList", _filled(page, "TonightDayNames", "COUNT(TonightDays)"))
-    page.book.wb.define_name("TonightGameList", _filled(page, "TonightGameNames", "TonightGameCount"))
+def _picks(page: ListPage) -> None:
+    page.define("TonightIDs", "=" + LEAGUE.down(P_ID))                      # as numbers, in the order of FantasyPlayers
+    page.define("TonightDayList", _filled(page, "TonightDayNames", "COUNT(TonightDays)"))
+    page.define("TonightGameList", _filled(page, "TonightGameNames", "TonightGameCount"))
     for label, name, first, last, value, source, message in (
             ("Show", "TonightShowPick", PLAYER, PLAYER, ONE_LIST, [*LAYOUTS], f"Pick {ONE_LIST} or {BY_GAME}."),
             ("Day", "TonightDayPick", TEAM, OPPONENT, NEXT, "=TonightDayList", "Pick a day from the list."),
@@ -263,11 +319,14 @@ def _picks(page: Page) -> None:
     page.rule((2, LAST10, 3, LAST10), "=NOT(TonightByGame)", bg_color="#FFFFFF", font_color=FAINT)
 
 
-def _notes(page: Page) -> None:
+def unknown(pick: str, listed: str, empty: str, text: str) -> str:
+    """Formula: a text, with two spaces behind it, when a yellow cell holds what is not in its list."""
+    return f'IF(AND({pick}<>"",{pick}<>"{empty}",ISNA(MATCH({pick},{listed},0))),"{text}  ","")'
+
+
+def _notes(page: ListPage, more: tuple[str, ...] = ()) -> None:
     """What does not fit in the yellow cells, what the list holds, and how to read it: above the list, which is long."""
-    def unknown(pick: str, listed: str, empty: str, text: str) -> str:
-        return f'IF(AND({pick}<>"",{pick}<>"{empty}",ISNA(MATCH({pick},{listed},0))),"{text}  ","")'
-    problems = "&".join((
+    problems = "&".join((                   # each one with two spaces behind it
         unknown("TonightShowPick", f'{{"{ONE_LIST}","{BY_GAME}"}}', ONE_LIST, f"Show: pick {ONE_LIST} or {BY_GAME}. {ONE_LIST} is used."),
         unknown("TonightDayPick", "TonightDayNames", NEXT, "The day you picked is over or not in the list. This is the next one."),
         unknown("TonightGamePick", "TonightGameNames", ALL, "The game you picked is not on this day. All games are shown."),
@@ -275,7 +334,7 @@ def _notes(page: Page) -> None:
         unknown("TonightSortPick", "TonightStatList", DEFAULT, f"Statistic not in the list. {DEFAULT} is shown."),
         f'IF(AND(TRIM(TonightMinPick)<>"",NOT(ISNUMBER(TonightMinPick))),"Smallest MIN is not a number. {LEAST} is used.  ","")',
         'IF(OR(TonightLong,TonightLongPick="",TonightLongPick="No"),"","Include 5+ missed: pick Yes or No. No is used.  ")',
-        f'IF(AND(TonightByGame,TRIM(TonightTeamPick)<>"",IF(ISNUMBER(TonightTeamPick),OR(TonightTeamPick<1,TonightTeamPick>{MOST}),TRUE)),"Players per team: type a number from 1 to {MOST}. {PER_TEAM} is used.  ","")',
+        f'IF(AND(TonightByGame,TRIM(TonightTeamPick)<>"",IF(ISNUMBER(TonightTeamPick),OR(TonightTeamPick<1,TonightTeamPick>{MOST}),TRUE)),"Players per team: type a number from 1 to {MOST}. {PER_TEAM} is used.  ","")', *more,
         # In the data a day is US Eastern, and TODAY() is the reader's own: after midnight in Europe the games are still on
         'IF(TonightDay<TODAY(),"If these games are over, click Data > Refresh All.","")'))
     page.write(1, PLACE, (f'=IF(COUNT(Status[data_through])=0,"{NO_DATA}",IF(TonightDay="","No games in the next 7 days.",{problems}))', NO_DATA),
@@ -317,10 +376,10 @@ def _last10(season: str) -> str:
             f'IFERROR({_search(player, "LAST10")},""))')
 
 
-def _list(page: Page) -> None:
+def _list(page: ListPage) -> None:
     for i in range(ROWS):
         r, n = FIRST + i, i + 1
-        key, roster, season, last10, side, defense = (f"${xl_rowcol_to_cell(r, c)}" for c in (KEY, ROSTER, SEASON_ROW, LAST10_ROW, SIDE, DEFENSE))
+        key, roster, season, last10, side, defense = (f"${xl_rowcol_to_cell(r, page.at(c))}" for c in (KEY, ROSTER, SEASON_ROW, LAST10_ROW, SIDE, DEFENSE))
 
         def of(column: str) -> str:
             return _at(f"FantasyPlayers[{column}]", roster)
@@ -338,13 +397,13 @@ def _list(page: Page) -> None:
             PLAYED: _at("PlayerForm[games]", season),
         }
         page.write(r, KEY, ("=" + _at("TonightPlan", n), ""))
-        page.write(r, ROSTER, (f'=IF(AND(N({key})>0,MOD(N({key}),{UNIT})>0),MATCH({key},TonightRanks,0),"")', ""))
+        page.write(r, page.at(ROSTER), (f'=IF(AND(N({key})>0,MOD(N({key}),{UNIT})>0),MATCH({key},TonightRanks,0),"")', ""))
         # The headings stand in the widest column: Excel cuts a text off where the next cell holds a formula
         heading = f'IF({key}="","",IF({key}<0,{_at("TonightGameTitles", f"-{key}")},{_at("TonightTeamTitles", f"{key}/{UNIT}")}))'
         page.write(r, PLAYER, (f'=IF({roster}="",{heading},{of("player")})', ""), _look(page, i, PLAYER))
         for c, formula in cells.items():
             blank = defense if c in (VERSUS, RANK) else roster
-            page.write(r, c, (f'=IF({blank}="","",{formula})', ""), _look(page, i, c) if c <= RANK else None)
+            page.write(r, page.at(c), (f'=IF({blank}="","",{formula})', ""), _look(page, i, c) if c <= RANK else None)
 
 
 def _look(page: Page, i: int, c: int):
@@ -353,18 +412,18 @@ def _look(page: Page, i: int, c: int):
     return page.fmt(**band(i), **edge, align="left" if c == PLAYER else "center", bold=c in (PLAYER, SEASON), num_format=form)
 
 
-def _marks(page: Page) -> None:
+def _marks(page: ListPage) -> None:
     """An arrow and a color where the last 10 games are 10% off the season, as on the Player sheet. Grey for few games.
     LibreOffice shows only the first rule that is true, so a rule for each number format comes before the plain ones."""
     # First the rows without a player: the headings of the games and the teams, and nothing at all below the list
     key = f"${xl_rowcol_to_cell(FIRST, KEY)}"
     for which, color, look in ((f"N({key})<0", NAVY, {"font_color": "#FFFFFF"}), (f"AND(N({key})>={UNIT},MOD(N({key}),{UNIT})=0)", TEAM_ROW, {"font_color": "#FFFFFF"}), (f'{key}=""', "#FFFFFF", {})):
         plain = {**look, "bg_color": color, "bottom": 1, "bottom_color": color}
-        for c in sorted(GROUPS):
+        for c in sorted(GROUPS | ({RANK + 1} if page.more else set())):
             page.rule((FIRST, c, LAST, c), f"={which}", **plain, left=1, left_color=color)
-        page.rule((FIRST, PLACE, LAST, RANK), f"={which}", **plain)
+        page.rule((FIRST, PLACE, LAST, page.right), f"={which}", **plain)
     area, share = (FIRST, LAST10, LAST, LAST10), "TonightDigits=4"
-    now, season, games = (f"${xl_rowcol_to_cell(FIRST, c)}" for c in (LAST10, SEASON, PLAYED))
+    now, season, games = (f"${xl_rowcol_to_cell(FIRST, page.at(c))}" for c in (LAST10, SEASON, PLAYED))
     for sign, usual, below_zero, arrow, up in ((">", "1.1", "0.9", "▲", True), ("<", "0.9", "1.1", "▼", False)):
         ready = f"ISNUMBER({now}),ISNUMBER({season}),N({games})>={FEW},{now}{sign}=IF({season}<0,{below_zero},{usual})*{season},{now}{sign}{season}"
         page.mark(area, f"=AND({ready},{share})", up, number("fg_pct", arrow, ""))

@@ -24,9 +24,9 @@ def _drawn(look) -> frozenset[str]:
 
 def rules(book: Path, names=ANALYSIS, last_row: int = 200) -> list[tuple[str, str, str, tuple]]:
     """Sheet, cell, formula, look (fill, number format, slanted, lines, color of the text): in the order in which Excel lets the rules win."""
-    found = []
+    found, loaded = [], openpyxl.load_workbook(book)
     for name in names:
-        ws = openpyxl.load_workbook(book)[name]
+        ws = loaded[name]
         listed = [(rule.priority, str(area.sqref), rule) for area in ws.conditional_formatting for rule in area.rules if rule.type == "expression"]
         for _, area, rule in sorted(listed, key=lambda r: r[0]):
             left, top, right, bottom = range_boundaries(area)

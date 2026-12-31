@@ -106,7 +106,7 @@ def test_an_empty_result_is_a_text(parts):
 
 
 def test_no_data_and_no_personal_details_inside(file, parts):
-    assert file.stat().st_size < 900_000
+    assert file.stat().st_size < 1_400_000
     for n, b in parts.items():
         if n.startswith("xl/worksheets/sheet") and b"<tableParts" in b:
             assert re.findall(rb'<row r="(\d+)"', b) == [b"1"], n

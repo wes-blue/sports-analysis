@@ -14,7 +14,7 @@ from nbaworkbook.__main__ import build
 from nbaworkbook.queries import DATES, ORDER, queries
 from nbaworkbook.sheets.style import NO_DATA
 
-ANALYSIS = ("Start", "Player", "Matchup", "Matchup Props", "Milestones", "Tonight", "Props", "Trends", "Fantasy", "Dictionary")
+ANALYSIS = ("Start", "Player", "Matchup", "Matchup Props", "Milestones", "Tonight", "Tonight Milestones", "Props", "Trends", "Fantasy", "Dictionary")
 
 
 @pytest.fixture(scope="module")
@@ -27,7 +27,7 @@ def shipped(tmp_path_factory):
 def test_tab_colors(shipped):
     book = openpyxl.load_workbook(shipped)
     assert book.sheetnames == [*ANALYSIS, "FantasyCalc", *ORDER, "Lists"]
-    wanted = {"Start": "1D2B4F", "Player": "2F5D9B", "Matchup": "2F5D9B", "Matchup Props": "2F5D9B", "Milestones": "2F5D9B", "Tonight": "2F5D9B", "Props": "2F5D9B", "Trends": "2F5D9B", "Fantasy": "2F5D9B"}
+    wanted = {"Start": "1D2B4F", "Player": "2F5D9B", "Matchup": "2F5D9B", "Matchup Props": "2F5D9B", "Milestones": "2F5D9B", "Tonight": "2F5D9B", "Tonight Milestones": "2F5D9B", "Props": "2F5D9B", "Trends": "2F5D9B", "Fantasy": "2F5D9B"}
     assert {ws.title: ws.sheet_properties.tabColor.rgb[2:] for ws in book} == {n: wanted.get(n, "D00000") for n in book.sheetnames}
     assert book["Lists"].sheet_state == "hidden"
 
@@ -74,8 +74,8 @@ def test_the_day_stands_at_the_same_place_and_has_room(shipped):
             width |= {c: 0 if d.hidden else d.width for c in range(d.min, d.max + 1)}
         cell, title = ws["D1"], ws["B1"]
         assert cell.value == "=GamesThrough" and not stored[name]["D1"].value and cell.fill.fgColor.rgb == title.fill.fgColor.rgb
-        # A bold letter of the title takes at most twice the width of a digit in the font of the columns
-        assert title.value == name and len(name) * 2 < width[2] + width[3], name
+        # A bold letter of the title takes at most twice the width of a digit in the font of the columns, and i, l or a space at most one
+        assert title.value == name and sum(1 if letter in "il " else 2 for letter in name) < width[2] + width[3], name
         after = next((c for c in range(5, ws.max_column + 1) if ws.cell(1, c).value is not None), 99)
         assert sum(width.get(c, 8) for c in range(4, after)) > len("Games through Sep 30, 2026") * cell.font.sz / 11, name
 

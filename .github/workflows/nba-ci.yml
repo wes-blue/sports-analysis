@@ -67,13 +67,14 @@ jobs:
       matrix:                      # parts of about the same length. The last one takes every file the others do not name.
         include:
           - part: 1
-            files: tests/test_fantasy.py tests/test_names.py tests/test_props.py
+            files: tests/test_fantasy.py tests/test_names.py tests/test_props.py tests/test_tonight_milestones.py
           - part: 2
             files: tests/test_trends.py tests/test_meetings.py tests/test_queries.py tests/test_milestones.py
           - part: 3
             files: >-
               --ignore=tests/test_fantasy.py --ignore=tests/test_names.py --ignore=tests/test_props.py
               --ignore=tests/test_trends.py --ignore=tests/test_meetings.py --ignore=tests/test_queries.py --ignore=tests/test_milestones.py
+              --ignore=tests/test_tonight_milestones.py
     defaults:
       run:
         working-directory: NBA/20-Projects/nba-workbook
