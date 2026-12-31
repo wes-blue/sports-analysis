@@ -3,7 +3,7 @@
  *
  * To set it up once: Extensions > Apps Script, replace everything there with this text, save, and load the spreadsheet again.
  * Then use the menu NFL > Refresh data. The script reads three public files and writes only to this spreadsheet.
- * NFL > Show progress tells which step is running.
+ * NFL > Show progress tells which step is running. A refresh that takes more than one run goes on by itself.
  *
  * @OnlyCurrentDoc
  */
@@ -292,16 +292,53 @@ function readRules(choice, rows) {
 }
 
 // ---------------------------------------------------------------- Google Sheets
+// Google stops every run after 6 minutes. So a refresh works in runs: a run ends by itself in time and the next one starts about a
+// minute later. New rows are first written to the sheet STAGE, which no formula reads, and then copied to their table in one go:
+// otherwise all tabs are calculated again after every block of rows.
+var STAGE = 'Sheet loading';
 var BLOCK = 5000;                                            // rows written at a time; the progress is shown after each block
-var LIMIT = 6;                                               // Google stops a script after so many minutes
+var MINUTE = 60000, PAUSE = 4.5 * MINUTE, COPY = 3 * MINUTE; // no new block after PAUSE; no copy of a table starts after COPY
+var RUNS = 15;                                               // so that a refresh that cannot finish does not start for ever
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('NFL').addItem('Refresh data', 'refreshData').addItem('Show progress', 'showProgress').addToUi();
+  SpreadsheetApp.getUi().createMenu('NFL').addItem('Refresh data', 'refreshData').addItem('Show progress', 'showProgress').addSeparator()
+    .addItem('Refresh by itself every day: on', 'dailyOn').addItem('Refresh by itself every day: off', 'dailyOff').addToUi();
+}
+
+function refreshData() { refresh(1); }
+
+function dailyRefresh() { refresh(1); }
+
+/** Started by the clock, after a run that ended before everything was written. */
+function continueRefresh() {
+  var saved = savedProgress();
+  if (saved && (saved.state === 'running' || saved.state === 'paused')) refresh((saved.run || 1) + 1); else stopClock('continueRefresh');
+}
+
+function dailyOn() {
+  stopClock('dailyRefresh');
+  ScriptApp.newTrigger('dailyRefresh').timeBased().everyDays(1).atHour(6).create();
+  SpreadsheetApp.getActive().toast('On: new data is loaded every day between 6 and 7 in the morning, also when this spreadsheet is closed.', 'NFL', 15);
+}
+
+function dailyOff() {
+  stopClock('dailyRefresh');
+  SpreadsheetApp.getActive().toast('Off: data is loaded only when you click NFL > Refresh data.', 'NFL', 15);
+}
+
+function stopClock(name) {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === name) ScriptApp.deleteTrigger(t); });
+}
+
+/** The next run starts after so many milliseconds; it takes the place of a next run that was planned before. */
+function nextRun(ms) {
+  stopClock('continueRefresh');
+  ScriptApp.newTrigger('continueRefresh').timeBased().after(ms).create();
 }
 
 /** Shows a step at the bottom right and remembers it, so that a second click can show it again. */
-function tell(text, start, state) {
-  PropertiesService.getDocumentProperties().setProperty('NFL', JSON.stringify({ text: text, start: start, state: state || 'running' }));
+function tell(text, start, state, run) {
+  PropertiesService.getDocumentProperties().setProperty('NFL', JSON.stringify({ text: text, start: start, state: state || 'running', run: run || 1 }));
   SpreadsheetApp.getActive().toast(text, 'NFL', state === 'done' ? 15 : -1);
 }
 
@@ -314,7 +351,7 @@ function minutes(ms) {
 function progressText(saved, running, now) {
   if (!saved) return 'No refresh has been started yet. Click NFL > Refresh data.';
   if (running) return 'Still running, for ' + minutes(now - saved.start) + ' now. ' + saved.text + ' You do not need to click again.';
-  if (saved.state === 'running') return 'The last refresh did not finish: Google stops a script after ' + LIMIT + ' minutes. Click NFL > Refresh data: it goes on where it stopped.';
+  if (saved.state === 'running') return 'Google stopped the last run. The refresh goes on by itself within about 10 minutes, or at once when you click NFL > Refresh data. Last step: ' + saved.text;
   return saved.text;
 }
 
@@ -328,78 +365,126 @@ function showProgress() {
   SpreadsheetApp.getActive().toast(progressText(savedProgress(), !free, Date.now()), 'NFL', -1);
 }
 
-function refreshData() {
+function refresh(run) {
   var book = SpreadsheetApp.getActive(), start = Date.now(), lock = LockService.getDocumentLock();
   if (!lock.tryLock(500)) { book.toast(progressText(savedProgress(), true, start), 'NFL', -1); return; }
+  var say = function (text, state) { tell((run > 1 && !state ? 'Run ' + run + '. ' : '') + text, start, state, run); };
   try {
-    tell('Step 1 of 8: loading the data from GitHub.', start);
-    var sheet = book.getSheetByName(RULES_SHEET), rules = readRules(sheet.getRange(RULES_CHOICE).getValue(), sheet.getRange(RULES_TABLE).getValues());
+    if (run > RUNS) { stopClock('continueRefresh'); say('The refresh stopped: it was not finished after ' + RUNS + ' runs.', 'stopped'); return; }
+    say('Step 1 of 8: loading the data from GitHub.');
     var stamp = '?t=' + Math.floor(Date.now() / 600000);                                               // a new address every ten minutes
-    var files = UrlFetchApp.fetchAll(['player_games.csv.gz', 'games.csv', 'about.csv'].map(function (f) { return BASE + f + stamp; }));
-    var games = Utilities.ungzip(files[0].getBlob().setContentType('application/x-gzip')).getDataAsString('UTF-8');
-    tell('Step 2 of 8: scoring all games with your rules.', start);
-    var tables = buildTables(games, files[1].getContentText('UTF-8'), files[2].getContentText('UTF-8'), rules);
+    var sheet = book.getSheetByName(RULES_SHEET), rules = readRules(sheet.getRange(RULES_CHOICE).getValue(), sheet.getRange(RULES_TABLE).getValues());
+    var about = UrlFetchApp.fetchAll([BASE + 'about.csv' + stamp])[0].getContentText('UTF-8');
     // Column C of the sheet INFO: from which data and rules a table was written. A table that is up to date is not written again,
-    // so a refresh that Google stopped goes on where it was.
-    var made = files[2].getContentText('UTF-8').trim().split('\n').pop().trim() + '|' + rulesId(rules.filter(function (r) { return r.points !== 0; }));
-    var info = book.getSheetByName(INFO), known = info.getRange(2, 1, Object.keys(COLUMNS).length, 3).getValues(), written = 0;
+    // so the next run goes on where the last one ended.
+    var made = about.trim().split('\n').pop().trim() + '|' + rulesId(rules.filter(function (r) { return r.points !== 0; }));
+    var info = book.getSheetByName(INFO), known = info.getRange(2, 1, Object.keys(COLUMNS).length, 3).getValues();
+    var open = known.map(function (line, i) { return i; }).filter(function (i) { return String(known[i][2]) !== made; });
+    if (!open.length) {
+      finish(book);
+      say(run > 1 ? 'Done: all tables are up to date.' : 'Everything is up to date already: no new data and no changed rules.', 'done');
+      return;
+    }
+    nextRun(8 * MINUTE);                                     // in case Google stops this run
+    var files = UrlFetchApp.fetchAll(['player_games.csv.gz', 'games.csv'].map(function (f) { return BASE + f + stamp; }));
+    var games = Utilities.ungzip(files[0].getBlob().setContentType('application/x-gzip')).getDataAsString('UTF-8');
+    say('Step 2 of 8: scoring all games with your rules.');
+    var tables = buildTables(games, files[1].getContentText('UTF-8'), about, rules);
     info.getRange('C1:D1').setValues([['Written from', 'Last refresh']]);
-    known.forEach(function (line, i) {
-      if (String(line[2]) === made) return;
-      var mark = info.getRange(i + 2, 3), from = rowsDone(line[2], made), rows = tables[line[0]];
-      var report = function (done) {
-        tell(blockText(i + 3, line[0], done, rows.length, Date.now() - start), start);
-        mark.setValue('rows ' + done + ' done|' + made);
-      };
-      mark.setNumberFormat('@');
-      report(from);
-      SpreadsheetApp.flush();
-      var last = writeTable(book.getSheetByName(line[0]), line[0], rows, Number(line[1]), from, report);
-      info.getRange(i + 2, 2).setValue(last);
-      SpreadsheetApp.flush();
-      info.getRange(i + 2, 3).setValue(made);
-      written++;
-    });
+    for (var n = 0; n < open.length; n++) {
+      if (!oneTable(book, info, open[n], known[open[n]], tables[known[open[n]][0]], made, start, say)) {
+        nextRun(1000);
+        say(progressLine(open[n], known[open[n]][0]) + ' Google allows 6 minutes at a time, so the next run starts by itself in about a minute. You can close the spreadsheet.', 'paused');
+        return;
+      }
+    }
     info.getRange('D2').setValue(new Date());
-    SpreadsheetApp.flush();
-    tell(written ? 'Done in ' + minutes(Date.now() - start) + '. Google may need a little longer to recalculate the tabs.' : 'Everything is up to date already: no new data and no changed rules.', start, 'done');
+    finish(book);
+    say('Done' + (run > 1 ? ' after ' + run + ' runs' : ' in ' + minutes(Date.now() - start)) + '. Google may need a little longer to recalculate the tabs.', 'done');
   } catch (e) {
-    tell('The refresh stopped: ' + e.message, start, 'stopped');
+    if (run < RUNS && /timed out|try again|server error|unavailable/i.test(e.message)) {                 // Google was busy
+      nextRun(MINUTE);
+      say('Google was busy (' + e.message + '). The refresh tries again by itself in a minute or two.', 'paused');
+      return;
+    }
+    try { stopClock('continueRefresh'); } catch (other) { /* without the permission there is no clock to stop */ }
+    say('The refresh stopped: ' + e.message, 'stopped');
     throw e;
   } finally {
     lock.releaseLock();
   }
 }
 
-/** How many rows of a table a stopped refresh had written already, from the same data and rules. */
-function rowsDone(mark, made) {
-  var m = /^rows (\d+) done\|/.exec(String(mark));
+function progressLine(i, name) { return 'Paused at step ' + (i + 3) + ' of 8 (' + name + ').'; }
+
+function finish(book) {
+  stopClock('continueRefresh');
+  var stage = book.getSheetByName(STAGE);
+  if (stage) book.deleteSheet(stage);
+  SpreadsheetApp.flush();
+}
+
+/** Writes one table. False: there is not enough time left in this run, and the next run goes on from here. */
+function oneTable(book, info, i, line, rows, made, start, say) {
+  var name = line[0], wide = COLUMNS[name].length, mark = info.getRange(i + 2, 3), done = rowsLoaded(line[2], made), stage = book.getSheetByName(STAGE);
+  if (!stage || stage.getMaxRows() < rows.length || stage.getMaxColumns() < wide) { done = 0; stage = newStage(book, rows.length, wide); }
+  mark.setNumberFormat('@');
+  if (done === 0) COLUMNS[name].forEach(function (c, k) { stage.getRange(1, k + 1, rows.length, 1).setNumberFormat(TEXT[c] ? '@' : 'General'); });
+  say(blockText(i + 3, name, done, rows.length, Date.now() - start));
+  while (done < rows.length) {
+    if (Date.now() - start > PAUSE) return false;
+    var part = rows.slice(done, done + BLOCK);
+    stage.getRange(done + 1, 1, part.length, wide).setValues(part);
+    SpreadsheetApp.flush();                                  // really written, before it is counted
+    done += part.length;
+    mark.setValue('loaded ' + done + '|' + made);
+    say(blockText(i + 3, name, done, rows.length, Date.now() - start));
+  }
+  if (Date.now() - start > COPY) return false;
+  say('Step ' + (i + 3) + ' of 8: ' + name + ', all rows are loaded. Now copying them into the table; this one step shows no count.');
+  var last = putInPlace(book.getSheetByName(name), name, stage, rows.length, wide, Number(line[1]));
+  info.getRange(i + 2, 2).setValue(last);
+  SpreadsheetApp.flush();
+  mark.setValue(made);
+  SpreadsheetApp.flush();
+  return true;
+}
+
+/** How many rows of a table are on the sheet STAGE already, from the same data and rules. */
+function rowsLoaded(mark, made) {
+  var m = /^loaded (\d+)\|/.exec(String(mark));
   return m && String(mark).slice(m[0].length) === made ? Number(m[1]) : 0;
 }
 
-/** For example: Step 3 of 8: PlayerGames, 25,000 of 70,978 rows written (35%), after 1 min 10 s. */
+/** For example: Step 3 of 8: PlayerGames, 25,000 of 70,978 rows loaded (35%), after 1 min 10 s. */
 function blockText(step, name, done, all, ms) {
   var comma = function (n) { return String(n).replace(/\B(?=(\d{3})+$)/g, ','); };
-  return 'Step ' + step + ' of 8: ' + name + ', ' + comma(done) + ' of ' + comma(all) + ' rows written (' + Math.floor(100 * done / all) + '%), after ' + minutes(ms) + '.';
+  return 'Step ' + step + ' of 8: ' + name + ', ' + comma(done) + ' of ' + comma(all) + ' rows loaded (' + Math.floor(100 * done / all) + '%), after ' + minutes(ms) + '.';
 }
 
-/** Writes the rows from row 2 on, in blocks; `from` rows are there already. The formulas read up to row `last`; rows added before that row are read too. */
-function writeTable(sheet, name, rows, last, from, report) {
-  var columns = COLUMNS[name], need = rows.length + 1;
+function newStage(book, rows, wide) {
+  var old = book.getSheetByName(STAGE), shown = book.getActiveSheet();
+  if (old) book.deleteSheet(old);
+  var stage = book.insertSheet(STAGE, book.getNumSheets());
+  if (stage.getMaxRows() < rows) stage.insertRowsAfter(stage.getMaxRows(), rows - stage.getMaxRows());
+  if (stage.getMaxColumns() < wide) stage.insertColumnsAfter(stage.getMaxColumns(), wide - stage.getMaxColumns());
+  if (shown && shown.getName() !== STAGE) book.setActiveSheet(shown);
+  stage.hideSheet();
+  return stage;
+}
+
+/** Copies the rows of STAGE to row 2 and on. The formulas read up to row `last`; rows added before that row are read too. */
+function putInPlace(sheet, name, stage, rows, wide, last) {
+  var need = rows + 1;
   if (need > last) {
     var more = need - last + (last > 1000 ? SPARE : 50);
     sheet.insertRowsBefore(last, more);
     last += more;
     remember(name, last);
   }
-  columns.forEach(function (c, i) { if (TEXT[c]) sheet.getRange(2, i + 1, last - 1, 1).setNumberFormat('@'); });          // so that "8:15" and "20261229" stay text
-  for (var i = from; i < rows.length; i += BLOCK) {
-    var part = rows.slice(i, i + BLOCK);
-    sheet.getRange(i + 2, 1, part.length, columns.length).setValues(part);
-    SpreadsheetApp.flush();                                  // really written, before it is counted
-    report(i + part.length);
-  }
-  if (last > need) sheet.getRange(need + 1, 1, last - need, columns.length).clearContent();
+  COLUMNS[name].forEach(function (c, i) { if (TEXT[c]) sheet.getRange(2, i + 1, last - 1, 1).setNumberFormat('@'); });          // so that "8:15" and "20261229" stay text
+  stage.getRange(1, 1, rows, wide).copyTo(sheet.getRange(2, 1, rows, wide), { contentsOnly: true });
+  if (last > need) sheet.getRange(need + 1, 1, last - need, wide).clearContent();
   return last;
 }
 

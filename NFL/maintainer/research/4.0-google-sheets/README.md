@@ -21,3 +21,7 @@ The import itself, the time of a recalculation and of a refresh, links inside th
 The file opened and the script started. A second click on Refresh data replaced the progress message and nothing brought it back. The script now shows the running step again on a second click, has NFL > Show progress, and goes on with the tables that are left when Google stopped it. Only `Refresh-script.txt` changed; the workbook stays the one handed over. Tested with a stand-in for Google Sheets, not in Google Sheets.
 
 Asked by the owner the same day: progress inside the longest step. Each table is now written in blocks of 5,000 rows; the message counts the rows written, and a stopped refresh goes on inside a table.
+
+## Speed (2026-12-31)
+
+In Google Sheets, 30,000 of 70,978 rows were written in one run of 6 minutes. The owner agreed to write only changed rows, but one new week changes 68,798 of the rows, because the table is sorted by player and new games shift the rest. Instead, rows now go to a hidden sheet that no formula reads (`Sheet loading`, removed at the end) and are copied to the table in one go. That the recalculation of the tabs was the slow part is a guess until the owner has tried it. A refresh that needs more than one run goes on by itself, and a daily refresh can be switched on in the menu.

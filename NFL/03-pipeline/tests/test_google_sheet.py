@@ -66,12 +66,12 @@ def test_a_click_during_a_refresh_shows_the_step(tmp_path):
 require('vm').runInThisContext(require('fs').readFileSync(process.argv[2], 'utf8'));
 const s = { text: 'Step 3 of 8: writing.', start: 0, state: 'running' };
 console.log(JSON.stringify([progressText(null, false, 0), progressText(s, true, 95000), progressText(s, false, 95000), progressText({ text: 'Done in 9 seconds.', state: 'done' }, false, 1),
-  blockText(3, 'PlayerGames', 25000, 70978, 70000), rowsDone('rows 25000 done|x|1', 'x|1'), rowsDone('rows 25000 done|x|1', 'x|2'), rowsDone('x|1', 'x|1')]));
+  blockText(3, 'PlayerGames', 25000, 70978, 70000), rowsLoaded('loaded 25000|x|1', 'x|1'), rowsLoaded('loaded 25000|x|1', 'x|2'), rowsLoaded('x|1', 'x|1')]));
 """)
     out = subprocess.run(["node", tmp_path / "say.js", Path(google_sheet.__file__).parent / "google_sheet.gs"], check=True, capture_output=True, text=True).stdout
     never, running, cut, done, block, same, other, whole = json.loads(out)
     assert "No refresh" in never and done == "Done in 9 seconds."
     assert "for 1 min 35 s now. Step 3 of 8: writing." in running
-    assert "did not finish" in cut
-    assert block == "Step 3 of 8: PlayerGames, 25,000 of 70,978 rows written (35%), after 1 min 10 s."
+    assert "goes on by itself" in cut
+    assert block == "Step 3 of 8: PlayerGames, 25,000 of 70,978 rows loaded (35%), after 1 min 10 s."
     assert (same, other, whole) == (25000, 0, 0)
