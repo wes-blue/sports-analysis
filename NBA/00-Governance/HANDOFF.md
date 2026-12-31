@@ -54,7 +54,7 @@ Rewritten at the end of every session. One page at most.
 - On Matchup Props the team average holds everyone at the position, the NBA average only players with 20+ minutes. So the NBA average is usually higher. The notes on the sheet say so.
 - The source has listed only guard, forward and center since 2024-25. Point guard, shooting guard and so on would be guesses.
 - Player, Matchup Props, Milestones, Tonight, Props, Fantasy and Draft take a player's team from the roster file, not from the latest game.
-- GitHub runs the workbook tests in four jobs, each with several files in one process. A file that changes the program for its own tests must undo it, or later files fail there although they pass alone.
+- GitHub runs the workbook tests in five jobs, most with several files in one process. The two Draft files keep about 3 GB: with another file behind them the machine runs out of memory and stops without an error message. A file that changes the program for its own tests must undo it, or later files fail there although they pass alone.
 - A pull request that changes the columns of the data makes the tests of the workbook on `main` fail once the new files are published. The next pull request must bring the workbook that fits.
 - Expect about 40 to 80 MB of git growth per season from daily commits.
 
