@@ -349,7 +349,9 @@ def _by_position(page: Page, s: Sheet) -> None:
         page.write(line, WORTH, shown(f'IF(nbd_later=0,"",{s["cost"].at(r)})'), page.fmt(**LOOK, align="center", num_format="0"))
         page.write(line, WAIT, shown(f'IF(nbd_later=0,"",{who("l1")})'), page.fmt(**LOOK))
     page.table(row, NEEDS + 2, NEEDS + 1 + NP, N2, WAIT, (WHO, WORTH, WAIT), closed=True)
-    page.value("nbd_cost", f'=IF(OR(nbd_later=0,MAX({s["costly"].area})=0),"-",{_choose(f'MATCH(MAX({s["costly"].area}),{s["costly"].area},0)', POSITION)})', "The open slot that loses most by waiting")
+    costly = s["costly"].area
+    most = _choose(f"MATCH(MAX({costly}),{costly},0)", POSITION)
+    page.value("nbd_cost", f'=IF(OR(nbd_later=0,MAX({costly})=0),"-",{most})', "The open slot that loses most by waiting")
     page.mark((NEEDS + 2, WORTH, NEEDS + 1 + NP, WORTH), f"=AND(nbd_ok,{cell(NEEDS + 2, N2, col_abs=True)}=nbd_cost)", True)
     page.write(NEEDS + 2 + NP, N2, "Costs: draft value lost if you wait and the others take the best players first. Green: the open slot that loses most.", page.note)
 
