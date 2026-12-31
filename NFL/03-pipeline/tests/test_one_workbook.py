@@ -473,12 +473,12 @@ def test_no_download_can_come_from_an_old_copy_that_excel_kept():
 def test_all_files_have_one_web_address():
     asked = re.findall(r"Web\.Contents\(([^,]+), \[RelativePath = \"@FOLDER@([^\"]+)\"", "".join(code(n) for n in book.STAGING))
     assert sorted(asked) == [("Base", "about.csv"), ("Base", "games.csv"), ("Base", "player_games.csv.gz")]
-    texts = [book.query_text(n, book.TEST_BASE) for n in ("Games_Raw", "Schedule_Raw", "About_Raw")]
+    texts = [book.query_text(n, book.MAIN_BASE) for n in ("Games_Raw", "Schedule_Raw", "About_Raw")]
     # Excel asks for access to the base: it must be the same for the three files and an address that answers, so the host alone.
     assert all(t.count('Base = "https://raw.githubusercontent.com/"') == 1 and t.count("https://") == 1 and "@" not in t for t in texts)
-    folder = "wes-blue/sports-analysis/agents/pensive-noether-dxfoz6/NFL/04-data/workbook/"
+    folder = "wes-blue/sports-analysis/main/NFL/04-data/workbook/"
     assert [re.findall(r'RelativePath = "([^"]+)"', t) for t in texts] == [[folder + f] for f in ("player_games.csv.gz", "games.csv", "about.csv")]
-    assert book.TEST_BASE == "https://raw.githubusercontent.com/wes-blue/sports-analysis/agents/pensive-noether-dxfoz6/NFL/04-data/workbook/"
+    assert book.MAIN_BASE == "https://raw.githubusercontent.com/wes-blue/sports-analysis/main/NFL/04-data/workbook/"
     for bad in ('https://x.example/"&', "http://x.example/a/", "https://x.example/a", 'https://x.example/a"/'):
         with pytest.raises(ExportError):
             book.query_text("About_Raw", bad)

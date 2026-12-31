@@ -34,8 +34,7 @@ from .matchup import LEAGUE_NAME
 HOST = "https://raw.githubusercontent.com/"                                  # the address that Excel names when it asks how to connect
 REPOSITORY = HOST + "wes-blue/sports-analysis/"
 FOLDER = "/NFL/04-data/workbook/"
-MAIN_BASE = REPOSITORY + "main" + FOLDER                                     # for the release
-TEST_BASE = REPOSITORY + "agents/pensive-noether-dxfoz6" + FOLDER            # until the release
+MAIN_BASE = REPOSITORY + "main" + FOLDER                                     # never a work branch: the owner's independence rule
 
 # Refresh All waits for these queries before it goes on; the others then run in the background, all at once. About is tiny and
 # asks for access alone, so that the others do not fail while Excel still shows the question. In test workbook 1 every query ran in
@@ -52,7 +51,7 @@ DATA_TABS = ["PlayerGames", "PlayerSeasons", "TeamGames", "DefenseRanks", "Upcom
 FRONT_TABS = [tab_names.HOME, tab_names.MATCHUP, tab_names.BETS, tab_names.PROPS_ONE, tab_names.HISTORY]                  # those of one_screens.py before My Scoring
 # The owner's naming rule (D-074): <Project-Title>-<Major>.<Minor>.<Bugfix>.<Date>. Change both on every file that is handed over:
 # new content raises Minor (Bugfix back to 00), a correction raises Bugfix, a materially different workbook raises Major.
-VERSION, RELEASED = "4.002.00", "20261229"
+VERSION, RELEASED = "4.002.01", "20261231"
 TITLE = f"NFL-Analysis-{VERSION}.{RELEASED}"             # the file name without .xlsx, the title in the file properties, and a line on Home
 COLUMN_TYPE = {tables.WHOLE: 3, tables.NUMBER: 5, tables.TEXT: 6, tables.DATE: 9}                     # Excel's codes
 
@@ -857,7 +856,7 @@ def mashup(base: str, counts: dict[str, int]) -> bytes:
 
 
 # ---------------------------------------------------------------- the package
-def build_parts(config: Config, files: tables.Files | None, base: str = TEST_BASE, with_screens: bool = True, with_nba: bool = True) -> dict[str, bytes | str]:
+def build_parts(config: Config, files: tables.Files | None, base: str = MAIN_BASE, with_screens: bool = True, with_nba: bool = True) -> dict[str, bytes | str]:
     """Every part of the file. ``files=None`` gives a workbook without data, whose bar asks for a refresh.
 
     ``with_screens=False`` leaves out the tabs of ``one_screens.py``: a small file to test the refresh with. ``with_nba=False``: without
@@ -966,7 +965,7 @@ def build_parts(config: Config, files: tables.Files | None, base: str = TEST_BAS
     return parts
 
 
-def build(out: Path, data_dir: Path | None, config_dir: Path, base: str = TEST_BASE, with_screens: bool = True, with_nba: bool = True) -> int:
+def build(out: Path, data_dir: Path | None, config_dir: Path, base: str = MAIN_BASE, with_screens: bool = True, with_nba: bool = True) -> int:
     files = tables.read_files(data_dir) if data_dir else None
     return rw.write_package(out, build_parts(load_config(config_dir), files, base, with_screens, with_nba))
 
@@ -976,7 +975,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--out", type=Path, default=PROJECT / ".work" / f"{TITLE}.xlsx", help="default: .work/ and the name of this version")
     parser.add_argument("--data", type=Path, default=PROJECT / "04-data" / "workbook", help="folder with player_games.csv.gz, games.csv and about.csv")
     parser.add_argument("--config", type=Path, default=PROJECT / "02-config")
-    parser.add_argument("--base", default=TEST_BASE, help="web address of the folder that Excel reads")
+    parser.add_argument("--base", default=MAIN_BASE, help="web address of the folder that Excel reads")
     parser.add_argument("--empty", action="store_true", help="without data: the first refresh fills the file")
     parser.add_argument("--without-screens", action="store_true", help="only the scoring, the checks and the data tabs, to test the refresh")
     parser.add_argument("--without-nba-tabs", action="store_true", help="leave out the tabs of nba_tabs/")
