@@ -251,7 +251,7 @@
     "R; and Python, git or a copy of the repository on the owner's computer as a requirement for anything routine (a developer may still run the pipeline by hand).",
     "nflverse datasets beyond the four named sources (for example Next Gen Stats, snap counts, injuries).",
     "Live connections to ESPN, Sleeper, Yahoo, DraftKings or FanDuel league APIs; league settings are entered by hand.",
-    "Projections, rankings advice or draft tools.",
+    "Projections, and rankings or draft advice from other sources. The draft tabs of the 4.0 workbook rank players by the published data only (D-080).",
     "Sports other than NFL for now; the structure and NFL/maintainer/sport-template/ allow them later (D-033).",
     "Publishing the private 1.x archive, the transcript, the raw ESPN pastes or the prior-art reviews (D-034; BLOCKERS.csv Q-018).",
     "A second data repository, tokens or secrets in the workflows (removed by D-036).",
@@ -3017,6 +3017,17 @@
       "owner": "User",
       "target_version": "3.006",
       "status": "Closed"
+    },
+    {
+      "id": "RAID-137",
+      "type": "Question",
+      "title": "Q-037: do the tabs Draft Day and Draft Board work in the owner's Excel, and which tabs does the owner delete?",
+      "detail": "NFL-Analysis-4.003.00.20261231 is checked by tests and in LibreOffice only. Uncertain in Excel: the speed of an entry during a draft, the list of names, and the other tabs after a tab is deleted.",
+      "rating": "Medium",
+      "response": "Sent in chat on 2026-12-31. Ask which tabs were deleted before the next version is made.",
+      "owner": "User",
+      "target_version": "3.006",
+      "status": "Open"
     }
   ],
   "controls": [

@@ -18,7 +18,7 @@ from ..export_xlsx import col_letter
 from . import charts
 from .shared import SHARED, Engine, Page, Shop, Tab, lists
 
-MODULES = ("matchup", "props", "props_team", "milestones", "trends", "player", "fantasy")
+MODULES = ("matchup", "props", "props_team", "milestones", "trends", "player", "fantasy", "draft", "draft_board")
 
 
 def registered() -> list[Tab]:

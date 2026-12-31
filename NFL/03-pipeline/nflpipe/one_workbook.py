@@ -51,7 +51,7 @@ DATA_TABS = ["PlayerGames", "PlayerSeasons", "TeamGames", "DefenseRanks", "Upcom
 FRONT_TABS = [tab_names.HOME, tab_names.MATCHUP, tab_names.BETS, tab_names.PROPS_ONE, tab_names.HISTORY]                  # those of one_screens.py before My Scoring
 # The owner's naming rule (D-074): <Project-Title>-<Major>.<Minor>.<Bugfix>.<Date>. Change both on every file that is handed over:
 # new content raises Minor (Bugfix back to 00), a correction raises Bugfix, a materially different workbook raises Major.
-VERSION, RELEASED = "4.002.01", "20261231"
+VERSION, RELEASED = "4.003.00", "20261231"
 TITLE = f"NFL-Analysis-{VERSION}.{RELEASED}"             # the file name without .xlsx, the title in the file properties, and a line on Home
 COLUMN_TYPE = {tables.WHOLE: 3, tables.NUMBER: 5, tables.TEXT: 6, tables.DATE: 9}                     # Excel's codes
 

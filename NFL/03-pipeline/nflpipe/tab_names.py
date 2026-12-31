@@ -11,7 +11,7 @@ HOME = "Home"
 MATCHUP, STRENGTHS, BETS = "Team Matchup", "Team Strengths", "Game Bets"
 PROPS_ONE, PROPS_LIST, PROPS_TEAM, MILESTONES = "Props 1 Player", "Props 12 Players", "Props Team", "Player Milestones"
 HISTORY, FORM, TRENDS = "Player History", "Player Form", "Trend Charts"
-FANTASY, SCORING = "My Fantasy Team", "My Scoring"
+FANTASY, DRAFT, DRAFT_BOARD, SCORING = "My Fantasy Team", "Draft Day", "Draft Board", "My Scoring"
 GLOSSARY, CHECKS = "Glossary", "Checks"
 LISTS, PLAYER_LISTS = "Lists", "Player Lists"            # hidden, for several tabs; a tab of nba_tabs/ also has "<name> calc"
 
@@ -23,10 +23,10 @@ class Group(NamedTuple):
 
 
 GROUPS = (Group("Teams", "FF2F5D9B", (MATCHUP, STRENGTHS, BETS)), Group("Props", "FFB8500B", (PROPS_ONE, PROPS_LIST, PROPS_TEAM, MILESTONES)), Group("Players", "FF2E7D32", (HISTORY, FORM, TRENDS)),
-          Group("Fantasy", "FF6B3FA0", (FANTASY, SCORING)), Group("Help", "FF5F6368", (GLOSSARY, CHECKS)))
+          Group("Fantasy", "FF6B3FA0", (FANTASY, DRAFT, DRAFT_BOARD, SCORING)), Group("Help", "FF5F6368", (GLOSSARY, CHECKS)))
 HOME_COLOR, DATA_COLOR = "FF1F3864", "FFD0D0D0"
 ORDER = (HOME, *(t for g in GROUPS for t in g.tabs))     # from left to right; the tabs with the tables follow
-NAVIGATION = tuple(t for t in ORDER if t not in (GLOSSARY, CHECKS))         # the links in row 1, one in a cell
+NAVIGATION = tuple(t for t in ORDER if t not in (GLOSSARY, CHECKS, DRAFT, DRAFT_BOARD))     # the links in row 1, one in a cell; there is no room for the draft, which comes once a year
 
 # What each tab answers: the question on Home, and a few words below its title (they fit the width of column B)
 QUESTIONS = {
@@ -42,6 +42,8 @@ QUESTIONS = {
     FORM: ("How is a player doing now, and what does his next opponent allow?", "Recent form and next opponent"),
     TRENDS: ("Who is getting better? Up to three players or teams in one chart.", "Three players or teams over time"),
     FANTASY: ("Which lineup slots stay empty, whom to drop, whom to add?", "Empty slots, drops and adds"),
+    DRAFT: ("The draft is on: whom do I take now, and what does waiting cost?", "Whom to take in the draft"),
+    DRAFT_BOARD: ("Who is left in the draft, and which position comes first?", "Best players left in the draft"),
     SCORING: ("How are the fantasy points counted? Can I use my own rules?", "How fantasy points are counted"),
     GLOSSARY: ("What does this word mean?", "What the words mean"),
     CHECKS: ("Is the data complete and up to date?", "Is the data complete?"),

@@ -170,6 +170,7 @@ class Shop:
         self.names: dict[str, str] = {}
         self.boxes: dict[str, tuple[str, str]] = {}       # name of a yellow cell: tab, cell
         self.calcs: dict[str, Calc] = {}
+        self.draft: dict[str, Column] = {}                # columns of Draft Day calc, for Draft Board
 
     @staticmethod
     def formula(content):

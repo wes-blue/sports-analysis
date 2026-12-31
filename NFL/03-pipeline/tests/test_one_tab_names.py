@@ -41,9 +41,9 @@ def links(sheet: str) -> dict[str, str]:
 
 
 def test_the_approved_order_and_colors(sheets):
-    assert list(sheets)[:15] == ["Home", "Team Matchup", "Team Strengths", "Game Bets", "Props 1 Player", "Props 12 Players", "Props Team", "Player Milestones", "Player History", "Player Form", "Trend Charts",
-                                 "My Fantasy Team", "My Scoring", "Glossary", "Checks"] == list(tab_names.ORDER)
-    assert list(sheets)[15:21] == book.DATA_TABS
+    assert list(sheets)[:17] == ["Home", "Team Matchup", "Team Strengths", "Game Bets", "Props 1 Player", "Props 12 Players", "Props Team", "Player Milestones", "Player History", "Player Form", "Trend Charts",
+                                 "My Fantasy Team", "Draft Day", "Draft Board", "My Scoring", "Glossary", "Checks"] == list(tab_names.ORDER)
+    assert list(sheets)[17:23] == book.DATA_TABS
     for group in tab_names.GROUPS:
         assert {re.search(r'<tabColor rgb="(\w+)"', sheets[t])[1] for t in group.tabs} == {group.color}
     assert len({g.color for g in tab_names.GROUPS} | {tab_names.HOME_COLOR, tab_names.DATA_COLOR}) == 7
@@ -61,8 +61,9 @@ def test_every_tab_says_what_it_is_and_leads_to_home_and_its_group(sheets):
         title = cell(sheets[tab], "B1")
         assert title.startswith(tab) and title.removeprefix(tab).strip() in tab_names.QUESTIONS[tab]
         targets = links(sheets[tab])
+        full = {tab_names.DRAFT, tab_names.DRAFT_BOARD} if tab == tab_names.SCORING else set()            # row 1 there has one cell for each tab of NAVIGATION, and no room for the draft
         near = {t for ref, t in targets.items() if re.fullmatch(r"[A-Z]+[12]", ref)}
-        assert near >= {tab_names.HOME, *tab_names.mates(tab)} - {tab} - {tab_names.GLOSSARY, tab_names.CHECKS}, tab
+        assert near >= {tab_names.HOME, *tab_names.mates(tab)} - {tab} - {tab_names.GLOSSARY, tab_names.CHECKS} - full, tab
         assert set(targets.values()) <= set(tab_names.ORDER)
         for ref, target in targets.items():
             if re.fullmatch(r"[A-Z]+[12]", ref):

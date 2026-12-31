@@ -98,7 +98,7 @@ From nflverse to the workbook's PivotTables, in order. "Where" says where each s
 - R; and Python, git or a copy of the repository on the owner's computer as a requirement for anything routine (a developer may still run the pipeline by hand).
 - nflverse datasets beyond the four named sources (for example Next Gen Stats, snap counts, injuries).
 - Live connections to ESPN, Sleeper, Yahoo, DraftKings or FanDuel league APIs; league settings are entered by hand.
-- Projections, rankings advice or draft tools.
+- Projections, and rankings or draft advice from other sources. The draft tabs of the 4.0 workbook rank players by the published data only (D-080).
 - Sports other than NFL for now; the structure and NFL/maintainer/sport-template/ allow them later (D-033).
 - Publishing the private 1.x archive, the transcript, the raw ESPN pastes or the prior-art reviews (D-034; BLOCKERS.csv Q-018).
 - A second data repository, tokens or secrets in the workflows (removed by D-036).
@@ -398,7 +398,7 @@ From nflverse to the workbook's PivotTables, in order. "Where" says where each s
 
 ## RAID log
 
-136 items. By status: Closed 78, Accepted 29, Open 29.
+137 items. By status: Closed 78, Accepted 29, Open 30.
 
 | ID | Type | Title | Detail | Rating | Response | Owner | Version | Status |
 |---|---|---|---|---|---|---|---|---|
@@ -538,6 +538,7 @@ From nflverse to the workbook's PivotTables, in order. "Where" says where each s
 | RAID-134 | Question | Q-034: do the new look, the new Game Bets and Props Team work in the owner's Excel? | NFL-Analysis-4.000.00.20261228 (TEST8 with the rows and lines of D-073) is checked by tests and in LibreOffice only. Uncertain in Excel: signs, widths of the links in row 1, borders of the hidden second block on Props Team, bold lines in unused rows of lists. | High | Outcome: on 2026-12-28 it opens without a repair message, refreshes, and the rows, lines and Props Team work; no display problems. | User | 3.006 | Closed |
 | RAID-135 | Question | Q-035: does the new tab Player Milestones work in the owner's Excel, and has it the right statistics? | NFL-Analysis-4.001.00.20261229 is checked by tests and in LibreOffice only. Uncertain in Excel: the lists of Swap for (they depend on the game), dashed lines, links within the tab, names in row 1 on two lines, speed after a new game is chosen. | High | Outcome: on 2026-12-29 it opens, refreshes, and all boxes and swaps work, fast; the safer step was changed to lie left of green (D-076). | User | 3.006 | Closed |
 | RAID-136 | Question | Q-036: is the safer step right now, and what comes next: friends or the release? | NFL-Analysis-4.002.00.20261229 changes only the safer step of Player Milestones. Stage 7 (one or two friends) and stage 8 (release) are left. | Medium | Outcome: on 2026-12-29 the owner put the friends' test and the release in the parking lot (D-077). | User | 3.006 | Closed |
+| RAID-137 | Question | Q-037: do the tabs Draft Day and Draft Board work in the owner's Excel, and which tabs does the owner delete? | NFL-Analysis-4.003.00.20261231 is checked by tests and in LibreOffice only. Uncertain in Excel: the speed of an entry during a draft, the list of names, and the other tabs after a tab is deleted. | Medium | Sent in chat on 2026-12-31. Ask which tabs were deleted before the next version is made. | User | 3.006 | Open |
 
 ## Controls
 
