@@ -9,7 +9,7 @@ Rewritten at the end of every session. One page at most.
 - The data pipeline (1.5.0) runs on `main` by itself, with 8 checks and a second calculation of every table. Every run so far succeeded.
 - It runs every day from October to June, Monday, Wednesday and Friday in July, Sunday in August and September. Since 2026-12-30 it starts every hour from 12:47 to 16:47 UTC and at 21:47 UTC, because GitHub ran only one or two of the three starts a day there were before. A start that finds nothing new at the source stops within seconds (`quick.py`).
 - The owner tested 1.003.00, 1.004.00 and 1.005.00 in Excel. What they found (pasted names, "My own points", team rows on Tonight) is fixed.
-- The clock (`nba-clock.yml`, `scripts/clock.sh`) runs on `main` since 2027-01-01 01:25 UTC and is on trial. It waits 30 minutes, starts itself again and starts the update when the source has new files. The owner has set the wait: environment `nba-clock`, wait timer 30. In the first five hours every round ended within half a minute of the 30, and one clock waited at a time.
+- The clock (`nba-clock.yml`, `scripts/clock.sh`) runs on `main` since 2027-01-01 01:25 UTC and is on trial. It waits 30 minutes, starts itself again and starts the update when the source has new files. The owner has set the wait: environment `nba-clock`, wait timer 30. It ran through its first night without a gap.
 - Code checks (`nba-checks/`, `nba-checks.yml`): five rule-based tools, without AI, on every pull request, and a list of the comments that switch a rule off. The owner chose NBA only, report only. First result: nothing from four of them, 85 places from ruff, all read, no mistake among them.
 - Workbook 1.007.01 is built and waits for the owner's merge and Excel test: on Fantasy, names can be dragged, or cut and pasted, without breaking the formulas (10B). It looks like 1.007.00.
 - 1.007.00 has five sheets for a live fantasy draft (10A). The owner reported on 2026-12-31 that Draft works after Refresh All. They have not reported on the other four Draft sheets and on Tonight Milestones.
@@ -47,6 +47,7 @@ Rewritten at the end of every session. One page at most.
 
 - New games in the morning. The source has them at about 12:30 UTC. With GitHub's timer alone they came between 17:17 and 21:47 UTC, whether it had three starts a day or six. GitHub's documents neither forbid nor promise a workflow that starts itself.
 - The trial of the clock: 14 mornings with games. Compare the time of the commit "NBA data through" with 13:30 UTC. Keep the clock if at least 12 are earlier, never two clocks wait at once, and a stopped clock comes back within a day. Do not count mornings with a GitHub outage. Otherwise remove it and offer the owner a timer in their Google account (Apps Script, needs a key).
+- First morning of the trial, 2027-01-01: the source changed its files from 12:25 to 12:28 UTC, the clock started the update at 12:33 and the 9 games were on `main` at 12:34 (7:34 am Eastern). No alert. From 09:54 to 09:58 UTC two clocks waited, because the hourly timer that brings back a stopped clock had started one; the older one then ended by itself, as planned. The words "never two clocks wait at once" do not allow that, so the owner decides whether a short overlap counts.
 
 ## Good to know
 
