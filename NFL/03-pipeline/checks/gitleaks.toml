@@ -1,0 +1,3 @@
+# The rules that are built into the pinned version of Gitleaks.
+[extend]
+useDefault = true

@@ -1,0 +1,42 @@
+# Rules of this project. They are kept here, and not loaded from the internet, so that they change only on purpose.
+rules:
+  - id: runs-text-as-code
+    languages: [python]
+    severity: ERROR
+    message: Never run text as code.
+    pattern-either: [{ pattern: eval(...) }, { pattern: exec(...) }]
+  - id: runs-a-shell
+    languages: [python]
+    severity: ERROR
+    message: Start a program with a list of words, never through a shell.
+    pattern-either: [{ pattern: "subprocess.$F(..., shell=True, ...)" }, { pattern: os.system(...) }, { pattern: os.popen(...) }]
+  - id: loads-objects-that-can-run-code
+    languages: [python]
+    severity: ERROR
+    message: Downloaded files are data. These loaders can run code that is hidden in a file.
+    pattern-either: [{ pattern: pickle.load(...) }, { pattern: pickle.loads(...) }, { pattern: marshal.loads(...) }, { pattern: shelve.open(...) }, { pattern: yaml.load(...) }]
+  - id: does-not-verify-the-server
+    languages: [python]
+    severity: ERROR
+    message: Every download must verify the certificate of the server.
+    pattern-either: [{ pattern: ssl._create_unverified_context(...) }, { pattern: ssl.CERT_NONE }, { pattern: "$C.check_hostname = False" }]
+  - id: unpacks-without-checking-the-paths
+    languages: [python]
+    severity: ERROR
+    message: A path in an archive can point outside the folder. Read the members one by one.
+    pattern: $ARCHIVE.extractall(...)
+  - id: reads-from-a-work-branch
+    languages: [generic]
+    severity: ERROR
+    message: What people use reads from main, never from a work branch.
+    pattern-regex: (sports-analysis/|["'/])(agents|claude|codex|copilot)/[a-z0-9][a-z0-9-]+
+  - id: needs-a-package
+    languages: [python]
+    severity: ERROR
+    message: The pipeline uses only what comes with Python.
+    pattern-regex: ^\s*(import|from)\s+(requests|httpx|pandas|polars|numpy|openpyxl|xlsxwriter|yaml|lxml)\b
+  - id: order-of-a-set
+    languages: [python]
+    severity: ERROR
+    message: The order of a set differs between runs. Use sorted(...), so the same input gives the same file.
+    pattern-either: [{ pattern: "for $X in set(...): ..." }, { pattern: list(set(...)) }, { pattern: tuple(set(...)) }, { pattern: "$S.join(set(...))" }]
