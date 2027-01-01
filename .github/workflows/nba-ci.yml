@@ -61,7 +61,7 @@ jobs:
 
   workbook:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45            # the tests need up to 17. Some machines also need 10 or more to download LibreOffice.
     strategy:
       fail-fast: false
       matrix:                      # parts of about the same length. The last one takes every file the others do not name.

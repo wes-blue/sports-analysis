@@ -2,14 +2,16 @@
 
 Rewritten at the end of every session. One page at most.
 
-**Updated:** 2026-12-31
+**Updated:** 2027-01-01
 
 ## State
 
 - The data pipeline (1.5.0) runs on `main` by itself, with 8 checks and a second calculation of every table. Every run so far succeeded.
 - It runs every day from October to June, Monday, Wednesday and Friday in July, Sunday in August and September. Since 2026-12-30 it starts every hour from 12:47 to 16:47 UTC and at 21:47 UTC, because GitHub ran only one or two of the three starts a day there were before. A start that finds nothing new at the source stops within seconds (`quick.py`).
 - The owner tested 1.003.00, 1.004.00 and 1.005.00 in Excel. What they found (pasted names, "My own points", team rows on Tonight) is fixed.
-- Workbook 1.007.00: five sheets for a live fantasy draft (10A), and everything of 1.006.00 (9F, Tonight Milestones). The owner reported on 2026-12-31 that Draft works after Refresh All. They have not reported on the other four Draft sheets and on Tonight Milestones.
+- The clock (`nba-clock.yml`, `scripts/clock.sh`) is new and on trial. It waits 30 minutes, starts itself again and starts the update when the source has new files. The owner sets the wait once: environment `nba-clock`, wait timer 30.
+- Code checks (`nba-checks/`, `nba-checks.yml`): five rule-based tools, without AI, on every pull request, and a list of the comments that switch a rule off. The owner chose NBA only, report only. First result: nothing from four of them, 85 places from ruff, all read, no mistake among them.
+- Workbook 1.007.00 is on `main`: five sheets for a live fantasy draft (10A), and everything of 1.006.00 (9F, Tonight Milestones). The owner reported on 2026-12-31 that Draft works after Refresh All. They have not reported on the other four Draft sheets and on Tonight Milestones.
 - The owner decided on 2026-12-31 to keep one position per player, not to add ESPN's.
 
 ## Done in this session
@@ -24,8 +26,8 @@ Rewritten at the end of every session. One page at most.
 
 ## Next
 
-1. The owner merges the pull request of 1.007.00, and may delete Draft sheets they don't need.
-2. The morning starts, see "Still unproven": ask the owner whether another way to start is worth it. It must run without Claude.
+1. The clock: the owner creates the environment, then merges. Then the trial, see "Still unproven".
+2. Code checks: tidy the 23 leftovers that ruff lists, then offer mypy as the next tool. pytest 9.0.2 in the workbook's `requirements-dev.txt` has a known security fault, fixed in 9.0.3; only the tests use it.
 3. Fantasy: make its yellow cells safe against cut and paste, as Draft's are (`draft.py`, reading out of a wider range).
 4. 10B, the new season, in October 2027: look at the Draft sheets before the first game.
 
@@ -40,7 +42,8 @@ Rewritten at the end of every session. One page at most.
 
 ## Still unproven
 
-- New games in the morning. The source has them at about 12:30 UTC. They came at 20:03 UTC on 2026-12-28 and at 17:17 UTC on 2026-12-29 with three starts a day. With six starts a day, GitHub ran very few: on 2026-12-30 one at 19:55 UTC, which waited for a machine until 21:46, on 2026-12-31 one at 01:57 and one at 20:14 UTC. No new games came in the morning on either day.
+- New games in the morning. The source has them at about 12:30 UTC. With GitHub's timer alone they came between 17:17 and 21:47 UTC, whether it had three starts a day or six. Nobody has measured how punctually a wait timer ends, and GitHub's documents neither forbid nor promise a workflow that starts itself.
+- The trial of the clock: 14 mornings with games. Compare the time of the commit "NBA data through" with 13:30 UTC. Keep the clock if at least 12 are earlier, never two clocks wait at once, and a stopped clock comes back within a day. Do not count mornings with a GitHub outage. Otherwise remove it and offer the owner a timer in their Google account (Apps Script, needs a key).
 
 ## Good to know
 

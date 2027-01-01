@@ -1,0 +1,48 @@
+# NBA: the clock of the daily update. Guide: NBA/20-Projects/nba-pipeline/README.md#the-clock
+#
+# GitHub runs the timer of nba-daily hours late. So this workflow waits 30 minutes, starts itself again, and starts
+# nba-daily when the source has new files. The wait is a setting: Settings, Environments, nba-clock, Wait timer.
+# No machine runs during the wait. Without the setting the clock stops and opens an issue labelled nba-clock-alert.
+
+name: nba-clock
+
+on:
+  schedule:                              # brings back a clock that has stopped. Hourly, because GitHub skips most.
+    - cron: "23 * * 1-6,10-12 *"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/nba-clock.yml"
+      - "NBA/20-Projects/nba-pipeline/scripts/clock.sh"
+  workflow_dispatch:                     # the clock itself, or by hand
+
+permissions:
+  contents: read
+
+jobs:
+  tick:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: nba-clock                    # its wait timer holds this job back
+      deployment: false
+    permissions:
+      contents: read
+      actions: write                     # start the next one and nba-daily
+      issues: write                      # the alert issue
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /NBA/20-Projects/nba-pipeline/scripts/clock.sh
+            /NBA/20-Projects/nba-pipeline/data/sources.csv
+      - name: Start the next one, and the update if there is anything new
+        timeout-minutes: 20              # not for the whole job: whether that counts the wait is not documented
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SETTINGS_URL: ${{ github.server_url }}/${{ github.repository }}/settings/environments
+        run: NBA/20-Projects/nba-pipeline/scripts/clock.sh
