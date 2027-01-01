@@ -10,7 +10,7 @@ These checks read the code of the NFL project with fixed rules. There is no AI i
 | `mypy` | mypy | Values of the wrong type |
 | `actionlint` | actionlint with ShellCheck | Mistakes in the workflows and in the scripts inside them |
 | `zizmor` | zizmor | Workflows that an outsider could misuse |
-| `eslint` | ESLint | Mistakes in the script for Google Sheets |
+| `eslint` | ESLint | Mistakes in scripts for Google Sheets (`*.gs`) |
 | `powerquery` | Microsoft's Power Query parser | Queries that Excel could not read |
 | `gitleaks` | Gitleaks | Passwords and keys, in all earlier versions too |
 | `semgrep` | Semgrep | The rules of this project, in `semgrep.yml` |

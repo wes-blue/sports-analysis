@@ -6,6 +6,7 @@ import importlib.util
 import json
 import re
 import sys
+from fnmatch import fnmatch
 from pathlib import Path
 
 import pytest
@@ -95,19 +96,25 @@ def test_codeql_results_are_read():
     assert run.read_sarif(report) == [finding(2, rule="py/x")]
 
 
-def test_the_test_groups_come_from_the_test_workflow():
-    groups = run.test_groups(REPOSITORY)
-    assert len(groups) >= 5 and any("test_one_" in g for g in groups)
+def test_without_groups_in_the_test_workflow_every_file_is_tested(tmp_path):
+    flow = tmp_path / ".github" / "workflows" / "nfl-pipeline-ci.yml"
+    flow.parent.mkdir(parents=True)
+    flow.write_text("jobs: {}\n")
+    assert run.test_groups(tmp_path) == ["tests/test_*.py"]
+    flow.write_text('          - { group: a b, files: "tests/test_a*.py --deselect=x" }\n')
+    assert run.test_groups(tmp_path) == ["tests/test_a*.py --deselect=x"]
 
 
-def test_coverage_runs_every_test_file_once():
+def test_coverage_runs_every_test_file():
+    """A file may be in two portions only when one of them names single tests and the other leaves those out."""
     folder = CHECKS.parent
     portions = run.portions(run.test_groups(REPOSITORY), folder)
-    named = [p[0] for p in portions if len(p) == 1]
-    slow = {p.relative_to(folder).as_posix() for p in folder.glob("tests/test_*.py") if p.name.startswith(("test_one_", "test_nba_"))}
-    assert sorted(named) == sorted(slow - {"tests/test_nba_matchup.py"})
-    rest = [p for p in portions if len(p) > 1]
-    assert len(rest) == 3, "the two halves of test_nba_matchup.py, and everything that no group names"
+    for path in sorted(p.relative_to(folder).as_posix() for p in folder.glob("tests/test_*.py")):
+        whole = [p for p in portions if p == [path]]
+        rest = [p for p in portions if p[0].startswith("--") and not any(fnmatch(path, w.removeprefix("--ignore-glob=")) for w in p)]
+        named = {w for p in portions for w in p if w.startswith(path + "::")}
+        others = [p for p in portions if p[0] == path and {w.removeprefix("--deselect=") for w in p[1:]} == named and named]
+        assert len(whole) + len(rest) + len(others) == 1, path
 
 
 def test_every_version_is_exact():

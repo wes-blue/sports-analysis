@@ -40,7 +40,7 @@ MISTAKES = [
     Mistake("zizmor", "unpinned-uses", FLOW, HEAD + "      - uses: someone/something@v1\n"),
     Mistake("zizmor", "template-injection", FLOW, HEAD + "      - run: echo ${{ github.head_ref }}\n"),
     Mistake("eslint", "no-undef", f"{run.PIPELINE}/nflpipe/google_sheet.gs", "\nfunction planted() { return notDefined + 1; }\n"),
-    Mistake("powerquery", "not-valid-m", f"{run.PIPELINE}/nflpipe/pq/one/Planted.m", "let a = 1, in a"),
+    Mistake("powerquery", "not-valid-m", f"{run.PIPELINE}/nflpipe/pq/Planted.m", "let a = 1, in a"),
     Mistake("gitleaks", "github-pat", "NFL/planted.txt", f"token = {SECRET}\n"),
     Mistake("semgrep", "runs-text-as-code", CODE, "exec('x = 1')\n"),
     Mistake("semgrep", "runs-a-shell", CODE, "import subprocess\nsubprocess.run('ls', shell=True)\n"),

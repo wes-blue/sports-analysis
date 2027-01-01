@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import cProfile
 import hashlib
+import importlib
 import json
 import os
 import pstats
@@ -122,8 +123,11 @@ def node(script: str) -> str:
 
 
 def eslint(root: Path) -> list[Finding]:
+    scripts = sorted(p.relative_to(root / PIPELINE).as_posix() for p in (root / PIPELINE / "nflpipe").glob("*.gs"))
+    if not scripts:
+        return []
     text = call(["node", node("eslint/bin/eslint.js"), "--config", str(HERE / "eslint.config.mjs"), "--no-inline-config", "--format", "json",
-                 "nflpipe/google_sheet.gs"], root / PIPELINE)
+                 *scripts], root / PIPELINE)
     return [Finding(inside(root, f["filePath"], root), m["line"], m["ruleId"] or "syntax", m["message"]) for f in json.loads(text) for m in f["messages"]]
 
 
@@ -209,12 +213,9 @@ def as_baseline(findings: list[Finding], root: Path) -> dict[str, dict[str, int]
 # ---- the two checks that measure ------------------------------------------------------------------
 
 def test_groups(root: Path) -> list[str]:
-    """The groups of the test workflow, so that there is one list."""
+    """The groups of the test workflow, so that there is one list. Without groups there, every test file."""
     text = (root / ".github" / "workflows" / "nfl-pipeline-ci.yml").read_text(encoding="utf-8")
-    groups = re.findall(r'- \{ group: [^,]+, files: "([^"]+)" \}', text)
-    if not groups:
-        raise CheckError("no test groups in nfl-pipeline-ci.yml")
-    return groups
+    return re.findall(r'- \{ group: [^,]+, files: "([^"]+)" \}', text) or ["tests/test_*.py"]
 
 
 def portions(groups: list[str], folder: Path) -> list[list[str]]:
@@ -258,10 +259,16 @@ def calls(root: Path) -> int:
 
 def count_calls(folder: Path) -> int:
     sys.path.insert(0, str(folder))
-    from nflpipe import one_workbook
+    from nflpipe import refresh_workbook
+    build: Callable[[Path], Any] = refresh_workbook.build
+    if (folder / "nflpipe" / "one_workbook.py").is_file():
+        one = importlib.import_module("nflpipe.one_workbook")
+
+        def build(out: Path) -> Any:
+            return one.build(out, None, folder.parent / "02-config")
     with tempfile.TemporaryDirectory() as out:
         profile = cProfile.Profile()
-        profile.runcall(one_workbook.build, Path(out) / "x.xlsx", None, folder.parent / "02-config")
+        profile.runcall(build, Path(out) / "x.xlsx")
     stats: Any = pstats.Stats(profile)
     return stats.total_calls
 
