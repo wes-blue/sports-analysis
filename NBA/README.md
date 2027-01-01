@@ -6,11 +6,11 @@ NBA statistics for ten seasons. They update daily on GitHub from October to June
 
 ## Status
 
-The [data files](20-Projects/nba-pipeline/data/) update by themselves. Workbook 1.007.00 is new: five sheets for the live draft of a fantasy league. The Draft sheet passed its test in desktop Excel. Tonight Milestones and the other four Draft sheets have no such test yet, all older sheets passed. What comes next stands in the [plan](00-Governance/PLAN.md). [`status.csv`](20-Projects/nba-pipeline/data/status.csv) shows how recent the data is.
+The [data files](20-Projects/nba-pipeline/data/) update by themselves. Workbook 1.007.01 is new: on the Fantasy sheet, a name can now be dragged, or cut and pasted, without breaking the formulas. This version has no test in desktop Excel yet. In 1.007.00, all sheets passed that test but Tonight Milestones and four of the five Draft sheets, which have none yet. What comes next stands in the [plan](00-Governance/PLAN.md). [`status.csv`](20-Projects/nba-pipeline/data/status.csv) shows how recent the data is.
 
 ## The workbook
 
-**[Download NBA-Analysis-1.007.00.xlsx](https://github.com/wes-blue/sports-analysis/raw/main/NBA/30-Deliverables/NBA-Analysis-1.007.00.xlsx)** (about 1.7 MB, no data inside). It needs desktop Excel 2019 or newer, or Microsoft 365, on Windows.
+**[Download NBA-Analysis-1.007.01.xlsx](https://github.com/wes-blue/sports-analysis/raw/main/NBA/30-Deliverables/NBA-Analysis-1.007.01.xlsx)** (about 1.7 MB, no data inside). It needs desktop Excel 2019 or newer, or Microsoft 365, on Windows.
 
 1. Open it. If Excel shows a yellow bar, click **Enable Editing**, then **Enable Content**.
 2. On the **Data** tab, click **Refresh All**. Do this whenever you want the newest data.

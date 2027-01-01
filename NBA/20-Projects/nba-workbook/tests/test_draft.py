@@ -15,6 +15,7 @@ import fill
 from draft import EXPECTED, GONE, LAST_ALL, MINE, RANKS, THIS_ALL, seats, turn
 from draft_cases import CASES, FIVE, INVENTED, SHORT, VIEWS, answers, number
 from league import rounded
+from links import Links, broken_by
 from nbaworkbook.sheets.style import NO_DATA
 
 GREEN, RED, ORANGE = "BCE4C6", "F8C9C2", "FFE3B3"
@@ -466,21 +467,9 @@ def test_two_links_select_the_cells_to_empty(empty):
 
 
 def test_nothing_names_a_yellow_cell_directly(empty):
-    """Else Excel would change the formula when a person moves a name to another cell, or break it. The first and the last cell of
-    a range count as well: Excel moves the end of the range with them."""
-    book, links = empty[0], Links(empty[0], [])
-    typed = {("Draft", *coordinate_to_tuple(a.split("!")[1])) for a in [*MINE, *GONE]}
-
-    def direct(text: str, sheet: str, row: int = 1, column: int = 1) -> bool:
-        moved = [links.moved(area, row, column) for area in links.of(text, sheet)]
-        return any((area[0], *corner) in typed for area in moved for corner in ((area[1], area[2]), (area[3], area[4])))
-    found = [name for name, text in links.names.items() if direct("=" + text, "")]
-    for ws in book:
-        found += [f"{ws.title}!{c.coordinate}" for row in ws.iter_rows() for c in row
-                  if (text := str(getattr(c.value, "text", c.value))).startswith("=") and (ws.title == "Draft" or "Draft!" in text) and direct(text, ws.title, c.row, c.column)]
-        found += [f"{ws.title}: list {rule.sqref}" for rule in ws.data_validations.dataValidation for text in (rule.formula1, rule.formula2) if text and direct("=" + text, ws.title)]
-        found += [f"{ws.title}: marks {area.sqref}" for area in ws.conditional_formatting for rule in area.rules for text in rule.formula if direct("=" + text, ws.title)]
-    assert not found, (len(found), found[:12])
+    """Else Excel would change the formula when a person moves a name to another cell, or break it."""
+    typed = [coordinate_to_tuple(a.split("!")[1]) for a in [*MINE, *GONE]]
+    assert not broken_by(empty[0], "Draft", [(row, column, row, column) for row, column in typed])
 
 
 def test_the_panes_and_the_order_of_the_sheets(empty):
@@ -493,61 +482,6 @@ def test_the_panes_and_the_order_of_the_sheets(empty):
 
 
 # What is calculated again after a click
-
-class Links:
-    """Which cells read which. As Excel sees it: INDEX(cells,n) reads all the cells, and a name reads what its formula reads."""
-
-    def __init__(self, book, sheets) -> None:
-        self.names = {name: defined.attr_text for name, defined in book.defined_names.items()}
-        self.reads, self.by_cell, self.areas, self.found = {}, {}, {}, {}
-        for sheet in sheets:
-            for row in book[sheet].iter_rows():
-                for c in row:
-                    text = str(getattr(c.value, "text", c.value))
-                    if text.startswith("="):
-                        self.reads[sheet, c.row, c.column] = areas = frozenset(self.moved(area, c.row, c.column) for area in self.of(text, sheet))
-                        for area in areas:
-                            one = area[1:3] == area[3:]
-                            (self.by_cell if one else self.areas.setdefault(area[0], {})).setdefault(area[:3] if one else area, []).append((sheet, c.row, c.column))
-
-    @staticmethod
-    def moved(area: tuple, row: int, column: int) -> tuple:
-        sheet, first, left, last, right, rows, columns = area
-        down, over = (row - 1) * rows, (column - 1) * columns
-        return sheet, first + down, left + over, last + down, right + over
-
-    def of(self, text: str, sheet: str, name: bool = False) -> frozenset[tuple]:
-        """The areas a formula reads: sheet, first row and column, last row and column, and whether they move with the cell."""
-        if (text, sheet) not in self.found:
-            areas, bare = set(), re.sub(r'"[^"]*"', '""', text)
-            for quoted, plain, area in re.findall(r"(?:'([^']+)'!|(?<![\w.])(\w+)!|(?<![\w.!$:]))(\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?)(?![\w(\[])", bare):
-                left, first, right, last = range_boundaries(area.replace("$", ""))
-                # In a name, "Lists!$J1" means the row of the cell that uses it, counted from row 1
-                free = [name and not re.search(sign, area) for sign in (r"\$\d", r"\$[A-Z]")]
-                areas.add((quoted or plain or sheet, first, left, last, right, *free))
-            for name in set(re.findall(r"(?<![\w!'\[.])[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*(?![\w!(\[])", bare)) & set(self.names):
-                areas |= self.of(self.names[name], sheet, True)
-            self.found[text, sheet] = frozenset(areas)
-        return self.found[text, sheet]
-
-    def after(self, name: str) -> set[tuple]:
-        """Every cell that is calculated again when the cells of this name, or of this address, change."""
-        done = set()
-        (sheet, first, left, last, right, *_), = self.of(self.names.get(name, name), "")
-        waiting = [(sheet, r, c) for r in range(first, last + 1) for c in range(left, right + 1)]
-        areas = {s: dict(found) for s, found in self.areas.items()}
-        while waiting:
-            sheet, r, c = waiting.pop()
-            hit = [area for area in areas.get(sheet, ()) if area[1] <= r <= area[3] and area[2] <= c <= area[4]]
-            for cell in [*self.by_cell.get((sheet, r, c), ()), *(cell for area in hit for cell in areas[sheet].pop(area))]:
-                if cell not in done:
-                    done.add(cell)
-                    waiting.append(cell)
-        return done
-
-    def cells(self, name: str) -> set[tuple]:
-        return {(sheet, r, c) for sheet, first, left, last, right, *_ in self.of(self.names[name], "") for r in range(first, last + 1) for c in range(left, right + 1)}
-
 
 @pytest.fixture(scope="module")
 def links(empty):

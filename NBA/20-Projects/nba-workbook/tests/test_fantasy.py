@@ -11,11 +11,12 @@ from multiprocessing import get_context
 
 import openpyxl
 import pytest
-from openpyxl.utils import get_column_letter as letter
+from openpyxl.utils import get_column_letter as letter, range_boundaries
 
 import fill
 import marks
 from league import ESPN, STATS, League, rounded
+from links import Links, broken_by
 from nbaworkbook.queries import OWN
 from nbaworkbook.sheets import data, fantasy
 from nbaworkbook.sheets.style import NO_DATA
@@ -33,6 +34,7 @@ FREE = next(r["player"] for r in T["FantasyPlayers"] if r["team_id"] is None and
 NEW = next(r["player"] for r in T["FantasyPlayers"] if r["mix_min"] is None)
 GREEN, RED, BLUE, TINT, BAND = "BCE4C6", "F8C9C2", "2F5D9B", "B8CCE4", "DCE6F1"
 START, DAYS = "Fantasy!C8", "Fantasy!C9"
+OUTSIDE = {"ScoringPick": "E35", "DropPick": "H53", "AddPosition": "H54", "AddMost": "N53", "AddLong": "N54"}      # the yellow cells outside the block to copy
 
 
 def team(names, where=(), out=(), first_row=11) -> dict:
@@ -383,13 +385,13 @@ def test_the_block_to_copy_holds_only_plain_cells(empty):
     assert not [str(m) for m in ws.merged_cells.ranges if m.min_col <= 4 and m.max_row >= 8]
     yellow = {c.coordinate for row in ws.iter_rows() for c in row if c.fill.fgColor.rgb == "FFFFF6D6"}
     inside = {c.coordinate for row in block for c in row}
-    assert yellow - inside == {"E35", "H53", "H54", "N53", "N54"} and len(yellow & inside) == 2 + 3 * 16 + 5 + 17 + 150
+    assert yellow - inside == set(OUTSIDE.values()) and len(yellow & inside) == 2 + 3 * 16 + 5 + 17 + 150
 
 
 def test_the_choice_of_the_scoring_stands_next_to_the_points(empty):
     book = empty[0]
     ws, start = book["Fantasy"], book["Start"]
-    assert book.defined_names["ScoringPick"].attr_text == "Fantasy!$E$35" and [ws[c].value for c in ("B35", "C35", "E35")] == ["Scoring", "Points", "ESPN_Points"]
+    assert [ws[c].value for c in ("B35", "C35", "E35")] == ["Scoring", "Points", "ESPN_Points"]
     assert [v.formula1 for v in ws.data_validations.dataValidation if "E35" in v.sqref] == ["ScoringList"]
     row = next(r for r in range(1, 40) if start.cell(r, 2).value == "Fantasy scoring")
     shown = start.cell(row, 3)
@@ -420,7 +422,7 @@ def test_the_values_of_an_old_version_can_be_pasted(tmp_path, version):
     for row in old["B8:D206"]:
         for c in row:
             book["Fantasy"][c.coordinate].value = c.value
-    book[book.defined_names["ScoringPick"].attr_text.split("!")[0]][book.defined_names["ScoringPick"].attr_text.split("!")[1].replace("$", "")] = OWN
+    book["Fantasy"][OUTSIDE["ScoringPick"]] = OWN
     book.save(pasted)
     folder = fill.calculate(typed, tmp_path, pasted).parent
     got, wanted = (openpyxl.load_workbook(folder / f"{n}.xlsx", data_only=True) for n in ("pasted", "typed"))
@@ -428,6 +430,23 @@ def test_the_values_of_an_old_version_can_be_pasted(tmp_path, version):
         cells = {c.coordinate: c.value for row in wanted[sheet].iter_rows() for c in row}
         assert {k: got[sheet][k].value for k in cells} == cells and len(cells) > 100, sheet
     assert got["Fantasy"]["E35"].value == OWN and got["Fantasy"]["E34"].value.endswith("Points that count:") and got["Fantasy"]["I57"].value
+
+
+def test_no_formula_breaks_when_cells_are_moved(empty):
+    """What lies inside of one of these blocks is safe when the block is. The names under Not available may be moved all at once,
+    and the whole block of my players to any place there."""
+    blocks = ["C8:D9", "B11:D26", "B29:D33", "B36:D52", "B57:B206", *(f"B{row}:D{row + 15}" for row in range(57, 192)), "H53:J53",
+              *(OUTSIDE[name] for name in OUTSIDE if name != "DropPick")]
+    moved = [(top, left, bottom, right) for left, top, right, bottom in map(range_boundaries, blocks)]
+    assert not broken_by(empty[0], "Fantasy", moved)
+
+
+@pytest.mark.parametrize("cell, beside", (("Fantasy!$B$12", 16), ("Fantasy!$B$57", 15), ("Fantasy!$B$206", 15)))
+def test_a_typed_name_repeats_few_searches(empty, cell, beside):
+    """Only the names read out of the same range are looked for again. With all 150 at once, every new name takes seconds."""
+    links = Links(empty[0], ["Lists", "Fantasy", "FantasyCalc"])
+    keys = {area[:5] for area in links.of(links.names["NameKeys"], "")}
+    assert 1 <= sum(bool(keys & links.reads[c]) for c in links.after(cell)) <= 5 * beside
 
 
 def test_the_shipped_file_has_the_standard_points_and_nobodys_team(empty):

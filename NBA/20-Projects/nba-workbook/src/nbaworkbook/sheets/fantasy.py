@@ -59,12 +59,14 @@ class Block:
 # The Fantasy sheet: yellow cells in columns B to D, what was understood in E, results from G on
 NAME, POS, OUT, CHECK, GAP, WHO, WHERE, M1, EFF, D1 = 1, 2, 3, 4, 5, 6, 7, 8, 14, 15
 LAST = D1 + SHOWN - 1
-FIRST_DAY, DAY_COUNT = Block(7, POS, 1, sheet="Fantasy"), Block(8, POS, 1, sheet="Fantasy")
+FIRST_DAY, DAY_COUNT = Block(7, POS, 1, sheet="Fantasy"), Block(8, POS, 1, sheet="Fantasy")     # the one below the other
 PLAYERS, SLOT, POINTS, GONE = (Block(row, NAME, rows, 3, "Fantasy") for row, rows in ((10, MINE), (28, len(SLOTS)), (35, len(SCORING)), (56, TAKEN)))
 WEEK, DROPS, SUGGESTED = 6, 30, 51               # the first row of the three results
+# The yellow cells outside COPY: row, first and last column. ScoringPick says which scoring counts, next to the points
+PICKS = {"ScoringPick": (POINTS.row - 1, CHECK, CHECK), "DropPick": (SUGGESTED + 1, WHERE, M1 + 1), "AddPosition": (SUGGESTED + 2, WHERE, WHERE),
+         "AddMost": (SUGGESTED + 1, M1 + 5, M1 + 5), "AddLong": (SUGGESTED + 2, M1 + 5, M1 + 5)}
 COPY = f"B{FIRST_DAY.row + 1}:D{GONE.row + TAKEN}"
-COUNTS = POINTS.row - 1, CHECK                   # which scoring counts, next to the points. Outside COPY, so nothing pasted there covers it
-COUNTS_AT = xl_rowcol_to_cell(*COUNTS)
+COUNTS_AT = xl_rowcol_to_cell(*PICKS["ScoringPick"][:2])
 
 # The FantasyCalc sheet
 D = 32                                          # the column of the first day
@@ -85,6 +87,16 @@ HAS, PLAYS, FILLED, LOSS = Block(40, D, MINE, DAYS), Block(58, D, MINE + 1, DAYS
 # The same without the player to drop, and for one more player of G, F, C or no position: 1 = an open slot; the score to beat
 PLAYS2, FILLED2, WEAKEST = Block(105, D, MINE + 1, DAYS), Block(124, D, 8, DAYS), Block(134, D, 8, DAYS)
 OPEN, BEAT = Block(144, D, 4, DAYS), Block(150, D, 4, DAYS)
+# The yellow cells as typed. All formulas read them here, because a name that is moved with the mouse, or cut and pasted, turns
+# every formula that names the cell it lands on into #REF!. So the formulas of these blocks take each yellow cell out of a wider
+# range, whose ends are cells that nobody moves: of its column, from the heading to the empty cell below the block, or of its
+# row, from the cell on its left to the one on its right. Excel looks for every name again that is read out of the same range. So
+# the many names of Not available are read out of ranges for a few of them, with the columns beside them. Only a block of three
+# columns that is higher than such a range could break it, and the block of my players is not
+AS_TYPED = LEAGUE.col + LEAGUE.cols + 1
+IN_DAYS, IN_SLOT, IN_POINTS = Block(2, AS_TYPED, 2), Block(6, AS_TYPED, len(SLOTS)), Block(13, AS_TYPED, len(SCORING))
+TOGETHER = 15                                   # names of Not available read out of the same range
+IN_PICKS, IN_PLAYERS, IN_GONE = Block(32, AS_TYPED, len(PICKS)), Block(2, AS_TYPED + 1, MINE, 3), Block(2, AS_TYPED + 4, TAKEN)
 NEVER = "1E9"
 
 
@@ -147,17 +159,19 @@ def calculate(page: Page) -> None:
         for c, text in enumerate(columns or (title,)):
             page.write(block.row - 1, block.col + c, text, bold)
 
+    _as_typed(page, put, head)
     _settings(page)
     head(VALUES, "", "mix column", "average column", "points", "games", "typed", "stat")
+    points = _standard(page)
     for r, (_, key) in enumerate(SCORING):
-        count, typed = key in ("dd", "td"), POINTS.at(r, 1)
+        count, typed = key in ("dd", "td"), IN_POINTS.at(r)
         for c, content in enumerate((f"mix_{key}", key if count else f"{key}_pg", f'=IF(ScoringName="{OWN}",{VALUES.at(r, 4)},IFERROR(SUMIF(Scoring[stat],{VALUES.at(r, 5)},{_published}),0))', int(count),
                                       f"=IF(ISNUMBER({typed}),{typed},0)", key)):
-            put(VALUES, r, c, content)
+            put(VALUES, r, c, content, points[key] if c == 4 else 0)
     head(GROUPS, "", "G", "F", "C", "slots", "takes G", "takes F", "takes C", "takes none")
     for a in range(8):
         inside = [a >> p & 1 for p in range(3)]
-        slot = [f"IF(ISNUMBER({x}),MAX(0,INT({x})),0)" for x in (SLOT.at(s, 1) for s in range(4))]
+        slot = [f"IF(ISNUMBER({x}),MAX(0,INT({x})),0)" for x in (IN_SLOT.at(s) for s in range(4))]
         for c, content in enumerate([*inside, "=" + "+".join([slot[3], *(slot[p] for p in range(3) if inside[p])]), *inside, 1]):
             put(GROUPS, a, c, content)
     head(AVERAGE, f"average score, {REGULAR} minutes or more: G, F, C, all")
@@ -171,12 +185,47 @@ def calculate(page: Page) -> None:
     _league(put, head)
     _drop_order(put, head)
     _best_adds(put, head)
-    page.ws.set_column(0, LEAGUE.col + LEAGUE.cols, 9)
+    page.ws.set_column(0, IN_GONE.col, 9)
     page.ws.hide()
 
 
+def _standard(page: Page) -> dict[str, float]:
+    """The points in the yellow cells of a new file: those of the first published scoring."""
+    with (PIPELINE / "config" / "fantasy_scoring.csv").open(encoding="utf-8-sig", newline="") as file:
+        return {row["stat"].strip().lower(): float(row[page.book.scoring[0]]) for row in csv.DictReader(file) if row["stat"]}
+
+
+def _as_typed(page: Page, put, head) -> None:
+    """Every yellow cell of the Fantasy sheet, as an empty text when it is blank. See IN_DAYS."""
+    def read(block: Block, r: int, c: int, wide: tuple[int, int, int, int], place: str, shown: object = "") -> None:
+        cell = f"INDEX(Fantasy!{xl_range_abs(*wide)},{place})"
+        put(block, r, c, f'=IF({cell}="","",{cell})', shown)
+
+    def column(block: Block, c: int, row: int, col: int, shown: list | None = None) -> None:
+        for i in range(block.rows):
+            read(block, i, c, (row - 1, col, row + block.rows, col), str(i + 2), shown[i] if shown else "")
+
+    for block, title in ((IN_DAYS, "days"), (IN_SLOT, "slots"), (IN_POINTS, "points"), (IN_PICKS, "settings"), (IN_GONE, "not available")):
+        head(block, title)
+    head(IN_PLAYERS, "", "my players", "position", "injured")
+    points = _standard(page)
+    column(IN_DAYS, 0, FIRST_DAY.row, FIRST_DAY.col, ["", 7])
+    column(IN_SLOT, 0, SLOT.row, POS, [number for _, number in SLOTS])
+    column(IN_POINTS, 0, POINTS.row, POS, [points[key] for _, key in SCORING])
+    for c in range(PLAYERS.cols):
+        column(IN_PLAYERS, c, PLAYERS.row, PLAYERS.col + c)
+    for i in range(TAKEN):
+        first = GONE.row + i // TOGETHER * TOGETHER
+        read(IN_GONE, i, 0, (first - 1, GONE.col - 1, first + TOGETHER, GONE.col + GONE.cols - 1), f"{i % TOGETHER + 2},2")
+    for i, (name, (row, first, last)) in enumerate(PICKS.items()):
+        read(IN_PICKS, i, 0, (row, first - 1, row, last + 1), "2", {"ScoringPick": page.book.scoring[0], "AddPosition": "All", "AddLong": "No"}.get(name, ""))
+        page.name(name, IN_PICKS.row + i, IN_PICKS.col)
+    page.book.wb.define_name("MyPlayers", "=" + IN_PLAYERS.down())
+    page.book.wb.define_name("MyPoints", "=" + VALUES.down(4))              # the queries read them
+
+
 def _settings(page: Page) -> None:
-    start, days = FIRST_DAY.at(0), DAY_COUNT.at(0)
+    start, days = IN_DAYS.at(0), IN_DAYS.at(1)
     regular = '(Schedule[season_type]="REG")'
     for r, (name, formula, shown) in enumerate((
         ("FanSeason", "=MAX(FantasyPlayers[season])", 0),
@@ -190,7 +239,7 @@ def _settings(page: Page) -> None:
         ("FanWeeks", f"=AND(FanReady,SUM({DAY.across(2)})>0)", False),               # the four weeks have games
         ("FanCount", f"=SUM({ROSTER.down(11)})", 0),
         ("FanSlots", f"={GROUPS.at(7, 3)}", 0),
-        ("FanPlaces", f"=FanSlots+IF(ISNUMBER({SLOT.at(4, 1)}),MAX(0,INT({SLOT.at(4, 1)})),0)", 0),
+        ("FanPlaces", f"=FanSlots+IF(ISNUMBER({IN_SLOT.at(4)}),MAX(0,INT({IN_SLOT.at(4)})),0)", 0),
         ("FanUsed", f"=SUMPRODUCT({ROSTER.down(2)}*(1-{ROSTER.down(3)}))", 0),      # places in use
         ("FanDrop", f"=IF(DroppedAt<1,0,IFERROR(MATCH(DroppedAt,{ROSTER.down(1)},0),0))", 0),
         ("FanDropNobody", '=AND(DroppedText<>"",FanDrop=0)', False),     # typed, but not on the team
@@ -233,7 +282,7 @@ def _team_row(player_row: str) -> str:
 def _roster(put, head) -> None:
     head(ROSTER, "", "number", "row", "first", "injured", "position", "G", "F", "C", "shown", "team", "score", "counts", "value", "rank")
     for i in range(MINE):
-        typed, out = (PLAYERS.at(i, c) for c in (1, 2))
+        typed, out = (IN_PLAYERS.at(i, c) for c in (1, 2))
         number, row, first, injured, position, *flags, _, _, score, counts, value, _ = (ROSTER.at(i, c) for c in range(ROSTER.cols))
         put(ROSTER, i, 0, i + 1)
         put(ROSTER, i, 1, f"=IF(OR({_at('Mine', i)}<1,{_at('Mine', i)}>{POOL}),0,{_at('Mine', i)})")
@@ -444,13 +493,13 @@ def _inputs(page: Page) -> None:
 
     _bar(page, FIRST_DAY.row - 1, NAME, OUT, "Which days", BLUE)
     _bar(page, FIRST_DAY.row - 1, CHECK, CHECK, None, BLUE)
-    start, days = FIRST_DAY.at(0), DAY_COUNT.at(0)
+    start, days = IN_DAYS.at(0), IN_DAYS.at(1)
     page.write(FIRST_DAY.row, NAME, "First day (blank: today)", bold)
-    _type(page, start, "", {"validate": "date", "criteria": ">=", "value": 36526, "error_title": "Not a date", "error_message": "Type a date, or clear the cell for today."},
+    _type(page, FIRST_DAY.at(0), "", {"validate": "date", "criteria": ">=", "value": 36526, "error_title": "Not a date", "error_message": "Type a date, or clear the cell for today."},
           num_format="mmm d", align="center")
     understood(FIRST_DAY.row, f'IF(NOT(FanReady),"",IF(OR(TRIM({start})="",{_is_date(start)}),TEXT(FanStart,"ddd, mmm d, yyyy"),"◄ no date: today"))')
     page.write(DAY_COUNT.row, NAME, f"Days to look at (1 to {SHOWN})", bold)
-    _type(page, days, 7, {"validate": "integer", "criteria": "between", "minimum": 1, "maximum": SHOWN, "error_title": "Too few or too many", "error_message": f"Type a number from 1 to {SHOWN}."},
+    _type(page, DAY_COUNT.at(0), 7, {"validate": "integer", "criteria": "between", "minimum": 1, "maximum": SHOWN, "error_title": "Too few or too many", "error_message": f"Type a number from 1 to {SHOWN}."},
           align="center")
     understood(DAY_COUNT.row, f'IF(NOT(FanReady),"",IF(ISNUMBER({days}),IF(FanDays={days},"until "&TEXT(FanStart+FanDays-1,"ddd, mmm d"),"◄ 1 to {SHOWN}: takes "&FanDays),"◄ no number: takes 7"))')
 
@@ -458,12 +507,12 @@ def _inputs(page: Page) -> None:
     listed = {"validate": "list", "source": "=FantasyNames", "ignore_blank": True, "show_error": False}
     _header(page, PLAYERS.row - 1, ["My players", "Position", "Injured", "Understood as"], NAME, 1)
     for i in range(MINE):
-        typed, out = (PLAYERS.at(i, c) for c in (1, 2))
+        typed, out = (IN_PLAYERS.at(i, c) for c in (1, 2))
         name, place = _text("Mine", i), _at("Mine", i)
         _type(page, PLAYERS.at(i), "", listed)
-        _type(page, typed, "", {"validate": "list", "source": ["G", "F", "C", "G/F", "F/C", "G/F/C"], "show_error": False,
+        _type(page, PLAYERS.at(i, 1), "", {"validate": "list", "source": ["G", "F", "C", "G/F", "F/C", "G/F/C"], "show_error": False,
                                 "input_title": "Only if it differs", "input_message": "Blank takes the listed position. For two, type G/F or F/C."}, align="center")
-        _type(page, out, "", {"validate": "list", "source": ["x"], "show_error": False,
+        _type(page, PLAYERS.at(i, 2), "", {"validate": "list", "source": ["x"], "show_error": False,
                               "input_title": "In the injured slot", "input_message": "x: does not play and takes no place."}, align="center")
         row, first, injured, position, _, _, _, shown, team, score = (ROSTER.at(i, c) for c in range(1, 11))
         understood(PLAYERS.row + i, (
@@ -473,33 +522,31 @@ def _inputs(page: Page) -> None:
 
     _header(page, SLOT.row - 1, ["Lineup slots", "Number", None, ('=IF(FanPlaces=0,"",FanPlaces&" places")', f"{sum(n for _, n in SLOTS)} places")], NAME, 1)
     for i, (label, number) in enumerate(SLOTS):
-        cell = SLOT.at(i, 1)
+        cell = IN_SLOT.at(i)
         page.write(SLOT.row + i, NAME, label, bold)
-        _type(page, cell, number, {"validate": "integer", "criteria": "between", "minimum": 0, "maximum": MINE, "error_title": "Not a number of slots",
+        _type(page, SLOT.at(i, 1), number, {"validate": "integer", "criteria": "between", "minimum": 0, "maximum": MINE, "error_title": "Not a number of slots",
                                    "error_message": f"Type a whole number from 0 to {MINE}."}, align="center")
         understood(SLOT.row + i, f'IF(ISNUMBER({cell}),IF({cell}<0,"◄ takes 0",IF({cell}=INT({cell}),"","◄ takes "&INT({cell}))),{not_a_number(cell)})')
 
-    with (PIPELINE / "config" / "fantasy_scoring.csv").open(encoding="utf-8-sig", newline="") as file:
-        standard = {row["stat"].strip().lower(): float(row[page.book.scoring[0]]) for row in csv.DictReader(file) if row["stat"]}
-    page.book.wb.define_name("MyPoints", "=" + POINTS.down(1))              # the queries read them
+    standard = _standard(page)
     # The label of the choice: on the right, so that it runs to the left over the empty cells of the block to copy
-    row, col = COUNTS
+    row, col, _ = PICKS["ScoringPick"]
     page.write(row - 1, col, ('=CHOOSE(1+ScoringState,"Points that count:","Points that count:","These points do not count now. To use them, pick My own points:",'
                               '"New points: click Refresh All for the other sheets.  Points that count:")', "Points that count:"), page.fmt(bold=True, align="right"))
     page.rule((row - 1, col, row - 1, col), "=ScoringState>=2", font_color=WARNING)
     _header(page, row, ["Scoring", "Points", None], NAME, 1)
-    page.pick("ScoringPick", row, col, page.book.scoring[0], "=ScoringList", f"Pick a scoring from the list. {OWN}: the points typed below.")
+    page.pick("ScoringPick", row, col, page.book.scoring[0], "=ScoringList", f"Pick a scoring from the list. {OWN}: the points typed below.", named=False)
     for i, (label, key) in enumerate(SCORING):
-        cell = POINTS.at(i, 1)
+        cell = IN_POINTS.at(i)
         page.write(POINTS.row + i, NAME, label, bold)
-        _type(page, cell, standard[key], {"validate": "decimal", "criteria": "between", "minimum": -1000, "maximum": 1000, "error_title": "Not a number",
+        _type(page, POINTS.at(i, 1), standard[key], {"validate": "decimal", "criteria": "between", "minimum": -1000, "maximum": 1000, "error_title": "Not a number",
                                           "error_message": "Type a number, such as 2, 0 or -0.5."}, align="center")
         understood(POINTS.row + i, f'IF(ScoringName="{OWN}",{not_a_number(cell)},"")')
 
     _header(page, GONE.row - 1, ["Not available", "taken by other teams", None, None], NAME, 1, (NAME, POS))
     for i in range(TAKEN):
-        cell, name, place = GONE.at(i), _text("Gone", i), _at("Gone", i)
-        _type(page, cell, "", listed)
+        name, place = _text("Gone", i), _at("Gone", i)
+        _type(page, GONE.at(i), "", listed)
         understood(GONE.row + i, f'IF(OR(NOT(FanReady),{name}=""),"",IF(OR({place}<1,{place}>{POOL}),{_nobody(place)},IF(COUNTIF({ROSTER.down(1)},{place})>0,"◄ also on your team",'
                                  f'IF({names.differs(name, place)},{_of("player", place)},""))))')
 
@@ -622,15 +669,14 @@ def _adds(page: Page) -> None:
     row, bold, side = SUGGESTED, page.fmt(bold=True), page.fmt(bold=True, align="right", indent=1)
     _bar(page, row, WHO, LAST, "3   Whom to add: the most points in your lineups on these days")
     page.write(row + 1, WHO, "After dropping", bold)
-    page.pick("DropPick", row + 1, WHERE, "", "=" + PLAYERS.down(0), "Pick one of your players, or clear the cell.", last=M1 + 1, refuse=False)
+    page.pick("DropPick", row + 1, WHERE, "", "=MyPlayers", "Pick one of your players, or clear the cell.", last=M1 + 1, refuse=False, named=False)
     page.write(row + 2, WHO, "Position", bold)
-    page.pick("AddPosition", row + 2, WHERE, "All", ["All", "G", "F", "C"], "Pick All, G, F or C.")
+    page.pick("AddPosition", row + 2, WHERE, "All", ["All", "G", "F", "C"], "Pick All, G, F or C.", named=False)
     page.write(row + 1, M1 + 2, "Score at most", side, M1 + 4)
     page.write(row + 2, M1 + 2, f"Include {LONG}+ missed", side, M1 + 4)
-    page.name("AddMost", row + 1, M1 + 5)
     _type(page, "Fantasy!" + xl_rowcol_to_cell(row + 1, M1 + 5), "", {"validate": "decimal", "criteria": ">=", "value": 0, "error_title": "Not a number", "error_message": "Type a number, or clear the cell.",
           "input_title": "Hides the stars", "input_message": "They are on other teams anyway. Try 30. Blank: no limit."}, "AddMost", align="center")
-    page.pick("AddLong", row + 2, M1 + 5, "No", ["No", "Yes"], "Pick No or Yes.")
+    page.pick("AddLong", row + 2, M1 + 5, "No", ["No", "Yes"], "Pick No or Yes.", named=False)
     page.write(row + 1, D1, (
         '=IF(NOT(FanShow),"",IF(FanDropNobody,"That player is not on your team. Nobody is dropped.",'
         f'IF(FanDrop>0,"Without "&{_of("player", "DroppedAt")}&" you lose "&TEXT(FanDropLoss,"0.0")&" points in 4 weeks.",'
@@ -683,4 +729,4 @@ def _notes(page: Page) -> None:
 
 SHEET = Sheet("Fantasy", "Your fantasy team in a points league: which nights leave slots empty, whom to drop and whom to add. Slots and points can be changed.", write, (STATE, WHOSE))
 CALCULATIONS = Sheet("FantasyCalc", "", calculate, tab=RED_TAB, typed=(
-    Typed("Dropped", ["DropPick"]), Typed("Mine", [PLAYERS.at(i) for i in range(MINE)]), Typed("Gone", [GONE.at(i) for i in range(TAKEN)])))
+    Typed("Dropped", ["DropPick"]), Typed("Mine", [IN_PLAYERS.at(i) for i in range(MINE)]), Typed("Gone", [IN_GONE.at(i) for i in range(TAKEN)])))

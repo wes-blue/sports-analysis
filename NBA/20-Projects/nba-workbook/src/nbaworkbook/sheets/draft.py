@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from xlsxwriter.utility import xl_range_abs, xl_rowcol_to_cell
 
-from .fantasy import LEAGUE, MINE, P_POS, P_SCORE, P_TEAM, POOL, POSITIONS, SLOT, SLOTS, TAKEN, TEAMS, Block
+from .fantasy import IN_SLOT, LEAGUE, MINE, P_POS, P_SCORE, P_TEAM, POOL, POSITIONS, SLOTS, TAKEN, TEAMS, Block
 from .style import AMBER, BAD, BAND, BLUE, GOOD, INPUT, INPUT_EDGE, LINE, LONG, NAVY, NO_DATA, NOTE, RED_TAB, WARNING, Page, Sheet, Typed, band
 from .tonight import unknown
 
@@ -303,7 +303,7 @@ def _mine(put, head) -> None:
         put(HAVE, p, 0, f"=COUNTIF({MY.down(2)},{p + 1})")
     head(PLACES, "places")
     for s, (_, number) in enumerate(SLOTS):
-        put(PLACES, s, 0, f"=IF(ISNUMBER({SLOT.at(s, 1)}),MAX(0,INT({SLOT.at(s, 1)})),0)", number)
+        put(PLACES, s, 0, f"=IF(ISNUMBER({IN_SLOT.at(s)}),MAX(0,INT({IN_SLOT.at(s)})),0)", number)
 
 
 def _outside(put, head) -> None:
