@@ -16,6 +16,7 @@ NFL/
     tests/              pytest suite, offline (a fabricated miniature nflverse in tests/miniverse.py)
     tools/              write_fixture_contracts.py
     AUTOMATION.md       how the GitHub Actions workflows run it
+    checks/             fixed-rule code checks (see checks/README.md)
     pytest.ini, requirements-dev.txt
   04-data/              what the pipeline publishes (output; never edited by hand)
   06-qa/fixtures/       expected values the gates compare with

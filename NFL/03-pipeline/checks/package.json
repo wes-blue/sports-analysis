@@ -1,0 +1,6 @@
+{
+  "name": "nfl-code-checks",
+  "private": true,
+  "license": "MIT",
+  "dependencies": { "@microsoft/powerquery-parser": "6.1.0", "eslint": "10.17.0" }
+}

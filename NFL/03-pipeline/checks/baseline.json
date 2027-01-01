@@ -1,0 +1,323 @@
+{
+ "actionlint": {},
+ "calls": 3878,
+ "codeql": {
+  "NFL/03-pipeline/nflpipe/export_xlsx.py": {
+   "py/overly-large-range 977e8732c5aa": 1
+  },
+  "NFL/03-pipeline/tests/test_export_xlsx.py": {
+   "py/overly-large-range 9b5493bf2095": 1
+  }
+ },
+ "coverage": {
+  "NFL/03-pipeline/nflpipe/__init__.py": 100,
+  "NFL/03-pipeline/nflpipe/__main__.py": 50,
+  "NFL/03-pipeline/nflpipe/check.py": 95,
+  "NFL/03-pipeline/nflpipe/config.py": 95,
+  "NFL/03-pipeline/nflpipe/derive.py": 97,
+  "NFL/03-pipeline/nflpipe/export_xlsx.py": 93,
+  "NFL/03-pipeline/nflpipe/freshness.py": 91,
+  "NFL/03-pipeline/nflpipe/gates.py": 94,
+  "NFL/03-pipeline/nflpipe/http.py": 35,
+  "NFL/03-pipeline/nflpipe/ingest.py": 98,
+  "NFL/03-pipeline/nflpipe/matchup.py": 100,
+  "NFL/03-pipeline/nflpipe/matchup_gates.py": 99,
+  "NFL/03-pipeline/nflpipe/publish.py": 96,
+  "NFL/03-pipeline/nflpipe/refresh_workbook.py": 95,
+  "NFL/03-pipeline/nflpipe/resolve.py": 97,
+  "NFL/03-pipeline/nflpipe/run.py": 94,
+  "NFL/03-pipeline/nflpipe/scoring.py": 100,
+  "NFL/03-pipeline/nflpipe/watchdog.py": 98,
+  "NFL/03-pipeline/nflpipe/workbook_data.py": 96
+ },
+ "eslint": {},
+ "gitleaks": {},
+ "mypy": {
+  "NFL/03-pipeline/nflpipe/derive.py": {
+   "arg-type d760c5fbc073": 1
+  },
+  "NFL/03-pipeline/nflpipe/export_xlsx.py": {
+   "index 0b9a0145b82e": 1,
+   "index 5c1848ff4576": 1,
+   "operator 0912abf1f6bd": 2,
+   "operator 1f7b81c9d616": 1
+  },
+  "NFL/03-pipeline/nflpipe/freshness.py": {
+   "attr-defined bee1d2dea1a7": 1,
+   "attr-defined dc73c4d18d34": 1
+  },
+  "NFL/03-pipeline/nflpipe/gates.py": {
+   "arg-type 2e240caee357": 1,
+   "arg-type b1c543f4a779": 1,
+   "var-annotated 25af1408823d": 1,
+   "var-annotated 8afe877d3455": 1,
+   "var-annotated 8f9f69a54e18": 1,
+   "var-annotated d8ef0cb13d3b": 2
+  },
+  "NFL/03-pipeline/nflpipe/matchup.py": {
+   "arg-type 9bf2fe38cdeb": 1,
+   "assignment 2b86c2315ce6": 1,
+   "call-overload 6e89feb2e1ae": 1,
+   "operator b6d28eecb659": 4,
+   "var-annotated b18602b66b2e": 1
+  },
+  "NFL/03-pipeline/nflpipe/matchup_gates.py": {
+   "arg-type 927ec376eba4": 1,
+   "arg-type ad8a0c476a81": 1,
+   "arg-type bfbaea8165d0": 1,
+   "arg-type df09ca1a3b43": 1,
+   "call-arg bfbaea8165d0": 1,
+   "misc cab5fb064d87": 1,
+   "misc f28adf968c1d": 1,
+   "operator cab5fb064d87": 1,
+   "operator ff36dde21f8c": 3,
+   "var-annotated 448062098dae": 2,
+   "var-annotated 746b49101b94": 2
+  },
+  "NFL/03-pipeline/nflpipe/resolve.py": {
+   "arg-type 6b4354585e19": 1,
+   "arg-type 888e2aef0a47": 1
+  },
+  "NFL/03-pipeline/nflpipe/run.py": {
+   "arg-type b20d60561c6f": 1,
+   "list-item a0ec2c316e5a": 4,
+   "union-attr 1b1fbb8f4183": 1,
+   "var-annotated b8bdc9de132a": 1
+  },
+  "NFL/03-pipeline/nflpipe/scoring.py": {
+   "misc 6fdbc913d477": 1,
+   "operator 6fdbc913d477": 1
+  },
+  "NFL/03-pipeline/nflpipe/watchdog.py": {
+   "arg-type 4ebeb201a3b8": 1,
+   "arg-type 5e0e1af71739": 1
+  },
+  "NFL/03-pipeline/nflpipe/workbook_data.py": {
+   "assignment de9b160093f2": 1,
+   "dict-item 3b905baafb62": 1,
+   "operator 9a24c209383e": 1
+  }
+ },
+ "powerquery": {},
+ "ruff": {
+  "NFL/03-pipeline/nflpipe/__main__.py": {
+   "C901 006faa322092": 1
+  },
+  "NFL/03-pipeline/nflpipe/config.py": {
+   "C901 08085257ca57": 1,
+   "C901 901388888a5c": 1,
+   "PERF401 2b2bc922aadc": 1,
+   "PERF401 33ab2de80db9": 1,
+   "PERF401 3a0cc534d26b": 1,
+   "PERF401 3a6c4c81d8e1": 1,
+   "PERF401 724307ea5108": 1
+  },
+  "NFL/03-pipeline/nflpipe/derive.py": {
+   "B023 3833c59ba10a": 1,
+   "B023 fa96674de2a6": 2,
+   "C901 ff761df10371": 1,
+   "RUF100 3833c59ba10a": 1,
+   "RUF100 fa96674de2a6": 1
+  },
+  "NFL/03-pipeline/nflpipe/export_xlsx.py": {
+   "B007 2290c374a70c": 1,
+   "B007 7ae22dac0a6e": 1,
+   "B007 f4cb4ac5a80d": 2,
+   "B905 2290c374a70c": 1,
+   "C901 771b4a2fcf96": 1,
+   "C901 89dcf7679f32": 1,
+   "DTZ007 1320e3b8e63a": 1,
+   "F841 6a3b3ca5b0ac": 1,
+   "PERF401 2049a9aab66f": 2,
+   "PERF401 45f8d8e3c507": 1,
+   "RUF100 26247db868f8": 1,
+   "RUF100 7527690aa264": 2,
+   "RUF100 ab9c752bff85": 1,
+   "RUF100 e1b1243538cc": 1,
+   "S110 7527690aa264": 2,
+   "S110 e1b1243538cc": 1
+  },
+  "NFL/03-pipeline/nflpipe/freshness.py": {
+   "C901 09d5ee5a836b": 1,
+   "DTZ001 e0f8acc5d7ea": 1,
+   "S310 8fd0df63d88b": 1,
+   "S310 cb7b21fe8cb3": 1
+  },
+  "NFL/03-pipeline/nflpipe/gates.py": {
+   "B023 69ce01fc398b": 1,
+   "B905 3932efcbbccd": 1,
+   "B905 3b0454838cc2": 1,
+   "B905 61b1f3abb8be": 1,
+   "B905 e3516e7ae06e": 1,
+   "C901 056a29909c0c": 1,
+   "C901 1121ac448c94": 1,
+   "C901 2b4fe5df6d96": 1,
+   "C901 3ee1719b5c6d": 1,
+   "C901 4ae3a4b03676": 1,
+   "C901 edb98276b868": 1,
+   "PERF401 8c048277716d": 1,
+   "PERF401 a4ac5d7fae8d": 1,
+   "PERF401 d7983a2b0358": 1,
+   "PERF401 ebd2e770220c": 1,
+   "PERF401 f1b6dc6767ef": 1,
+   "RUF100 69ce01fc398b": 1
+  },
+  "NFL/03-pipeline/nflpipe/http.py": {
+   "PLW0603 cd119b3813ff": 1,
+   "S310 5fdbb7149d01": 1,
+   "S310 f1bf2f89e595": 1
+  },
+  "NFL/03-pipeline/nflpipe/ingest.py": {
+   "PLW2901 4e928806b5e9": 1
+  },
+  "NFL/03-pipeline/nflpipe/matchup.py": {
+   "B023 f60f3fdf73b4": 1,
+   "B905 09b6a6431613": 1
+  },
+  "NFL/03-pipeline/nflpipe/matchup_gates.py": {
+   "B905 29882196e3b3": 1,
+   "B905 2e44d2c40ea4": 1,
+   "B905 56c1f81025a7": 1,
+   "B905 bcd5025f7b25": 1,
+   "C901 162d83dc51dd": 1,
+   "C901 426be3959722": 1,
+   "C901 bb0658fefacd": 1,
+   "PERF401 200167992688": 1
+  },
+  "NFL/03-pipeline/nflpipe/publish.py": {
+   "C901 c3ef6e6a721d": 1
+  },
+  "NFL/03-pipeline/nflpipe/refresh_workbook.py": {
+   "PLW2901 455a0bb7d964": 1,
+   "RUF100 1ddbc722b2a4": 1,
+   "S608 7add82dce348": 1
+  },
+  "NFL/03-pipeline/nflpipe/resolve.py": {
+   "C901 539c430df713": 1
+  },
+  "NFL/03-pipeline/nflpipe/run.py": {
+   "B904 3a33c35015e5": 1,
+   "B904 a18a9cc882e1": 1,
+   "C901 f9ab470806a1": 1,
+   "F401 fd3b33842b76": 1,
+   "RUF100 8b1ef97fb3a9": 1
+  },
+  "NFL/03-pipeline/nflpipe/workbook_data.py": {
+   "B905 087d925aec59": 1,
+   "B905 0bce6e522963": 1,
+   "B905 4e82d5d785c0": 1,
+   "B905 589d803fa057": 1,
+   "B905 719414c4c013": 1,
+   "C901 05b0af0556aa": 1,
+   "RUF100 51f317bc9ac6": 1
+  },
+  "NFL/03-pipeline/tests/conftest.py": {
+   "RUF100 d1e46d2ba7f7": 1
+  },
+  "NFL/03-pipeline/tests/miniverse.py": {
+   "RUF100 85914658c8b5": 1
+  },
+  "NFL/03-pipeline/tests/test_evidence.py": {
+   "B905 3ab3ed9785e2": 1,
+   "B905 fbab8b2c46ea": 1
+  },
+  "NFL/03-pipeline/tests/test_export_xlsx.py": {
+   "B007 7126b9c97a3e": 1,
+   "B905 0fb5264e3d9b": 1,
+   "B905 13df874ca2df": 1,
+   "B905 3ef337ef9285": 1,
+   "B905 415cdc9a33ef": 1,
+   "B905 4cb8e7969fa5": 1,
+   "B905 7126b9c97a3e": 1,
+   "B905 8607837565db": 1,
+   "B905 948719487ecd": 1,
+   "B905 a28235191eb3": 1,
+   "B905 e2f064882407": 1,
+   "B905 e9455b683f8f": 1,
+   "C901 a1e67ee62ffb": 1,
+   "F401 925185a804f4": 1,
+   "S314 02faa4b1d253": 1,
+   "S314 0c02d23ea703": 1,
+   "S314 6c7cc8c2872c": 1,
+   "S314 715a77f60b96": 1,
+   "S314 aa36a00bc335": 1,
+   "S314 aacb96077cd0": 1,
+   "S314 cbe967375421": 1,
+   "S314 d1e7cc1b509f": 1,
+   "S314 d94b33c1d351": 1,
+   "S314 fbdc96d441df": 2
+  },
+  "NFL/03-pipeline/tests/test_matchup.py": {
+   "B905 1d1455774ec0": 1,
+   "B905 4a06f309b68c": 1,
+   "B905 912e855ac560": 1,
+   "B905 d64f4dccbaa2": 1,
+   "C901 b41e08d6928b": 1,
+   "S311 4efaddc8f93d": 1,
+   "S311 69ec1ab5798e": 1,
+   "S311 c45031d58978": 1
+  },
+  "NFL/03-pipeline/tests/test_matchup_gates.py": {
+   "B905 151c35da84cd": 1,
+   "B905 3d049b75631f": 1,
+   "B905 b519a740f35b": 1,
+   "B905 c10bc445b14c": 1,
+   "B905 cacd50319831": 1,
+   "S105 babe788be2c6": 1
+  },
+  "NFL/03-pipeline/tests/test_matchup_run.py": {
+   "B905 5a424dff47df": 1,
+   "B905 667761f5a171": 1,
+   "B905 66880feac330": 1,
+   "B905 8b312691545b": 1,
+   "B905 b677c39f0d69": 1,
+   "S105 64e6218967fe": 1
+  },
+  "NFL/03-pipeline/tests/test_qa_1006.py": {
+   "B007 d8428c6e5f36": 1,
+   "F401 2e873b526672": 1,
+   "PLW1510 bb847a3ad4cc": 1
+  },
+  "NFL/03-pipeline/tests/test_run.py": {
+   "S105 f0efdef35f29": 1
+  },
+  "NFL/03-pipeline/tests/test_tables.py": {
+   "B905 597e69a449f7": 1,
+   "B905 8af3f6b65aa1": 1,
+   "F811 20e28322fcea": 1,
+   "F811 ee531a188704": 1,
+   "PLW2901 44a550786b3e": 1,
+   "S108 7da2dabb166b": 1,
+   "S318 0e0ea89b8544": 1,
+   "S318 4711a94bce4d": 1,
+   "S318 5451c94e7037": 1,
+   "S318 6e301a34cf87": 1,
+   "S318 8a13aa2bd486": 1,
+   "S318 934d2d509f8e": 1,
+   "S318 965360ad4e57": 2,
+   "S318 98a8032caa10": 1,
+   "S318 9e29942ddc87": 1,
+   "S318 aae28a8cbb4a": 1,
+   "S318 fdf99d20617b": 1
+  },
+  "NFL/03-pipeline/tests/test_workflows.py": {
+   "B905 38125bcd1879": 1,
+   "PLW1510 144e08f843d5": 1,
+   "PLW1510 3b06369f1b29": 1,
+   "PLW1510 7458353879c0": 1,
+   "PLW1510 a20d3fb521c9": 1,
+   "S105 f44f51934926": 1,
+   "S106 3afbaf4bc498": 1
+  },
+  "NFL/maintainer/plan/render_plan_md.py": {
+   "PERF401 fa566143e368": 1
+  },
+  "NFL/maintainer/plan/validate_plan.py": {
+   "E401 308f4560121a": 1,
+   "PLW1510 b84a25e4af94": 1,
+   "S108 7dcecee6b371": 1
+  }
+ },
+ "semgrep": {},
+ "zizmor": {}
+}

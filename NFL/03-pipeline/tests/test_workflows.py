@@ -35,6 +35,7 @@ EVENTS = {
     "nfl-pipeline-monthly.yml": {"schedule", "workflow_dispatch"},
     "nfl-pipeline-watchdog.yml": {"schedule", "workflow_dispatch"},
     "nfl-pipeline-ci.yml": {"push", "pull_request", "workflow_dispatch"},
+    "nfl-code-checks.yml": {"push", "pull_request", "workflow_dispatch"},
 }
 JOB_TIMEOUT = {"nfl-pipeline-weekly.yml": 45, "nfl-pipeline-monthly.yml": 90}
 WB_TAG = "nfl-workbook"
@@ -51,7 +52,7 @@ BUILD = "Build the workbook"
 PUBLISH_WB = "Publish the workbook (release nfl-workbook)"
 KEEP_WB = "Keep the workbook (run artifact, 7 days)"
 
-NAMES = ["nfl-pipeline-weekly.yml", "nfl-pipeline-monthly.yml", "nfl-pipeline-watchdog.yml", "nfl-pipeline-ci.yml"]
+NAMES = ["nfl-pipeline-weekly.yml", "nfl-pipeline-monthly.yml", "nfl-pipeline-watchdog.yml", "nfl-pipeline-ci.yml", "nfl-code-checks.yml"]
 SCHEDULED = NAMES[:3]
 PUBLISHING = NAMES[:2]
 
@@ -61,6 +62,8 @@ KNOWN_PINS = {
     "actions/checkout": ("3d3c42e5aac5ba805825da76410c181273ba90b1", "v7.0.1"),
     "actions/setup-python": ("6d4fd22b20465ccc0f7354476588e8df7c9ca0e0", "v7.1.0"),
     "actions/upload-artifact": ("cf430e030ddbb5b0abf93d22962f4752f3646cd9", "v7.0.2"),
+    "github/codeql-action/init": ("536ab0cf61cdc964bbc218ac93b5274e7c297b2c", "v4.39.7"),        # checked 2026-12-31
+    "github/codeql-action/analyze": ("536ab0cf61cdc964bbc218ac93b5274e7c297b2c", "v4.39.7"),
 }
 
 
@@ -166,7 +169,7 @@ def test_scoped_to_the_nfl_folder(wf):
         spec = triggers(doc).get(event)
         if isinstance(spec, dict):
             for p in spec.get("paths", []):
-                assert p.lstrip("!").startswith(("NFL/", ".github/workflows/nfl-pipeline-")), f"{name}: {p}"
+                assert p.lstrip("!").startswith(("NFL/", ".github/workflows/nfl-")), f"{name}: {p}"
             for other in ("NBA/02-config/leagues.csv", "NBA/03-pipeline/nbapipe/run.py",
                           ".github/workflows/nba-pipeline-weekly.yml", "README.md", "docs/notes.md"):
                 assert not path_filter_matches(spec.get("paths", []), other), f"{name} {event} fires for {other}"
@@ -317,12 +320,12 @@ def test_uses_pinned_to_verified_full_sha(wf):
     _name, text, doc = wf
     for _job, step in steps(doc):
         if "uses" in step:
-            assert re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", step["uses"]), step["uses"]
+            assert re.fullmatch(r"[\w.-]+/[\w.-]+(/[\w.-]+)?@[0-9a-f]{40}", step["uses"]), step["uses"]
             action, sha = step["uses"].split("@")
             assert KNOWN_PINS.get(action, (None,))[0] == sha, f"unverified pin {step['uses']}"
     for line in text.splitlines():
         if line.strip().startswith(("uses:", "- uses:")):
-            m = re.search(r"([\w.-]+/[\w.-]+)@([0-9a-f]{40}) # (v\d+\.\d+\.\d+)$", line)
+            m = re.search(r"([\w.-]+/[\w.-]+(?:/[\w.-]+)?)@([0-9a-f]{40}) # (v\d+\.\d+\.\d+)$", line)
             assert m, f"SHA pin needs a version comment: {line}"
             assert KNOWN_PINS[m.group(1)] == (m.group(2), m.group(3)), line
 
@@ -336,7 +339,7 @@ def test_permissions_minimal(wf):
             assert level in ALLOWED_JOB_PERMISSIONS.get(scope, set()), f"{name}: {scope}: {level}"
         if name not in PUBLISHING:
             assert perms.get("contents", "read") == "read", f"{name} must not write contents"
-    if name == "nfl-pipeline-ci.yml":
+    if name in ("nfl-pipeline-ci.yml", "nfl-code-checks.yml"):
         assert all(not job.get("permissions") for job in doc["jobs"].values()), "CI only reads"
 
 
