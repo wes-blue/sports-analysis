@@ -163,6 +163,9 @@ def test_without_the_wait_nothing_starts_and_one_issue_says_what_to_do(tick):
     assert s["started"] == [] and s["issues"] == 0
     for missing in (None, ""):
         assert tick(code=1, began=missing, source=NEW)["started"] == []
+    for failures, issues in (({"label create": 1, "issue create": 1, "issue list": 1}, 1), ({"issue list": 99}, 0)):      # never a second one
+        s = tick(code=1, began=ago(0.2), failures=failures)
+        assert s["started"] == [] and s["issues"] == issues
     assert tick(began=ago(29.5))["started"] == [CLOCK]
     assert not tick(open=True)["open"]
 

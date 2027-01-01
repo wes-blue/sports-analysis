@@ -32,9 +32,10 @@ say "Waited $(( waited / 60 )) minutes."
 
 # Without the wait the clock would start itself again every few seconds, without end. So it stops here.
 if (( waited < least )); then
-  if [[ -z "$(open_issue)" ]]; then
-    gh label create "$label" --color B60205 --description "The clock of the NBA update has stopped" --force
-    gh issue create --label "$label" --title "NBA clock stopped: it did not wait 30 minutes" --body "The clock looks for new games every half hour. It stopped, because GitHub did not make it wait. Until it runs again, new games may come only in the afternoon.
+  issue="$(open_issue)"
+  if [[ -z "$issue" ]]; then
+    again gh label create "$label" --color B60205 --description "The clock of the NBA update has stopped" --force
+    again gh issue create --label "$label" --title "NBA clock stopped: it did not wait 30 minutes" --body "The clock looks for new games every half hour. It stopped, because GitHub did not make it wait. Until it runs again, new games may come only in the afternoon.
 
 1. Open $SETTINGS_URL and click **nba-clock**.
 2. Tick **Wait timer**, type **30** and click **Save protection rules**. If 30 is already there, somebody skipped the wait, and only the next step is needed.

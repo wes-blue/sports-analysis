@@ -85,7 +85,9 @@ The clock starts when its files change on `main`, or by hand: **Actions**, **nba
 | The clock stops for another reason | Its own hourly timer starts it again. GitHub skips many of these starts, so it can take a few hours. |
 | No clock from July to September | There are no games. It starts again in October. |
 
-To switch it off: **Actions**, **nba-clock**, the menu with three dots, **Disable workflow**.
+A start of nba-daily by hand counts as an update, also with "Only check". If you tick that in the morning, start it once more without it.
+
+To switch the clock off: **Actions**, **nba-clock**, the menu with three dots, **Disable workflow**.
 
 ## When an alert opens
 

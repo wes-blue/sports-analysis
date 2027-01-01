@@ -9,7 +9,7 @@ on:
   pull_request:
     paths:
       - "NBA/**"
-      - ".github/workflows/nba-*.yml"
+      - ".github/workflows/nba-*.y*ml"
   workflow_dispatch:
 
 permissions:

@@ -12,7 +12,9 @@ Five tools look at the NBA code with fixed rules, without AI: the same files alw
 
 ## Read the report
 
-Open the pull request, **Checks**, **nba-checks**, **Summary**. "New" counts only what this pull request adds. A finding is a hint, not always a mistake.
+Open the pull request, **Checks**, **nba-checks**, **Summary**. "New" counts only what this pull request adds. If the same line stands in a file several times, the report may point at an older one. A finding is a hint, not always a mistake.
+
+"Switched off" lists comments and files that silence a rule, so that this cannot happen unnoticed. The report also says when a pull request changes the checks themselves.
 
 The run is green also with findings. It is red only when a tool did not work, because a broken check must not look like a clean one.
 
