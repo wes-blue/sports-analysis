@@ -9865,7 +9865,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2017,11,REG,00-0022824,Andy Lee,P,ARI,0,0,0,0,0,0,0
 2017,11,REG,00-0022921,Larry Fitzgerald,WR,ARI,15.1,24.1,15.1,19.6,24.1,19.6,28.1
 2017,11,REG,00-0022923,DeAngelo Hall,S,WAS,0,0,0,0,0,0,12
-2017,11,REG,00-0022924,Ben Roethlisberger,QB,PIT,29.28,29.28,29.28,29.28,29.28,29.28,31.28
+2017,11,REG,00-0022924,Ben Roethlisberger,QB,PIT,28.96,28.96,28.96,28.96,28.96,28.96,29.96
 2017,11,REG,00-0022927,Karlos Dansby,ILB,ARI,0,0,0,0,0,0,14
 2017,11,REG,00-0022942,Philip Rivers,QB,LAC,18.04,18.04,18.04,18.04,18.04,18.04,18.04
 2017,11,REG,00-0022943,Benjamin Watson,TE,BAL,3.3,4.3,3.3,3.8,4.3,3.8,5.3
@@ -10243,7 +10243,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2017,11,REG,00-0030471,Shawn Williams,S,CIN,0,0,0,0,0,0,10
 2017,11,REG,00-0030484,Jamar Taylor,CB,CLE,0,0,0,0,0,0,10
 2017,11,REG,00-0030485,Eddie Lacy,RB,SEA,0.2,0.2,0.2,0.2,0.2,0.2,1.2
-2017,11,REG,00-0030496,Le'Veon Bell,RB,PIT,11.1,21.1,11.1,16.1,21.1,16.1,28.1
+2017,11,REG,00-0030496,Le'Veon Bell,RB,PIT,10.3,19.3,10.3,14.8,19.3,14.8,25.3
 2017,11,REG,00-0030503,Alex Okafor,DE,NO,0,0,0,0,0,0,12
 2017,11,REG,00-0030506,Travis Kelce,TE,KC,8.9,16.9,8.9,12.9,16.9,12.9,21.9
 2017,11,REG,00-0030507,Bennie Logan,DT,KC,0,0,0,0,0,0,6
@@ -10719,7 +10719,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2017,11,REG,00-0033874,Marshon Lattimore,CB,NO,0,0,0,0,0,0,1
 2017,11,REG,00-0033875,Haason Reddick,OLB,ARI,0,0,0,0,0,0,2
 2017,11,REG,00-0033876,Derek Barnett,DE,PHI,0,0,0,0,0,0,11
-2017,11,REG,00-0033878,Adoree' Jackson,CB,TEN,0.5,0.5,0.5,0.5,0.5,0.5,25.5
+2017,11,REG,00-0033878,Adoree' Jackson,CB,TEN,0.5,0.5,0.5,0.5,0.5,0.5,23.5
 2017,11,REG,00-0033879,O.J. Howard,TE,TB,11.2,14.2,11.2,12.7,14.2,12.7,17.2
 2017,11,REG,00-0033880,Charles Harris,LB,MIA,0,0,0,0,0,0,2
 2017,11,REG,00-0033881,Evan Engram,TE,NYG,0.9,1.9,0.9,1.4,1.9,1.4,1.9
@@ -10794,7 +10794,7 @@ season,week,season_type,player_id,player_display_name,position,team,fantasy_poin
 2017,11,REG,DST_PIT,PIT D/ST,DST,PIT,,,0,0,0,0,124
 2017,11,REG,DST_SEA,SEA D/ST,DST,SEA,,,0,0,0,0,262
 2017,11,REG,DST_TB,TB D/ST,DST,TB,,,0,0,0,0,134
-2017,11,REG,DST_TEN,TEN D/ST,DST,TEN,,,0,0,0,0,178
+2017,11,REG,DST_TEN,TEN D/ST,DST,TEN,,,0,0,0,0,179
 2017,11,REG,DST_WAS,WAS D/ST,DST,WAS,,,0,0,0,0,60
 2017,12,REG,00-0004091,Phil Dawson,K,ARI,0,0,0,0,0,17,17
 2017,12,REG,00-0016919,Adam Vinatieri,K,IND,0,0,0,0,0,11,11
