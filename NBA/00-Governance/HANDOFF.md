@@ -23,6 +23,7 @@ Rewritten at the end of every session. One page at most.
 - Names (`names.py`): pasted names are found with hidden characters, accents, or a team and position around them.
 - The choice of the fantasy scoring moved from Start to Fantasy, cell E35.
 - Draft, Draft Teams, Draft Positions, Draft History, Draft Nights, brought forward from September 2027 at the owner's request. They saw pictures first and wanted all five.
+- Fantasy, moving names: two independent reviews, one of the numbers and one of what real Excel may do. They found that an empty E35 broke the points on other sheets, and three gaps in the tests. All are fixed.
 - Independent reviews of the numbers and of what real Excel may do differently. For Draft they found what LibreOffice hides: names that are cut and pasted, the Enter key in dropdowns, and a color rule that Excel may refuse.
 
 ## Next
@@ -34,7 +35,7 @@ Rewritten at the end of every session. One page at most.
 
 ## What only Excel can show
 
-- Fantasy: drag a name onto another one, or cut and paste it. No cell may show `#REF!`, and the sheet must follow.
+- Fantasy: drag a name onto another one, or cut and paste it. No cell may show `#REF!`, and the sheet must follow. The old cell loses its color and its list; that is Excel's way.
 - Pasted names: copy "Cade Cunningham", "Egor Demin" and "Anthony Edwards" from a web page to Fantasy. All three must be found.
 - Tonight: the lists in the yellow cells Day and Game, the headings in "Game by game", and the printed pages (only filled rows).
 - Tonight Milestones: both layouts, the yellow cells "Steps for" and "Highlight by", and how quickly the sheet answers a change.

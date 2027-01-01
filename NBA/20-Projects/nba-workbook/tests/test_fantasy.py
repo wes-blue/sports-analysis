@@ -86,7 +86,7 @@ TWO = {1: "G/F", 3: "F/C", 5: "G/F/C", 8: "SG/SF", 11: "c"}
 CASES = {
     "today": (team(KNOWN[:13]), None),
     "no team": ({START: MIDDLE}, None),
-    "3 players, 1 day": (team(["", KNOWN[3], "", KNOWN[8], KNOWN[20]]) | {START: MIDDLE, DAYS: 1, "DropPick": KNOWN[8]}, None),
+    "3 players, 1 day": (team(["", KNOWN[3], "", KNOWN[8], KNOWN[20]]) | {START: MIDDLE, DAYS: 1, "DropPick": KNOWN[8], "ScoringPick": ""}, None),
     "16 players, 14 days": (team(KNOWN[20:36], TWO, [4]) | {START: MIDDLE, DAYS: 14, "DropPick": KNOWN[22], "AddMost": 28}, shuffled),
     "all centers": (team(CENTERS[:14]) | {START: MIDDLE, "AddPosition": "C", "AddLong": "Yes"}, None),
     "equal scores": (team([*KNOWN[:14:-1], KNOWN[2], KNOWN[1]][-14:]) | {START: MIDDLE, DAYS: 10}, twins),
@@ -106,7 +106,7 @@ CASES = {
     **{f"drawn {seed}": (drawn(seed), None) for seed in range(6)},
 }
 _taken = League(CASES["16 players, 14 days"][0], T)
-CASES["taken"] = (CASES["16 players, 14 days"][0] | {f"Fantasy!B{57 + 3 * i}": x["name"] for i, x in enumerate(_taken.adds[:6])}, None)
+CASES["taken"] = (CASES["16 players, 14 days"][0] | {f"Fantasy!B{row}": x["name"] for row, x in zip((57, 71, 72, 101, 191, 206), _taken.adds)}, None)
 
 
 @dataclass
@@ -306,7 +306,7 @@ def test_messages(case):
     state = "New points: click Refresh All for the other sheets.  Points that count:" if x.own and x.points != fill.counted(fill.MINE) else \
         "These points do not count now. To use them, pick My own points:" if not x.own and x.points != fill.counted(ESPN) else "Points that count:"
     same(case("E34"), state, "E34")
-    same(case("E35"), OWN if x.own else "ESPN_Points", "E35")
+    same(case("E35"), x.cell("ScoringPick", "ESPN_Points") or None, "E35")
     drop, used = str(x.cell("DropPick", "")).strip(), sum(r["first"] and not r["out"] for r in x.rows)
     free = x.places - used
     same(case("P53"), None if not x.show else f"Without {x.drop['found']['player']} you lose {rounded(x.lost(x.drop['i']), 1):.1f} points in 4 weeks." if x.drop else
@@ -315,6 +315,16 @@ def test_messages(case):
     most = x.cell("AddMost", "")
     same(case("P54"), "Score at most: not a number. No limit." if isinstance(most, str) and most else None if not x.show else "Nobody adds points on these days." if not x.adds
          else "Only stars? Type 30 at Score at most to hide them." if most == "" else None, "P54")
+
+
+def test_the_names_for_the_queries_and_the_list(case):
+    """MyPoints: the typed points as numbers, also while other points count. MyPlayers: the names as typed."""
+    def named(name):
+        (sheet, area), = case.book.defined_names[name].destinations
+        return [c.value for row in case.book[sheet][area] for c in row]
+    typed = [case.league.cell(f"C{36 + i}", ESPN[s]) for i, s in enumerate(STATS)]
+    assert named("MyPoints") == [v if isinstance(v, (int, float)) else 0 for v in typed]
+    assert [v or None for v in named("MyPlayers")] == [case.league.cell(f"B{11 + i}") or None for i in range(16)]
 
 
 def test_the_three_answers_on_top(case):
@@ -364,7 +374,8 @@ def empty(tmp_path_factory):
     """The workbook before the first refresh, as shipped and calculated."""
     folder = tmp_path_factory.mktemp("shipped")
     fill.write(folder / "book.xlsx", {})
-    return openpyxl.load_workbook(folder / "book.xlsx"), openpyxl.load_workbook(fill.calculate(folder / "book.xlsx", folder), data_only=True)
+    return (openpyxl.load_workbook(folder / "book.xlsx"), openpyxl.load_workbook(fill.calculate(folder / "book.xlsx", folder), data_only=True),
+            openpyxl.load_workbook(folder / "book.xlsx", data_only=True))
 
 
 def test_before_the_first_refresh(empty):
@@ -375,6 +386,12 @@ def test_before_the_first_refresh(empty):
         assert [c.value for c in cells] == (["Empty slots", "My players with a game", "Left on the bench"] if area == "G10:AC12" else []), area
     assert ws["E34"].value == "Points that count:" and ws["E35"].value == "ESPN_Points"
     assert not [c.coordinate for row in empty[1]["FantasyCalc"].iter_rows() for c in row if str(c.value).startswith("#")]
+
+
+def test_the_yellow_cells_as_typed_have_the_right_values_in_the_shipped_file(empty):
+    """Excel shows and the queries read the values in the file, until something is typed."""
+    now, shipped = ({area: [[c.value or None for c in row] for row in book["FantasyCalc"][area]] for area in ("BR3:BV152", "H3:H19")} for book in empty[1:])
+    assert shipped == now and now["H3:H19"][0] == [1] and sum(v is not None for row in now["BR3:BV152"] for v in row) > 20
 
 
 def test_the_block_to_copy_holds_only_plain_cells(empty):
@@ -433,10 +450,11 @@ def test_the_values_of_an_old_version_can_be_pasted(tmp_path, version):
 
 
 def test_no_formula_breaks_when_cells_are_moved(empty):
-    """What lies inside of one of these blocks is safe when the block is. The names under Not available may be moved all at once,
-    and the whole block of my players to any place there."""
-    blocks = ["C8:D9", "B11:D26", "B29:D33", "B36:D52", "B57:B206", *(f"B{row}:D{row + 15}" for row in range(57, 192)), "H53:J53",
-              *(OUTSIDE[name] for name in OUTSIDE if name != "DropPick")]
+    """Any cell and any row of three in the yellow columns, also one above or below a block. Then whole blocks: what lies inside
+    of them is safe when they are. The block of my players may go to any place under Not available."""
+    blocks = [*(f"{c}{row}" for row in range(8, 209) for c in "BCD"), *(f"B{row}:D{row}" for row in range(8, 209)),
+              "C8:D9", "B11:D26", "C29:C33", "C36:C52", "B57:B206", *(f"B{row}:D{row + 15}" for row in range(57, 192)), "H53:J53",
+              *(OUTSIDE[name] for name in OUTSIDE if name != "DropPick"), "D35", "G53", "G54"]
     moved = [(top, left, bottom, right) for left, top, right, bottom in map(range_boundaries, blocks)]
     assert not broken_by(empty[0], "Fantasy", moved)
 

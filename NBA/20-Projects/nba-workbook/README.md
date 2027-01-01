@@ -31,9 +31,9 @@ A name must not equal the name of a table, or Excel rejects the file. A test che
 - When the cell holds more than the name, the sheet shows the name it understood.
 - The formulas have names (`NameKey`, `NearestName`, `PlaceOfName`) and work only in array formulas. Written out in each cell, they would make the file much larger. An error in one of them counts as "no name".
 
-**Moving names.** Excel turns a reference into `#REF!` when somebody drags a name onto that cell, or cuts and pastes it there. So on Fantasy and Draft no formula names a yellow cell for a name directly: it takes the cell out of a wider range, whose ends nobody moves.
+**Moving names.** Excel turns a reference into `#REF!` when somebody drags a name onto that cell, or cuts and pastes it there. So on Fantasy and Draft no formula names a yellow cell for a name directly: it takes the cell out of a wider range. Excel changes such a range only when the moved cells cover one of its sides completely.
 
-- Fantasy: the block "as typed" on the hidden sheet FantasyCalc reads all yellow cells. Every other formula, the queries and the list at "After dropping" use that block.
+- Fantasy: the block "as typed" on the hidden sheet FantasyCalc reads all yellow cells. Every other formula, the queries and the list at "After dropping" use that block. An empty yellow cell is an empty text there, not a blank: `COUNTIF` finds that text in a list with unused cells.
 - `broken_by` in `tests/links.py` applies Excel's rules to every reference in the file, and the tests of both sheets use it.
 
 **Fantasy scoring.** The Fantasy sheet offers the published sets and **My own points** in the yellow cell above the points you type there. Start shows the choice, with a link to it.
@@ -73,6 +73,8 @@ From this folder:
 ```bash
 python -m pip install -r requirements-dev.txt
 ```
+
+Use exactly these versions. Another version of XlsxWriter writes a slightly different file, and the test of the delivered workbook fails.
 
 ```bash
 PYTHONPATH=src python -m nbaworkbook
