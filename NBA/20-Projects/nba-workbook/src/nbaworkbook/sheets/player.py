@@ -6,8 +6,9 @@ from itertools import groupby
 
 from xlsxwriter.utility import xl_col_to_name, xl_range_abs, xl_rowcol_to_cell
 
+from . import names
 from .stats import DEFENSE_STATS, LESS_IS_BETTER, PLAYER_STATS, SEASONS, SPLITS, is_share, latest_position
-from .style import GROUP, LINE, NO_DATA, NOTE, TYPE_A_NAME, Page, Sheet, Value, band, number
+from .style import GROUP, LINE, NO_DATA, NOTE, TYPE_A_NAME, Page, Sheet, Typed, Value, band, clock, number
 
 GAMES_SHOWN = 20
 FEW = 5                                                     # with fewer games a row is grey and has no marks
@@ -16,13 +17,14 @@ FIRST = 3                                                   # the first statisti
 LAST = FIRST + len(PLAYER_STATS) - 1
 TOTAL = LAST + 1                                            # fantasy points of a whole season
 LABELS = [label for label, _ in PLAYER_STATS]
+PLAYER = "LeBron James"                                     # in the file as it is published
 KEYS = {c: key for c, (_, key) in enumerate(PLAYER_STATS, start=FIRST)}
 DIVIDERS = {FIRST + LABELS.index(s) for s in ("MIN", "PTS", "P+R+A", "STL", "FG%", "EFF")} | {TOTAL}
 # The lowest game_order of the team, so that sorting the sheet changes nothing
 FIRST_GAME = ('1000-SUMPRODUCT(LARGE(((UpcomingGames[home_team_id]=PlayerTeamID)+(UpcomingGames[away_team_id]=PlayerTeamID))'
               '*(1000-UpcomingGames[game_order]),1))')
 VALUES = (
-    Value("PlayerID", '=IFERROR(INDEX(Players[player_id],MATCH(PlayerPick,Players[player],0)),"")'),
+    Value("PlayerID", f'=IFERROR(INDEX(Players[player_id],MATCH({names.of_player("player_id", "PlayerAt")},Players[player_id],0)),"")'),
     Value("PlayerRow", '=IFERROR(MATCH(PlayerID,PlayerForm[player_id],0),"")'),
     # Where the player is now, which can differ from the team of the latest game
     Value("PlayerTeamID", '=IFERROR(INDEX(FantasyPlayers[team_id],MATCH(PlayerID,FantasyPlayers[player_id],0))&"","")'),
@@ -36,7 +38,7 @@ VALUES = (
 
 def write(page: Page) -> None:
     ws = page.ws
-    page.title("Player", TOTAL)
+    page.title("Player", TOTAL, through=True)
     ws.set_column(0, 0, None, None, {"hidden": True})
     ws.set_column(1, 1, 27)
     for c in range(2, LAST + 1):
@@ -47,17 +49,19 @@ def write(page: Page) -> None:
         page.key(KEY_ROW, c, key)
 
     page.write(3, 1, "Player", page.fmt(bold=True))
-    page.pick("PlayerPick", 3, 2, "LeBron James", "=PlayerList", TYPE_A_NAME, last=6)
+    page.pick("PlayerPick", 3, 2, PLAYER, "=PlayerList", TYPE_A_NAME, last=6, refuse=False)
     page.write(4, 1, ("=ScoringNote", ""), page.note)
     page.write(3, 8, (
-        f'=IF(COUNT(Status[data_through])=0,"{NO_DATA}",IF(PlayerID="","This name is not in the list.",'
+        f'=IF(COUNT(Status[data_through])=0,"{NO_DATA}",IF(PlayerID="",IF(PlayerAt<0,"More than one name. Leave only one.","This name is not in the list."),'
+        f'IF({names.differs("PlayerText", "PlayerAt")},{names.of_player("player", "PlayerAt")}&": ","")&'
         'IFERROR(INDEX({"Guard","Forward","Center"},MATCH(PlayerPosition,{"G","F","C"},0)),"Position unknown")'
         '&IFERROR(", "&INDEX(Teams[team_name],MATCH(PlayerTeamID,Teams[team_id],0)),", on no team now")'
         '&IF(PlayerRow="",". No games this season.",". Latest game "&TEXT(INDEX(PlayerForm[last_game_date],PlayerRow),"mmm d")&".")))', NO_DATA), page.fmt(bold=True))
+    tipoff = "INDEX(UpcomingGames[tipoff_et],NextGameRow)"
     page.write(4, 8, (
         '=IF(NextGameRow="",IF(PlayerTeamID="","","No game in the next 7 days."),"Next game: "&TEXT(INDEX(UpcomingGames[game_date],NextGameRow),"ddd, mmm d")'
         '&IF(INDEX(UpcomingGames[neutral_site],NextGameRow)=1," on a neutral court against ",IF(INDEX(UpcomingGames[home_team_id],NextGameRow)=PlayerTeamID," against "," at "))&NextOpponent&'
-        'IFERROR(IF(INDEX(UpcomingGames[tipoff_et],NextGameRow)="","",", "&INDEX(UpcomingGames[tipoff_et],NextGameRow)&" ET"),"")&".")', ""))
+        f'IFERROR(IF({tipoff}="","",", "&{clock(tipoff)}&" ET"),"")&".")', ""))
     ws.freeze_panes(5, 2)
 
     _form(page, 6)
@@ -199,4 +203,5 @@ def _games(page: Page, row: int) -> None:
         '"You picked another season on the Start sheet. Click Data > Refresh All to load it.",IF(GamesPlayed=0,"No games in the loaded season.","The season is picked on the Start sheet.")))', ""), page.note)
 
 
-SHEET = Sheet("Player", "One player: recent form, next opponent, past seasons and the latest games.", write, VALUES)
+SHEET = Sheet("Player", "One player: recent form, next opponent, past seasons and the latest games.", write, VALUES,
+              typed=(Typed("Player", ["PlayerPick"], (PLAYER,)),))

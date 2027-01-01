@@ -9,8 +9,9 @@ from __future__ import annotations
 
 from xlsxwriter.utility import xl_range_abs, xl_rowcol_to_cell
 
+from . import names
 from .stats import PLAYER_STATS, is_share
-from .style import (BLUE, GROUP, LINE, LONG, NAVY, NO_DATA, NOTE, TYPE_A_NAME, WARNING, Column, Page, Sheet, Value, band)
+from .style import (BLUE, GROUP, LINE, LONG, NAVY, NO_DATA, NOTE, TYPE_A_NAME, WARNING, Column, Page, Sheet, Typed, Value, band)
 
 ROWS, FIRST = 12, 5                         # of the list
 LAST = FIRST + ROWS - 1
@@ -36,9 +37,12 @@ _first_game = ('1000-SUMPRODUCT(LARGE(((UpcomingGames[home_team]={PropTeams})*((
 _stat = "INDEX(PlayerGames[#Data],0,{PropColumns})"
 _no_count = '{PropNumbers}="",{PropColumns}=""'
 _met = "PlayerGames[player_id],{PropIDs},PlayerGames[opponent],{PropOpponents}"
+TEXT, AT = "INDEX(PropText,{n})", "INDEX(PropAt,{n})"
 PER_ROW = {
-    "PropIDs": 'IF(PropPlayer{n}="","",IFERROR(INDEX(FantasyPlayers[player_id],MATCH(PropPlayer{n},FantasyPlayers[player],0)),'
-               'IFERROR(INDEX(Players[player_id],MATCH(PropPlayer{n},Players[player],0)),"")))',
+    # Whom the text in the yellow cell means (names.py), and the name to show: as the data spells it, or else the text
+    "PropIDs": names.of_player("player_id", AT),
+    "PropNames": f'IF({AT}>0,{names.of_player("player", AT)},PropPlayer{{n}}&"")',
+    "PropOthers": f'IF({names.differs(TEXT, AT)},"row {{n}} is "&{{PropNames}},"")',
     "PropRosterRows": 'IFERROR(MATCH({PropIDs},FantasyPlayers[player_id],0),"")',
     "PropTeams": 'IFERROR(INDEX(FantasyPlayers[team],{PropRosterRows})&"","")',
     "PropPositions": 'IFERROR(INDEX(FantasyPlayers[position],{PropRosterRows})&"","")',
@@ -62,13 +66,19 @@ PER_ROW = {
     "PropHits": f'IF(OR(N({{PropGames}})=0,{_no_count}),"",COUNTIFS(PlayerGames[player_id],{{PropIDs}},PlayerGames[season],CurrentSeason,{_stat},">="&{{PropNumbers}}))',
     "PropHits10": f'IF(OR(N({{PropGames}})=0,{_no_count}),"",COUNTIFS(PlayerGames[player_id],{{PropIDs}},PlayerGames[season],CurrentSeason,'
                   f'PlayerGames[game_no],">"&{{PropGames}}-10,{_stat},">="&{{PropNumbers}}))',
+    # The games behind the average at home or away, and those behind what the opponent allows
+    "PropPlaceGames": 'IFERROR(AVERAGEIFS(PlayerForm[games],PlayerForm[player_id],{PropIDs},PlayerForm[split],IF({PropPlaces}="","-",{PropPlaces})),"")',
+    "PropAllowGames": 'IFERROR(AVERAGEIFS(DefenseByPosition[box_games],DefenseByPosition[season],CurrentSeason,DefenseByPosition[season_type],"REG",'
+                      'DefenseByPosition[position],{PropPositions},DefenseByPosition[team],{PropOpponents}),"")',
     "PropMeetings": f'IF({{PropOpponents}}="","",COUNTIFS({_met}))',
     "PropMeetingHits": f'IF(OR(N({{PropMeetings}})=0,{_no_count}),"",COUNTIFS({_met},{_stat},">="&{{PropNumbers}}))',
-    "PropProblems": 'IF(COUNT(Status[data_through])=0,"",IF(PropPlayer{n}="",IF(PropStat{n}&PropNumber{n}&PropOpponent{n}&PropPlace{n}="","","Pick a player."),'
+    "PropProblems": f'IF(COUNT(Status[data_through])=0,"",IF({TEXT}="",'
+                    'IF(PropStat{n}&PropNumber{n}&PropOpponent{n}&PropPlace{n}="","","Pick a player."),'
+                    f'IF({AT}<0,"More than one name.",'
                     'IF({PropIDs}="","Name not in the list.",IF({PropRosterRows}="","On no team this season.",IF({PropStatRows}="","Pick a statistic.",'
                     'IF(PropNumber{n}="","Type a number.",IF({PropNumbers}="","Type the number again.",'
                     'IF(AND(PropOpponent{n}<>"",{PropOpponents}=""),"Team not in the list.",IF(AND({PropTeams}<>"",{PropOpponents}={PropTeams}),"Same team as the player.",'
-                    'IF(AND(PropPlace{n}<>"",{PropPlaces}=""),"Pick Home or Away.",""))))))))))',
+                    'IF(AND(PropPlace{n}<>"",{PropPlaces}=""),"Pick Home or Away.","")))))))))))',
 }
 
 
@@ -128,7 +138,7 @@ COLUMNS = (
 
 def write(page: Page) -> None:
     ws = page.ws
-    page.title("Props", RANK)
+    page.title("Props", RANK, through=True)
     ws.set_column(0, 0, None, None, {"hidden": True})
     for c, width in enumerate(WIDTHS, start=1):
         ws.set_column(c, c, width)
@@ -196,7 +206,7 @@ def _list_rows(page: Page) -> None:
     for i in range(ROWS):
         r, n, look = FIRST + i, i + 1, {"align": "center", **band(i, "table" if i == ROWS - 1 else "")}
         page.write(r, 1, n, page.fmt(**look))
-        page.pick(f"PropPlayer{n}", r, 2, "", "=PlayerList", TYPE_A_NAME)
+        page.pick(f"PropPlayer{n}", r, 2, "", "=PlayerList", TYPE_A_NAME, refuse=False)
         page.pick(f"PropStat{n}", r, 3, "", "=GameStatList", "Pick a statistic from the list.")
         page.pick(f"PropNumber{n}", r, NUMBER, "", message="Type a number, such as 20 or 7.5.")
         page.pick(f"PropOpponent{n}", r, 5, "", "=TeamCodeList", text)
@@ -234,26 +244,32 @@ def _list_rows(page: Page) -> None:
             page.write(r, c, (formula, ""), page.fmt(**look, **edge, num_format=forms.get(c, "0.0"), bold=c in (SEASON, REACHED), **({"shrink": True} if c == NEXT else {})), c + 1 if c == NEXT else None)
 
     page.rule((FIRST, 1, LAST, 1), f"=$B{FIRST + 1}=PropRow", bg_color=NAVY, font_color="#FFFFFF", bold=True)       # the row in detail
+    row = FIRST + 1
+    games, met, split, theirs = (f"INDEX({name},$B{row})" for name in ("PropGames", "PropMeetings", "PropPlaceGames", "PropAllowGames"))
+    # LibreOffice shows only the first rule that is true: the grey one brings the word as well
     for name, word in (("HOME", "home"), ("AWAY", "away")):
-        page.rule((FIRST, PLACE, LAST, PLACE), f'=INDEX(PropPlaces,$B{FIRST + 1})="{name}"', num_format=f'"{word}" 0.0')
-    row, games, met = FIRST + 1, f"INDEX(PropGames,$B{FIRST + 1})", f"INDEX(PropMeetings,$B{FIRST + 1})"
+        there, look = f'INDEX(PropPlaces,$B{row})="{name}"', {"num_format": f'"{word}" 0.0'}
+        _grey(page, (FIRST, PLACE, LAST, PLACE), split, there, **look)
+        page.rule((FIRST, PLACE, LAST, PLACE), f"={there}", **look)
     page.rule((FIRST, NEXT, LAST, NEXT + 1), f'=INDEX(PropProblems,$B{row})<>""', bold=True, font_color=WARNING)
-    _grey(page, (FIRST, SEASON, LAST, REACHED10), games)
-    _grey(page, (FIRST, MET_GAMES, LAST, MET_REACHED), met)
+    for first, last, count in ((SEASON, LAST10, games), (PLACE, PLACE, split), (MIN5, REACHED10, games), (MET_GAMES, MET_REACHED, met), (ALLOWS, RANK, theirs)):
+        _grey(page, (FIRST, first, LAST, last), count)
     _marks(page, (FIRST, DIFFERENCE, LAST, DIFFERENCE), f"{xl_rowcol_to_cell(FIRST, SEASON)}", f"INDEX(PropNumbers,$B{row})", games)
     for c in (REACHED, REACHED10, MET_REACHED):
         cell = xl_rowcol_to_cell(FIRST, c)
         for arrow, good in (("▲", True), ("▼", False)):
             page.mark((FIRST, c, LAST, c), f'=LEFT({cell},1)="{arrow}"', good)
-    page.mark_ranks((FIRST, RANK, LAST, RANK))
+    page.mark_ranks((FIRST, RANK, LAST, RANK), when=f"N({theirs})>={SMALL}")
     page.write(LAST + 1, 1, (f"Reached: your number or more.  Color and arrows start at {ENOUGH} games.  ▲ average at least 10% above your number, or reached in at least "
                              f"{OFTEN:.0%} of the games.  ▼ at least 10% below, or at most {SELDOM:.0%}.  Grey: under {SMALL} games."), page.note)
     note = "Opponent allows: per game, all opposing players at the position together, regular season.  Rank 1 allows the most.  Green: the first 5.  Red: the last 5.  "
     page.write(LAST + 2, 1, (f'="{note}"&ScoringNote', note), page.note)
+    page.write(LAST + 3, 1, ('=IF(COUNTIF(PropOthers,"?*")=0,"","Names understood:  "&_xlfn.TEXTJOIN(",  ",TRUE,PropOthers)&".")', ""), page.fmt(bold=True, font_color=NOTE))
 
 
-def _grey(page: Page, area: tuple[int, int, int, int], games: str) -> None:
-    page.rule(area, f"=AND(ISNUMBER({games}),{games}<{SMALL})", font_color="#7F8896", italic=True)
+def _grey(page: Page, area: tuple[int, int, int, int], games: str, also: str = "TRUE", **look) -> None:
+    """An average of few games."""
+    page.rule(area, f"=AND({also},ISNUMBER({games}),{games}<{SMALL})", font_color="#7F8896", italic=True, **look)
 
 
 def _marks(page: Page, area: tuple[int, int, int, int], average: str, mine: str, games: str) -> None:
@@ -267,7 +283,7 @@ def _bar(page: Page) -> None:
     """Which row of the list is shown in detail."""
     _head(page, CARD, 1, "Show the detail of row", 2, NAVY, align="left", text_wrap=False)
     page.pick("PropRow", CARD, 3, 1, list(range(1, ROWS + 1)), "Pick a row from 1 to 12.")
-    problem, player = "INDEX(PropProblems,PropCard)", f"INDEX(Props!{xl_range_abs(FIRST, 2, LAST, 2)},PropCard)"
+    problem, player = "INDEX(PropProblems,PropCard)", "INDEX(PropNames,PropCard)"
     _head(page, CARD, 4, (
         f'=IF(PropCard="","Pick a row from 1 to 12.",IF(INDEX(PropIDs,PropCard)="",IF({problem}="","",{player}&IF({player}="","",".  ")&{problem}),'
         f'{player}&IF(CardTeam="",""," ("&CardTeam&")")&IF(CardStat="","",",  "&CardStat&IF(CardNumber="",""," "&CardNumber&" or more"))'
@@ -372,7 +388,8 @@ def _allows(page: Page, row: int) -> None:
     page.write(row + 1, 5, (f'=IFERROR({own}/{league}-1,"")', ""), page.fmt(**look, num_format="+0%;-0%;0%"))
     page.write(row + 1, 6, ("=" + _of_list(f"Props!{xl_range_abs(FIRST, RANK, LAST, RANK)}"), ""), page.fmt(**look, num_format="0"))
     page.write(row + 1, 7, "1 = most", page.fmt(**look, font_color=NOTE, italic=True))
-    page.mark_ranks((row + 1, 6, row + 1, 6))
+    _grey(page, (row + 1, 3, row + 1, 6), "INDEX(PropAllowGames,PropCard)")
+    page.mark_ranks((row + 1, 6, row + 1, 6), when=f"N(INDEX(PropAllowGames,PropCard))>={SMALL}")
     page.write(row + 2, 1, (
         '="All games count: regular season, Cup final, play-in and playoffs."&IF(OR(HistoryFrom="",SeasonLabel=""),"","  Single games are loaded from "&HistoryFrom&" to "&SeasonLabel&" (see the Start sheet).")',
         "All games count: regular season, Cup final, play-in and playoffs."), page.note)
@@ -431,4 +448,4 @@ def _meetings(page: Page, row: int) -> None:
 
 
 SHEET = Sheet("Props", "Up to 12 players, each with a statistic and your number, next to this season, the latest games and the next opponent.",
-              write, VALUES, COLUMNS)
+              write, VALUES, COLUMNS, typed=(Typed("Prop", [f"PropPlayer{n}" for n in range(1, ROWS + 1)]),))

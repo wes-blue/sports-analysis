@@ -1,6 +1,6 @@
 # NBA plan
 
-Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026-12-26. Stages 6 and 7 were built without a stop in between and tested by the owner once. The owner asked for Stage 8 on 2026-12-26 and for Stage 9 on 2026-12-28, after seeing pictures of each change; the draft sheet moved to Stage 10. Refer to any item by number and letter, for example 6B.
+Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026-12-26. Stages 6 and 7 were built without a stop in between and tested by the owner once. The owner asked for Stage 8 on 2026-12-26 and for Stage 9 on 2026-12-28, after seeing pictures of each change; the draft sheet moved to Stage 10, and the owner brought it forward on 2026-12-31. Refer to any item by number and letter, for example 6B.
 
 **Goal:** NBA statistics refreshed daily by GitHub Actions and loaded into Excel with Refresh All, for player, team, player props, fantasy league and 10-season trend analysis.
 
@@ -13,8 +13,8 @@ Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026
 | 6 | Easier to read, better Matchup and Trends | Done |
 | 7 | New Props and Fantasy sheets: workbook 1.001.00 holds 6 and 7 | Done, passed the owner's Excel test on 2026-12-26 |
 | 8 | New Matchup Props sheet: workbook 1.002.03 | Done. 1.002.00 listed wrong players in Excel, 1.002.01 the right ones, 1.002.02 and 1.002.03 are easier to read |
-| 9 | Six ideas from the NFL project and the owner: workbook 1.003.00. Then five extras and the Tonight sheet: workbook 1.004.00 | 9A and 9B done: Refresh All worked in the owner's Excel on 2026-12-29. 9C and 9D are being built |
-| 10 | Draft sheet, for September 2027 | Approved |
+| 9 | Six ideas from the NFL project and the owner: workbook 1.003.00. Then five extras and the Tonight sheet: workbook 1.004.00. Then the Milestones sheet: workbook 1.005.00. Then Tonight Milestones: workbook 1.006.00 | 9A to 9E done: 1.005.00 passed the owner's Excel test on 2026-12-30. 9F is built and reviewed, the owner has not reported on it |
+| 10 | Five Draft sheets: workbook 1.007.00. Then the new season in October 2027 | 10A done: Draft passed the owner's Excel test on 2026-12-31 |
 
 ## Stage 1. Foundation: done
 
@@ -70,6 +70,7 @@ Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026
 **3A. Daily run**
 - October to June: every day. July: Monday, Wednesday and Friday. August and September: Sunday. (Decided by the owner on 2026-12-27.)
 - Start every hour from 7:47 to 11:47 am and once at 4:47 pm US Eastern, an hour later in daylight saving time. (Decided by the owner on 2026-12-30: GitHub delayed or skipped the three starts there were before.) A start that finds nothing new at the source stops within seconds.
+- On trial: a clock that looks for new games every half hour and starts the update (`nba-clock.yml`). (Chosen by the owner on 2027-01-01, because the hourly starts came in the afternoon too.) Keep it if new games are published by 8:30 am US Eastern on at least 12 of 14 mornings. Otherwise remove it and offer the owner a timer in their Google account.
 - Publish only when there is new data and all checks pass; otherwise keep the last good files.
 
 **3B. Alerts and upkeep**
@@ -78,6 +79,7 @@ Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026
 
 **3C. Tests on every change**
 - Run the tests on each pull request, without permission to publish.
+- Run five rule-based tools over the NBA code on each pull request, without AI. They report and block nothing (`nba-checks.yml`). (Decided by the owner on 2026-12-31.)
 
 *Done when: the tests pass on the pull request. The first live run is checked in 5B.*
 
@@ -177,7 +179,7 @@ All other sheets stay as they are. The owner chose by form: all three views, pos
 - Independent review of numbers and of Excel safety, then the owner's Excel test. The owner decides which views stay: all three.
 - *Done when: the owner can compare both teams' players at a glance and Refresh All works.*
 
-## Stage 9. Six ideas and five extras (workbook 1.003.00)
+## Stage 9. Six ideas, five extras, Tonight and Milestones (workbooks 1.003.00 to 1.006.00)
 
 All sheets stay. The owner saw each of the six as a picture, before and after, and approved them on 2026-12-28.
 
@@ -187,7 +189,7 @@ All sheets stay. The owner saw each of the six as a picture, before and after, a
 - The same checks and second calculation as for the other tables. Merged first, so that the data is there when the owner tests the workbook.
 
 **9B. The six ideas**
-1. League scoring everywhere: "Fantasy scoring" on Start offers ESPN's points (the default) and "My own points", the ones typed on Fantasy. The choice counts on every sheet at once. After typing other points, Refresh All brings them to the other sheets. The points stay in the owner's file.
+1. League scoring everywhere: "Fantasy scoring" on Start (since 1.004.00 "Points that count" on Fantasy) offers ESPN's points (the default) and "My own points", the ones typed on Fantasy. The choice counts on every sheet at once. After typing other points, Refresh All brings them to the other sheets. The points stay in the owner's file.
 2. Past meetings on Matchup: the record of the two teams since 2017-18 and their last 10 games.
 3. Few-games warning on Player: under 5 games a row is grey, without arrows.
 4. Data status on Start: up to date, or how many finished games are missing.
@@ -209,15 +211,35 @@ All sheets stay. The owner saw each of the six as a picture, before and after, a
 - Two layouts with a switch: one list, or game by game. The owner chose both from pictures on 2026-12-30.
 - Independent review of 9C and 9D, then the owner's Excel test. *Done when: every number matches its separate calculation, Refresh All works in the owner's Excel, and it does not take much longer than with 1.003.00 (1 to 2 minutes).*
 
-## Stage 10. Draft and new season (September and October 2027)
+**9E. Milestones sheet: workbook 1.005.00**
+- The owner asked on 2026-12-30 for an NBA version of the tab "Player Milestones" of the NFL workbook, on a sheet of its own.
+- The 8 main players of both teams of a game, and 13 statistics. For each, ten steps such as 20+ with how often the player reached them. Green: the step of the chosen average. Dashed: the next lower step that the player reached more often, and in at least 60% of the games.
+- Yellow cells: game, which average counts (for all or for one row), how far back games against the opponent go, the size of the steps for points, and another player instead of a main one.
+- Tonight, game by game: the heading of each team stands out from the rows, as the owner asked after the first test.
+- Independent review, then the owner's Excel test. *Done when: every number matches its separate calculation and Refresh All works in the owner's Excel.*
 
-**10A. Draft sheet**
-- Value of each player over the best one left at the position, share of games played in three seasons, and clashes with the picks made so far.
+**9F. Tonight Milestones sheet: workbook 1.006.00**
+- The owner asked on 2026-12-30 for a sheet like Tonight with the steps of Milestones to the right of the table, one line per player, without the summary. They approved it from pictures drawn with real data.
+- Two more yellow cells: "Steps for" (the same statistic as "Sort by" until another one is picked) and "Highlight by" (the average that counts).
+- Tonight and this sheet use the same code, so a later change reaches both. Each has its own yellow cells.
+- Independent review, then the owner's Excel test. *Done when: the left part equals Tonight, every step matches its separate calculation, and Refresh All works in the owner's Excel.*
+
+## Stage 10. Draft and new season
+
+**10A. Draft sheets: workbook 1.007.00**
+- The owner asked on 2026-12-31 for a tab for the live draft that shows whom to draft from NBA teams they don't have yet. They saw pictures of five sheets and wanted all of them, each on its own tab, to delete what they don't use.
+- Draft: yellow cells for my picks and for the players others took, a last name is enough. Two lists of the best players left: any team, and only teams I don't have. Also whose turn it is, who is not shown and why, and the positions still to fill.
+- Draft Teams, Draft Positions, Draft History (four seasons) and Draft Nights read the names from Draft. Each of the four can be deleted without harm to the others.
+- Ranked by fantasy points per game this season, last season or expected, or with missed games as 0. Before a season has enough games, last season counts.
+- Calculated for the schedule of 2026-27, 10 places in the lineup and everybody healthy: one pair of teammates costs about 2 games a season, two groups of three about 13. So a teammate who is about 1 point per game better is worth it.
+- Independent review, then the owner's Excel test. *Done when: every list and mark matches its separate calculation, a name shows its effect at once, and Refresh All works in the owner's Excel.*
 
 **10B. New season**
-- Watch the change to 2027-28 in October.
+- Watch the change to 2027-28 in October, and the Draft sheets before the first game.
 
 **Later, if the owner asks**
+- Positions as ESPN's fantasy game has them, several per player. The source has one of guard, forward and center. This needs a new source. On 2026-12-31 the owner chose to keep one position.
+- Fantasy: names that are cut and pasted (not copied) break the sheet's formulas, as Excel then changes them. Draft reads its yellow cells in a way that avoids this.
 - Category leagues.
 
 ## Who does the work

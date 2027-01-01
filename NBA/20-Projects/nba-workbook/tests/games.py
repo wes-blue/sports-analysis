@@ -61,11 +61,12 @@ def game_log(label: str | None = None, data: Path = fill.DATA, points: dict = fi
 
 
 def player_games(seasons: int = 5, data: Path = fill.DATA, ids: set[str] | None = None, points: dict = fill.MINE) -> list[dict]:
-    """PlayerGames for the newest seasons. `ids`: of these players only, for a small table."""
+    """PlayerGames for the newest seasons, the games of a player together. `ids`: of these players only, for a small table."""
     listed = {p["player_id"] for p in fill.read(data / "fantasy_players.csv")}
     newest = sorted(fill.read(data / "seasons.csv"), key=lambda s: -int(s["season"]))[:seasons]
     rows = [r for s in newest for r in _rows(data, games_file(s), listed & ids if ids else listed, points)]
-    return _newest_first(rows, lambda r: (r["game_date"], int(r["game_id"]), int(r["team_id"]), int(r["player_id"])))
+    rows = _newest_first(rows, lambda r: (r["game_date"], int(r["game_id"]), int(r["team_id"]), int(r["player_id"])))
+    return sorted(rows, key=lambda r: r["player_id"])
 
 
 def evaluate(folder: Path, found: list[Query], cells: dict[str, object], data: Path = fill.DATA, now: str = "2017-01-01T00:00Z",

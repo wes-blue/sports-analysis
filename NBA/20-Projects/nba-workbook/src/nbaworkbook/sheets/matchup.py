@@ -5,7 +5,7 @@ from __future__ import annotations
 from xlsxwriter.utility import xl_col_to_name, xl_range_abs, xl_rowcol_to_cell
 
 from .stats import DEFENSE_STATS, LESS_IS_BETTER, TEAM_STATS
-from .style import BLUE, GROUP, LEAGUE, LINE, NAVY, NO_DATA, NOTE, PANEL, WARNING, Page, Sheet, Value, band, number
+from .style import BLUE, GROUP, LEAGUE, LINE, NAVY, NO_DATA, NOTE, PANEL, WARNING, Page, Sheet, Value, band, clock, number
 
 def game_values(p: str = "") -> tuple[Value, ...]:
     """Which game a sheet shows. `p` stands before the names of its yellow cells and values."""
@@ -31,9 +31,9 @@ def game_problem(p: str = "") -> str:
 
 
 def game_time(p: str = "") -> str:
-    """Formula, without "=": Fri, Dec 25, 12:00 ET."""
+    """Formula, without "=": Fri, Dec 25, 12:00 pm ET."""
     return (f'IF({p}OwnPick,"Your own pick",IF({p}GameRow="","",TEXT(INDEX(UpcomingGames[game_date],{p}GameRow),"ddd, mmm d")'
-            f'&IF(INDEX(UpcomingGames[tipoff_et],{p}GameRow)="","",", "&INDEX(UpcomingGames[tipoff_et],{p}GameRow)&" ET")))')
+            f'&IF(INDEX(UpcomingGames[tipoff_et],{p}GameRow)="","",", "&{clock(f"INDEX(UpcomingGames[tipoff_et],{p}GameRow)")}&" ET")))')
 
 
 VALUES = game_values()
@@ -105,7 +105,7 @@ HISTORY = [
 
 def write(page: Page) -> None:
     ws = page.ws
-    page.title("Matchup", LAST)
+    page.title("Matchup", LAST, through=True)
     ws.set_column(0, 0, None, None, {"hidden": True})
     for first, last, width in ((1, 6, 8.4), (MID, MID, 31), (8, 13, 8.4), (14, LAST, 9)):
         ws.set_column(first, last, width)
