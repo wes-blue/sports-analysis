@@ -446,7 +446,7 @@ def test_a_typed_name_repeats_few_searches(empty, cell, beside):
     """Only the names read out of the same range are looked for again. With all 150 at once, every new name takes seconds."""
     links = Links(empty[0], ["Lists", "Fantasy", "FantasyCalc"])
     keys = {area[:5] for area in links.of(links.names["NameKeys"], "")}
-    assert 1 <= sum(bool(keys & links.reads[c]) for c in links.after(cell)) <= 5 * beside
+    assert sum(c[0] == "Lists" and bool(keys & links.reads[c]) for c in links.after(cell)) == 3 * beside     # three cells for each name
 
 
 def test_the_shipped_file_has_the_standard_points_and_nobodys_team(empty):
