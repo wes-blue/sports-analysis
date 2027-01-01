@@ -29,7 +29,12 @@ on:
   schedule:
     # UTC. Months 1,2,9-12 = September to February (playoffs included). Off-the-hour minutes.
     - cron: "17 15 * 1,2,9-12 2"   # Tue 15:17 UTC (11:17 EDT / 10:17 EST): first attempt after Monday night
+    # GitHub starts scheduled runs hours late (5.5 to 7.5 hours in late December 2026). The 05:07 run is there to be
+    # early in spite of that. The 10:17 run stays: nflverse can update its statistics around 10:00 UTC, after a 05:07
+    # run that starts on time. A run that finds nothing new ends in SKIP.
+    - cron: "7 5 * 1,2,9-12 3"     # Wed 05:07 UTC: the early start
     - cron: "17 10 * 1,2,9-12 3"   # Wed 10:17 UTC: the normal publish
+    - cron: "7 5 * 1,2,9-12 4"     # Thu 05:07 UTC: the early start
     - cron: "17 10 * 1,2,9-12 4"   # Thu 10:17 UTC: catches late or restated stats before Thursday night
   push:
     branches: [main]
