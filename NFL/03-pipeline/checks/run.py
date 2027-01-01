@@ -234,11 +234,12 @@ def coverage(root: Path) -> dict[str, int]:
     folder, data = root / PIPELINE, KIT / "coverage"
     shutil.rmtree(data, ignore_errors=True)
     data.mkdir(parents=True)
-    env = {"COVERAGE_FILE": str(data / "data"), "COVERAGE_RCFILE": str(HERE / "coverage.ini"), "COVERAGE_CORE": "sysmon"}
+    env = {"COVERAGE_FILE": str(data / "data"), "COVERAGE_RCFILE": str(HERE / "coverage.ini"), "COVERAGE_CORE": "sysmon",
+           "PYTHONPATH": str(HERE)}
     program = [str(PYTHON), "-m", "coverage"]
 
     def one(words: list[str]) -> None:
-        call([*program, "run", "-m", "pytest", "-q", "-p", "no:cacheprovider", *words], folder, good=(0,), **env)
+        call([*program, "run", "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "without_office", *words], folder, good=(0,), **env)
 
     with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
         list(pool.map(one, portions(test_groups(root), folder)))

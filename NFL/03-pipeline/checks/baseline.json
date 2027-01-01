@@ -29,7 +29,7 @@
   "NFL/03-pipeline/nflpipe/matchup.py": 100,
   "NFL/03-pipeline/nflpipe/matchup_gates.py": 99,
   "NFL/03-pipeline/nflpipe/nba_tabs/__init__.py": 97,
-  "NFL/03-pipeline/nflpipe/nba_tabs/charts.py": 99,
+  "NFL/03-pipeline/nflpipe/nba_tabs/charts.py": 97,
   "NFL/03-pipeline/nflpipe/nba_tabs/draft.py": 100,
   "NFL/03-pipeline/nflpipe/nba_tabs/draft_board.py": 100,
   "NFL/03-pipeline/nflpipe/nba_tabs/fantasy.py": 100,

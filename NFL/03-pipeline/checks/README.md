@@ -30,7 +30,7 @@ These checks read the code of the NFL project with fixed rules. There is no AI i
 
 `baseline.json` holds what the tools found on the day they were introduced. A finding is known by its file, its rule and the text of its line, so moving a line changes nothing. Whoever changes a line that has an old finding has to correct it.
 
-For `coverage` the baseline is a percentage for each file; a new file needs 80%. For `calls` it is a number of function calls. That is not a time, because a time differs on every run.
+For `coverage` the baseline is a percentage for each file; a new file needs 80%. Tests that need LibreOffice are left out of this measurement, so that the result is the same on every computer. For `calls` it is a number of function calls. That is not a time, because a time differs on every run.
 
 ## Running them on a computer
 
