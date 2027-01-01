@@ -100,6 +100,16 @@ def test_the_test_groups_come_from_the_test_workflow():
     assert len(groups) >= 5 and any("test_one_" in g for g in groups)
 
 
+def test_coverage_runs_every_test_file_once():
+    folder = CHECKS.parent
+    portions = run.portions(run.test_groups(REPOSITORY), folder)
+    named = [p[0] for p in portions if len(p) == 1]
+    slow = {p.relative_to(folder).as_posix() for p in folder.glob("tests/test_*.py") if p.name.startswith(("test_one_", "test_nba_"))}
+    assert sorted(named) == sorted(slow - {"tests/test_nba_matchup.py"})
+    rest = [p for p in portions if len(p) > 1]
+    assert len(rest) == 3, "the two halves of test_nba_matchup.py, and everything that no group names"
+
+
 def test_every_version_is_exact():
     lines = [ln for ln in (CHECKS / "requirements.txt").read_text().splitlines() if ln and not ln.startswith(("#", " "))]
     assert lines and all(re.match(r"[\w.-]+(\[[\w,-]+\])?==\d", ln) for ln in lines), [ln for ln in lines if "==" not in ln]

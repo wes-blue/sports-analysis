@@ -217,6 +217,17 @@ def test_groups(root: Path) -> list[str]:
     return groups
 
 
+def portions(groups: list[str], folder: Path) -> list[list[str]]:
+    """What one process tests at a time: one file where a group names several. The slow groups stand last in the list, so they go first."""
+    result = []
+    for group in reversed(groups):
+        first, *others = group.split()
+        files = sorted(p.relative_to(folder).as_posix() for p in folder.glob(first)) if "*" in first and not first.startswith("--") else []
+        left_out = {w.removeprefix("--deselect=") for w in others}
+        result += [[file] for file in files if file not in left_out] or [[first, *others]]
+    return result
+
+
 def coverage(root: Path) -> dict[str, int]:
     """For each file, the percentage of its lines that the tests reach, without the decimals."""
     folder, data = root / PIPELINE, KIT / "coverage"
@@ -225,13 +236,11 @@ def coverage(root: Path) -> dict[str, int]:
     env = {"COVERAGE_FILE": str(data / "data"), "COVERAGE_RCFILE": str(HERE / "coverage.ini"), "COVERAGE_CORE": "sysmon"}
     program = [str(PYTHON), "-m", "coverage"]
 
-    def one(group: str) -> None:
-        words = [w for part in group.split() for w in (sorted(p.relative_to(folder).as_posix() for p in folder.glob(part))
-                                                       if "*" in part and not part.startswith("--") else [part])]
+    def one(words: list[str]) -> None:
         call([*program, "run", "-m", "pytest", "-q", "-p", "no:cacheprovider", *words], folder, good=(0,), **env)
 
     with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
-        list(pool.map(one, test_groups(root)))
+        list(pool.map(one, portions(test_groups(root), folder)))
     call([*program, "combine"], folder, good=(0,), **env)
     report = json.loads(call([*program, "json", "-q", "-o", "-"], folder, good=(0,), **env))
     return {inside(root, path, folder): int(f["summary"]["percent_covered"]) for path, f in sorted(report["files"].items())}

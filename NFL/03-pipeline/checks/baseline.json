@@ -5,8 +5,55 @@
   }
  },
  "calls": 99413433,
- "codeql": {},
- "coverage": {},
+ "codeql": {
+  "NFL/03-pipeline/nflpipe/export_xlsx.py": {
+   "py/overly-large-range 977e8732c5aa": 1
+  },
+  "NFL/03-pipeline/tests/test_export_xlsx.py": {
+   "py/overly-large-range 9b5493bf2095": 1
+  }
+ },
+ "coverage": {
+  "NFL/03-pipeline/nflpipe/__init__.py": 100,
+  "NFL/03-pipeline/nflpipe/__main__.py": 50,
+  "NFL/03-pipeline/nflpipe/check.py": 95,
+  "NFL/03-pipeline/nflpipe/compare_sheet.py": 99,
+  "NFL/03-pipeline/nflpipe/config.py": 95,
+  "NFL/03-pipeline/nflpipe/derive.py": 97,
+  "NFL/03-pipeline/nflpipe/export_xlsx.py": 93,
+  "NFL/03-pipeline/nflpipe/freshness.py": 91,
+  "NFL/03-pipeline/nflpipe/gates.py": 94,
+  "NFL/03-pipeline/nflpipe/google_sheet.py": 33,
+  "NFL/03-pipeline/nflpipe/http.py": 35,
+  "NFL/03-pipeline/nflpipe/ingest.py": 98,
+  "NFL/03-pipeline/nflpipe/matchup.py": 100,
+  "NFL/03-pipeline/nflpipe/matchup_gates.py": 99,
+  "NFL/03-pipeline/nflpipe/nba_tabs/__init__.py": 97,
+  "NFL/03-pipeline/nflpipe/nba_tabs/charts.py": 99,
+  "NFL/03-pipeline/nflpipe/nba_tabs/draft.py": 100,
+  "NFL/03-pipeline/nflpipe/nba_tabs/draft_board.py": 100,
+  "NFL/03-pipeline/nflpipe/nba_tabs/fantasy.py": 100,
+  "NFL/03-pipeline/nflpipe/nba_tabs/matchup.py": 100,
+  "NFL/03-pipeline/nflpipe/nba_tabs/milestones.py": 100,
+  "NFL/03-pipeline/nflpipe/nba_tabs/player.py": 100,
+  "NFL/03-pipeline/nflpipe/nba_tabs/props.py": 100,
+  "NFL/03-pipeline/nflpipe/nba_tabs/props_team.py": 100,
+  "NFL/03-pipeline/nflpipe/nba_tabs/shared.py": 96,
+  "NFL/03-pipeline/nflpipe/nba_tabs/trends.py": 100,
+  "NFL/03-pipeline/nflpipe/one_screens.py": 98,
+  "NFL/03-pipeline/nflpipe/one_tables.py": 98,
+  "NFL/03-pipeline/nflpipe/one_workbook.py": 97,
+  "NFL/03-pipeline/nflpipe/palette.py": 100,
+  "NFL/03-pipeline/nflpipe/publish.py": 96,
+  "NFL/03-pipeline/nflpipe/refresh_workbook.py": 96,
+  "NFL/03-pipeline/nflpipe/resolve.py": 97,
+  "NFL/03-pipeline/nflpipe/rows.py": 100,
+  "NFL/03-pipeline/nflpipe/run.py": 94,
+  "NFL/03-pipeline/nflpipe/scoring.py": 100,
+  "NFL/03-pipeline/nflpipe/tab_names.py": 100,
+  "NFL/03-pipeline/nflpipe/watchdog.py": 98,
+  "NFL/03-pipeline/nflpipe/workbook_data.py": 96
+ },
  "eslint": {},
  "gitleaks": {},
  "mypy": {
