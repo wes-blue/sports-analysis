@@ -70,6 +70,7 @@ Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026
 **3A. Daily run**
 - October to June: every day. July: Monday, Wednesday and Friday. August and September: Sunday. (Decided by the owner on 2026-12-27.)
 - Start every hour from 7:47 to 11:47 am and once at 4:47 pm US Eastern, an hour later in daylight saving time. (Decided by the owner on 2026-12-30: GitHub delayed or skipped the three starts there were before.) A start that finds nothing new at the source stops within seconds.
+- On trial: a clock that looks for new games every half hour and starts the update (`nba-clock.yml`). (Chosen by the owner on 2027-01-01, because the hourly starts came in the afternoon too.) Keep it if new games are published by 8:30 am US Eastern on at least 12 of 14 mornings. Otherwise remove it and offer the owner a timer in their Google account.
 - Publish only when there is new data and all checks pass; otherwise keep the last good files.
 
 **3B. Alerts and upkeep**

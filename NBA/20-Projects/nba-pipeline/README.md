@@ -8,7 +8,7 @@ Downloads the SportsDataverse files, cleans them, calculates the tables, checks 
 |---|---|
 | `config/` | The files a person may edit |
 | `src/nbapipe/` | The program (Python 3.11 or later, nothing to install) |
-| `scripts/` | The steps of the daily workflow that commit the files and open the alert |
+| `scripts/` | The steps of the workflows: commit the files, open the alert, and the clock |
 | `tests/` | Tests, using an invented league |
 | `data/` | The published tables. Never edit them by hand. |
 
@@ -64,6 +64,28 @@ On these days it starts every hour from 7:47 to 11:47 am and once more at 4:47 p
 A change to `config/` or `src/` on `main` always starts a full update, and so does a start by hand.
 
 To start it by hand: **Actions**, **nba-daily**, **Run workflow**.
+
+## The clock
+
+GitHub's own timer starts the update hours late. [`nba-clock.yml`](../../../.github/workflows/nba-clock.yml) is there to bring the games in the morning, at about 7:35 to 8:10 am US Eastern: it waits 30 minutes, starts itself again, and starts the daily update when the source has new files, at most 8 times in 24 hours. No machine runs during the wait.
+
+It is on trial. The timer above stays on, so without the clock the games still come, only later.
+
+**Set the wait, once:**
+
+1. On GitHub, open **Settings**, **Environments**, **New environment**. Name it `nba-clock` and click **Configure environment**.
+2. Tick **Wait timer**, type `30` and click **Save protection rules**.
+
+The clock starts when its files change on `main`, or by hand: **Actions**, **nba-clock**, **Run workflow**.
+
+| What happens | Why |
+|---|---|
+| About 50 short runs of nba-clock a day | One every half hour, and a few that GitHub's timer starts. Each needs less than a minute, or up to ten more while the source is still uploading. |
+| The issue "NBA clock stopped" opens | The wait is not set, or somebody skipped it. The issue lists the steps, and closes by itself once the clock waits again. |
+| The clock stops for another reason | Its own hourly timer starts it again. GitHub skips many of these starts, so it can take a few hours. |
+| No clock from July to September | There are no games. It starts again in October. |
+
+To switch it off: **Actions**, **nba-clock**, the menu with three dots, **Disable workflow**.
 
 ## When an alert opens
 
