@@ -170,7 +170,8 @@ def test_players_in_every_situation(made, worlds):
 def test_a_neutral_site(made, worlds):
     truth = worlds("odd games")[1]
     game = next(u for u in truth.coming if u["neutral"] == 1)
-    names = [n for n, g in truth.players.items() if g[0]["team"] in (game["away"], game["home"]) and g[0]["season"] == truth.season and g[0]["position"] in ("QB", "WR")][:10]
+    names = [n for n, g in truth.players.items() if g[0]["team"] in (game["away"], game["home"]) and g[0]["season"] == truth.season and g[0]["position"] in ("QB", "WR") and truth.line(n)["missed"] < 3][:10]
+    assert len(names) == 10                              # players who play: a longer absence adds "missed 5" to the text of H6
     listed = [(n, "Rushing yards", 4) for n in names]
     values = look(made, worlds, "odd games", listed, 2)[TAB]
     assert " neutral, " in values["H6"] and values["Z6"] == "Neutral" and values["B31"].startswith("► ") and "at a neutral site against" in values["E23"]
