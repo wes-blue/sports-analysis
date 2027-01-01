@@ -196,7 +196,9 @@ def test_cron_off_the_hour_and_valid(name):
 def test_weekly_schedule():
     _text, doc = load("nfl-pipeline-weekly.yml")
     entries = [e.split() for e in crons(doc)]
-    assert sorted(e[4] for e in entries) == ["2", "3", "4"]   # Tue, Wed, Thu
+    times = sorted((day, int(hour), int(minute)) for minute, hour, _, _, day in entries)
+    # Tue; Wed and Thu twice: an early start, because GitHub starts hours late, and the later one for when it does not
+    assert times == [("2", 15, 17), ("3", 5, 7), ("3", 10, 17), ("4", 5, 7), ("4", 10, 17)]
     assert all(e[3] == SEASON_MONTHS and e[2] == "*" for e in entries)
 
 
