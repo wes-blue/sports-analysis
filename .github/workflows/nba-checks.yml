@@ -1,0 +1,57 @@
+# NBA: rule-based checks of the code on every pull request, without AI. Guide: NBA/20-Projects/nba-checks/README.md
+#
+# They report in the summary of the run and block nothing. The run is red only when a tool did not work.
+# It can only read: no secrets, and never pull_request_target.
+
+name: nba-checks
+
+on:
+  pull_request:
+    paths:
+      - "NBA/**"
+      - ".github/workflows/nba-*.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nba-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: NBA/20-Projects/nba-checks
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0                 # gitleaks looks at all commits
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the tools, always the same versions
+        env:
+          GOTOOLCHAIN: go1.27.5          # Go compares every download with its public list of fingerprints
+        run: |
+          python -m pip install -q --no-deps --only-binary :all: --require-hashes -r requirements.txt
+          GOBIN="$(dirname "$(command -v python)")"
+          export GOBIN
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
+      - name: Do the checks find planted mistakes?
+        run: python -m unittest discover -s tests
+      - name: Check
+        run: |
+          compare=()
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            git worktree add -q --detach "$RUNNER_TEMP/base" HEAD^1
+            compare=(--base "$RUNNER_TEMP/base")
+          fi
+          python check.py "${compare[@]}"

@@ -79,6 +79,7 @@ Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026
 
 **3C. Tests on every change**
 - Run the tests on each pull request, without permission to publish.
+- Run five rule-based tools over the NBA code on each pull request, without AI. They report and block nothing (`nba-checks.yml`). (Decided by the owner on 2026-12-31.)
 
 *Done when: the tests pass on the pull request. The first live run is checked in 5B.*
 

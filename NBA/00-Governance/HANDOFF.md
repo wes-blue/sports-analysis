@@ -10,6 +10,7 @@ Rewritten at the end of every session. One page at most.
 - It runs every day from October to June, Monday, Wednesday and Friday in July, Sunday in August and September. Since 2026-12-30 it starts every hour from 12:47 to 16:47 UTC and at 21:47 UTC, because GitHub ran only one or two of the three starts a day there were before. A start that finds nothing new at the source stops within seconds (`quick.py`).
 - The owner tested 1.003.00, 1.004.00 and 1.005.00 in Excel. What they found (pasted names, "My own points", team rows on Tonight) is fixed.
 - The clock (`nba-clock.yml`, `scripts/clock.sh`) is new and on trial. It waits 30 minutes, starts itself again and starts the update when the source has new files. The owner sets the wait once: environment `nba-clock`, wait timer 30.
+- Code checks (`nba-checks/`, `nba-checks.yml`): five rule-based tools, without AI, on every pull request. The owner chose NBA only, report only. First result: nothing from four of them, 85 places from ruff, all read, no mistake among them.
 - Workbook 1.007.00 is on `main`: five sheets for a live fantasy draft (10A), and everything of 1.006.00 (9F, Tonight Milestones). The owner reported on 2026-12-31 that Draft works after Refresh All. They have not reported on the other four Draft sheets and on Tonight Milestones.
 - The owner decided on 2026-12-31 to keep one position per player, not to add ESPN's.
 
@@ -26,7 +27,7 @@ Rewritten at the end of every session. One page at most.
 ## Next
 
 1. The clock: the owner creates the environment, then merges. Then the trial, see "Still unproven".
-2. Rule-based checks of the NBA code (ruff, ShellCheck, actionlint, zizmor, gitleaks) on pull requests, which report and block nothing. The owner said yes on 2026-12-31. Not set up yet.
+2. Code checks: tidy the 23 leftovers that ruff lists, then offer mypy as the next tool. pytest 9.0.2 in the workbook's `requirements-dev.txt` has a known security fault, fixed in 9.0.3; only the tests use it.
 3. Fantasy: make its yellow cells safe against cut and paste, as Draft's are (`draft.py`, reading out of a wider range).
 4. 10B, the new season, in October 2027: look at the Draft sheets before the first game.
 
