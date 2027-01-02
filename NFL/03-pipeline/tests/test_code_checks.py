@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
+import subprocess
 import sys
 from fnmatch import fnmatch
 from pathlib import Path
@@ -115,6 +117,17 @@ def test_coverage_runs_every_test_file():
         named = {w for p in portions for w in p if w.startswith(path + "::")}
         others = [p for p in portions if p[0] == path and {w.removeprefix("--deselect=") for w in p[1:]} == named and named]
         assert len(whole) + len(rest) + len(others) == 1, path
+
+
+def test_coverage_does_not_depend_on_libreoffice(tmp_path):
+    """With a soffice on the path, the plugin hides it from the tests and hides nothing else."""
+    for name in ("soffice", "another"):
+        (tmp_path / name).write_text("#!/bin/sh\n")
+        (tmp_path / name).chmod(0o755)
+    code = "import shutil; before = shutil.which('soffice'); import without_office; print(bool(before), shutil.which('soffice'), bool(shutil.which('another')))"
+    done = subprocess.run([sys.executable, "-c", code], env={**os.environ, "PATH": str(tmp_path), "PYTHONPATH": str(CHECKS)}, capture_output=True, text=True, check=True)
+    assert done.stdout.split() == ["True", "None", "True"]
+    assert '"-p", "without_office"' in (CHECKS / "run.py").read_text()
 
 
 def test_every_version_is_exact():

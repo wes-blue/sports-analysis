@@ -8,7 +8,7 @@ Scored NFL fantasy-football data, rebuilt automatically on GitHub from public nf
 
 The link never changes: every rebuild replaces the file behind it. Open it in Excel and click **Enable Editing** if Protected View appears. It takes about a minute to open. [`NFL/05-excel/README.md`](NFL/05-excel/README.md) has tips and the version history.
 
-Prefer to refresh from Excel, or read the data in another tool? The same two tables are plain files: [`NFL-PlayerGames.csv`](https://github.com/wes-blue/sports-analysis/releases/download/nfl-workbook/NFL-PlayerGames.csv) (about 38 MB) and [`NFL-SeasonTotals.csv`](https://github.com/wes-blue/sports-analysis/releases/download/nfl-workbook/NFL-SeasonTotals.csv). For Excel there is also a ready-made [refresh workbook](https://github.com/wes-blue/sports-analysis/releases/download/nfl-workbook/NFL-Analysis-Refresh.xlsx) (about 14 KB): open it, choose **Data**, **Refresh All**, and it loads both tables. [`NFL/05-excel/README.md`](NFL/05-excel/README.md) has the steps, including how to build the same queries yourself.
+Prefer to refresh from Excel, or read the data in another tool? The same two tables are plain files: [`NFL-PlayerGames.csv`](https://github.com/wes-blue/sports-analysis/releases/download/nfl-workbook/NFL-PlayerGames.csv) (about 38 MB) and [`NFL-SeasonTotals.csv`](https://github.com/wes-blue/sports-analysis/releases/download/nfl-workbook/NFL-SeasonTotals.csv). For Excel there is also a ready-made [refresh workbook](https://github.com/wes-blue/sports-analysis/releases/download/nfl-workbook/NFL-Analysis-Refresh.xlsx) (about 48 KB): open it, choose **Data**, **Refresh All**, and it loads both tables. [`NFL/05-excel/README.md`](NFL/05-excel/README.md) has the steps, including how to load the two files yourself.
 
 ## What is in the workbook
 
@@ -18,6 +18,10 @@ Prefer to refresh from Excel, or read the data in another tool? The same two tab
 - **Leagues, Scoring, Bonus**: the scoring rules the numbers were built with.
 - **Checks and Dictionary**: the pipeline's data checks and what every column means.
 - Seasons 2017 to 2026, regular season and playoffs, plus team defense and special teams (D/ST) rows, scored for several leagues including one ESPN league.
+
+## Compare two teams
+
+The [refresh workbook](https://github.com/wes-blue/sports-analysis/releases/download/nfl-workbook/NFL-Analysis-Refresh.xlsx) also has a `Compare` sheet, for desktop Excel. Pick an upcoming game, or any two NFL teams, and it shows both teams side by side: the fantasy points they score and allow, every past meeting in the published seasons, offense against defense by position, and the top players of those meetings. The points use one fantasy league's own scoring, not ESPN's standard scoring. [How to use it, in five steps](NFL/05-excel/README.md#compare-two-teams).
 
 ## Read the data directly
 

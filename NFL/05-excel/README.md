@@ -5,7 +5,7 @@ The NFL workbook is built for you on GitHub, from public nflverse statistics. Th
 ## Two ways to use it
 
 1. **Download the finished workbook.** Nothing to install or refresh. This is the easiest way and the one that works on every device.
-2. **Refresh from Excel.** Download a small refresh workbook, or load the two CSV files yourself with Get Data, From Web, then press Refresh All whenever you want the newest data. This needs desktop Excel.
+2. **Refresh from Excel, and compare two teams.** Download a small refresh workbook and press Refresh All whenever you want the newest data. It also has a `Compare` sheet that puts two NFL teams side by side. Or load the two CSV files yourself with Get Data, From Web. This needs desktop Excel.
 
 ### 1. Download the finished workbook
 
@@ -30,14 +30,49 @@ The same two tables as the workbook's `PlayerGames` and `SeasonTotals` sheets ar
 
 The columns are the ones in the finished workbook, so a league you add is a new `FF_<League>` column in both files.
 
-**The quick way: the refresh workbook.** **[Download NFL-Analysis-Refresh.xlsx](https://github.com/wes-blue/sports-analysis/releases/download/nfl-workbook/NFL-Analysis-Refresh.xlsx)** (about 14 KB, no data in it). Its two queries read the two files above.
+**The quick way: the refresh workbook.** **[Download NFL-Analysis-Refresh.xlsx](https://github.com/wes-blue/sports-analysis/releases/download/nfl-workbook/NFL-Analysis-Refresh.xlsx)** (about 48 KB, no data in it). It loads the two files above and four small tables about the teams (about 2 MB together), and compares any two teams on its `Compare` sheet.
 
-1. Open it in desktop Excel and click **Enable Editing** and **Enable Content** if those bars appear.
-2. Choose **Data**, **Refresh All**.
-3. When Excel asks how to connect, choose **Anonymous** and click **Connect**. It may ask again for a second address that ends in `githubusercontent.com`: choose **Anonymous** there too.
-4. If Excel asks about privacy levels, choose **Public**.
+#### Compare two teams
 
-Both tables fill with every season from 2017. Save the workbook, and **Refresh All** brings in the newest data from then on. Its **Start** sheet has a short version of these steps. The steps below build the same two queries in a workbook of your own, if you prefer.
+1. Open the refresh workbook in desktop Excel. Click **Enable Editing** and **Enable Content** if those bars appear.
+2. Choose **Data**, **Refresh All**, and wait until it has finished. The table "What Excel may ask" below says what to answer.
+3. On the sheet `Compare`, pick an upcoming game in the first yellow box. That sets both teams and who is at home.
+4. Or pick any two teams in the two yellow boxes below it and, if you like, who is at home. While both team boxes are filled they are used instead of the game; clear both to go back to it.
+5. Read the sheet from top to bottom. The line under the team names says how recent the data is and what the colours mean, or what to do next when something is missing.
+
+Teams are listed by their short codes, for example `KC` and `BUF`; `LA` is the Rams and `LAC` the Chargers. The box for who is at home offers `Team A`, `Team B` and `Neutral site`. If you leave it empty, the sheet says `HOME TEAM NOT SET`; the numbers are the same either way.
+
+| Part of the sheet | What it shows |
+|---|---|
+| A. Team totals | Fantasy points per game that each team scored and allowed: all games, home, away, last 3, last 5, the latest season, the seasons before it, and season by season with a chart |
+| B. Head to head | Every past meeting of the two teams in the published seasons, by week or playoff round, with the final score and the fantasy points, and the averages over those meetings. "Real points" are the points of the final score |
+| C. Offense v defense | What one team scores at each position, next to what the other team allows there and the league average. Regular season only, for the latest season in which both teams have played |
+| D. Players | The top 3 players at each position in the meetings of these two teams |
+
+**Before you read the numbers:**
+
+- **The points use one fantasy league's own scoring (`ESPN_League`), not ESPN's standard scoring.** For example, every rushing or receiving first down scores 1 point, and a team defense scores 1 point for every tackle and for every kick or punt return yard, so it often has more than 100 points in a game. The points will not match ESPN's public pages or your own league.
+- Orange marks a small sample: a team average from fewer than 5 games, fewer than 3 meetings, or a player with only 1 game.
+- In part C, rank 1 is the defense that allows the **most** points. Ranks 1 to 8 are green (a good match for the other team's offense), ranks 25 to 32 red (a hard one).
+- Team defense points rose by about half in 2025, when the NFL's new kickoff rule led to more returns. Do not compare them between seasons before and since 2025. The averages over all games, and over the seasons before the latest one, can mix both.
+- The list of games holds the current week and the next one. Dates and times can still change. Between playoff rounds and in the off-season the list can be empty; picking two teams works all year.
+- If the sheet says that the points tables are not loaded, wait while a refresh is running, or choose **Refresh All** again if Excel showed an error. If nothing changes, the published tables themselves are empty at the moment, and nothing on your computer can change that.
+
+**What Excel may ask**
+
+| Excel shows | What to do |
+|---|---|
+| A bar that says Protected View, or that content or connections are disabled | Click **Enable Editing**, then **Enable Content** |
+| How to connect to `https://github.com/` or `https://raw.githubusercontent.com/`, or to another address that ends in `githubusercontent.com` | Choose **Anonymous**, then **Connect**, every time. Excel may ask once or more for each address. The data is public and needs no sign-in |
+| Privacy levels | Choose **Public** |
+
+Save the workbook when the tables are filled. **Refresh All** brings in the newest data from then on; to refresh only one table, right-click a cell in it and choose **Refresh**. `Compare` uses four tables, so if you refresh single tables, refresh all four: `Upcoming`, `TeamGames`, `TeamSeason` and `TopPlayersVsOpp`. The sheet **Start** has a short version of all this.
+
+**Your copy has no `Compare` sheet?** Then it is an older one. Download the refresh workbook again: refreshing updates the data, not the workbook itself.
+
+#### Load the two files into a workbook of your own
+
+These steps give you the two large tables without the refresh workbook. They do not add the `Compare` sheet.
 
 **The steps: Get Data, From Web.** Do these in a new, empty workbook in desktop Excel (Microsoft 365 or Excel 2019 or newer). The steps were written for desktop Excel on Windows. On a Mac the menu names differ (look for **Get Data (Power Query)**), and these steps are not tested there.
 
@@ -109,10 +144,11 @@ The code names the columns that are whole numbers or text and treats every other
 
 **Good to know.**
 
-- A refresh downloads about 40 MB and writes about 17 million cells. In one test in desktop Excel (Microsoft 365, Windows) the first refresh took under two minutes and the next one about 30 seconds; treat that as an estimate for your computer and connection.
+- A refresh of the two large tables downloads about 40 MB and writes about 17 million cells. In one test in desktop Excel (Microsoft 365, Windows, 23 November 2026) the first refresh took under two minutes and the next one about 30 seconds. That test used the first version of the refresh workbook, which loaded only these two tables; the four small tables add about 2 MB. Treat the times as an estimate for your computer and connection.
 - **Excel for the web may not be able to refresh these queries** (not tested). Use desktop Excel.
 - **On a phone or tablet, use the finished workbook** (way 1). It opens there, and there is nothing to refresh.
-- Refreshing reads the newest published files, which are the same data the finished workbook holds. The data is rebuilt after every publish (see "How often it is rebuilt").
+- Refreshing reads the newest published files, which are the same data the finished workbook holds. The data is rebuilt after every publish (see "How often it is rebuilt"). For a few minutes after a publish the four small tables can be newer or older than the two large ones; refresh again a little later.
+- The four small tables are public files too. [`../04-data/README.md`](../04-data/README.md) says what they hold and what to watch for.
 
 **Other tools.** The two CSV files are plain text: UTF-8 (no byte-order mark), comma-separated, one header row, a full stop as the decimal mark, an empty field for "no value". Read the link straight into R (`read.csv(url)`), Python (`pandas.read_csv(url)`) or any tool that reads CSV. In Excel, load them with **Data**, **From Text/CSV** (keep the file origin on **65001: Unicode (UTF-8)**) or with the steps above, never by double-clicking the file, for two reasons: a double-clicked file makes Excel guess the encoding (accents such as in a player's name can come out garbled), and it treats a text cell that starts with `=`, `+`, `-` or `@` as a formula. No such cell is in the files today. Google Sheets cannot open `NFL-PlayerGames.csv`: it has about 17 million cells, more than a Google Sheet holds. `NFL-SeasonTotals.csv` fits.
 
@@ -152,5 +188,7 @@ Edit the file in `NFL/02-config/` on GitHub. Saving it there reruns the pipeline
 Only the current version is at the download link; it is rebuilt after every publish, and the `About` sheet inside says which data it holds.
 
 Since November 2026 the same release also carries the two CSV tables (from 2026-11-22) and the refresh workbook (from 2026-11-29). They are rebuilt together with the workbook, and the workbook itself is unchanged by them.
+
+The refresh workbook has a version of its own, on the last line of its `Start` sheet. Version 1 loaded the two large tables. Version 2 adds the `Compare` sheet and the four small tables it needs.
 
 The data is derived from nflverse, licensed CC BY 4.0; see [`/DATA-LICENSE.md`](../../DATA-LICENSE.md).

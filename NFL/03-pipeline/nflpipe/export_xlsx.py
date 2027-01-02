@@ -39,7 +39,7 @@ from operator import itemgetter
 from pathlib import Path
 
 WORKBOOK_VERSION = "3.002"
-TABLES_VERSION = "1"
+TABLES_VERSION = "2"
 DATA_CONTRACT_VERSION = "1"          # the data contract (CONTRACTS.md section 5) this exporter understands
 AUTHOR = "NFL-Analysis pipeline"
 MAX_DATA_ROWS = 1_048_575

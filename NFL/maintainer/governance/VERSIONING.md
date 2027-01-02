@@ -2,7 +2,30 @@
 
 This policy applies to every sport in `wes-blue/sports-analysis`. Paths are relative to the repository root. `<Sport>` is a sport's top-level folder (today only `NFL`).
 
-## Workbook names
+## Names from 4.0 on (decision D-074)
+
+A workbook that is handed to anyone, for a test or as a release, is named
+
+`<Project-Title>-<Major>.<Minor>.<Bugfix>.<Date>.xlsx`, for example `NFL-Analysis-4.000.00.20261228.xlsx`.
+
+| Change | Step | Example |
+|---|---|---|
+| Materially different workbook | Major +1, Minor and Bugfix back to zero | `4.000.00` |
+| New or changed content | Minor +1, Bugfix back to `00` | `4.000.00` → `4.001.00` |
+| Correction only | Bugfix +1 | `4.001.00` → `4.001.01` |
+
+- Always all digits: Major as it is, 3 for Minor, 2 for Bugfix, 8 for the date (`yyyymmdd`, the day it is handed over).
+- The version inside the file equals the file name. `VERSION` and `RELEASED` in `NFL/03-pipeline/nflpipe/one_workbook.py` set the default file name, the title in the file properties and the line on `Home`; a test checks the pattern.
+- A file that was handed over is never changed, not even on the same day: a change is a new version. Replaced files keep their names.
+- Hyphens, no spaces. The rule is for workbooks only; code, guides and data files keep their fixed names.
+- A GitHub release is tagged with the same version, for example `v4.000.00.20261228`.
+- A test version uses the same numbers and no word such as "TEST"; whether a version is a test or a release is recorded in `MEMORY.md` and `RELEASES.md`.
+- Older names stay as they are: `NFL-Analysis-2.001`, design versions 3.001 to 3.006, and the test files `NFL-Workbook-TEST1` to `TEST9`.
+- `4.000.00` is the first name under this rule; its content is that of TEST9.
+
+The rules below about the number of digits, the 0.001 steps and `.001` as the first minor number apply to 1.x to 3.x only.
+
+## Workbook names (1.x to 3.x)
 
 - Each sport's workbook has its own name: `<Workbook>-<MAJOR>.<MINOR>`, where the minor part always has 3 digits. The NFL workbook is **`NFL-Analysis`**, for example `NFL-Analysis-2.001`.
 - Each increment of scope adds 0.001: 2.001, 2.002, … 2.999.
@@ -18,6 +41,7 @@ This policy applies to every sport in `wes-blue/sports-analysis`. Paths are rela
 | 1.x | Everything computed inside Excel (1.001–1.004), plus the transitional 1.006 (fed by the pipeline, reading a local data folder). 1.005 was withdrawn and never released. | Released and kept in the owner's earlier repository (not public). The 1.x line is closed: no further 1.x version is made. |
 | 2.x | The workbook fed by the pipeline in the public repository, reading the published data from its web address with Power Query. The only release is **NFL-Analysis-2.001**. **Retired** by D-041 and D-043: not maintained, no further 2.x workbook is made. | `NFL/maintainer/releases/` (the released file) and `NFL/maintainer/archive-2.x/` (the Power Query sources, generators and copies) |
 | 3.x | The workbook **built by the pipeline on GitHub**: a finished, values-only file with no Power Query, formulas, connections or macros, rebuilt after every data publish (D-041, `NFL/CONTRACTS.md` section 13). The first version is **3.001**. | A GitHub Release asset at a stable address, not in git (D-042); `NFL/05-excel/README.md` says where; `NFL/maintainer/releases/RELEASES.md` records each version |
+| 4.x | One workbook that loads the data by Power Query and scores it in Excel, with rules the reader can change (D-068). In test; not released. | `NFL/maintainer/research/4.0-preview/` until the release |
 
 A new major number marks a new design generation: a change after which an existing copy of the workbook no longer works as before, such as a new place to read its data from. It needs the owner's approval, or a decision the owner has delegated, as for 2.x (D-035). Every major in use is listed here and in the sport's release register.
 

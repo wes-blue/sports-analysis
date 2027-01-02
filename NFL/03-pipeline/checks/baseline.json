@@ -1,6 +1,10 @@
 {
- "actionlint": {},
- "calls": 3878,
+ "actionlint": {
+  ".github/workflows/nfl-pipeline-ci.yml": {
+   "SC2086 e3b6a0d115ba": 1
+  }
+ },
+ "calls": 99413433,
  "codeql": {
   "NFL/03-pipeline/nflpipe/export_xlsx.py": {
    "py/overly-large-range 977e8732c5aa": 1
@@ -13,26 +17,69 @@
   "NFL/03-pipeline/nflpipe/__init__.py": 100,
   "NFL/03-pipeline/nflpipe/__main__.py": 50,
   "NFL/03-pipeline/nflpipe/check.py": 95,
+  "NFL/03-pipeline/nflpipe/compare_sheet.py": 99,
   "NFL/03-pipeline/nflpipe/config.py": 95,
   "NFL/03-pipeline/nflpipe/derive.py": 97,
   "NFL/03-pipeline/nflpipe/export_xlsx.py": 93,
   "NFL/03-pipeline/nflpipe/freshness.py": 91,
   "NFL/03-pipeline/nflpipe/gates.py": 94,
+  "NFL/03-pipeline/nflpipe/google_sheet.py": 33,
   "NFL/03-pipeline/nflpipe/http.py": 35,
   "NFL/03-pipeline/nflpipe/ingest.py": 98,
   "NFL/03-pipeline/nflpipe/matchup.py": 100,
   "NFL/03-pipeline/nflpipe/matchup_gates.py": 99,
+  "NFL/03-pipeline/nflpipe/nba_tabs/__init__.py": 97,
+  "NFL/03-pipeline/nflpipe/nba_tabs/charts.py": 97,
+  "NFL/03-pipeline/nflpipe/nba_tabs/draft.py": 100,
+  "NFL/03-pipeline/nflpipe/nba_tabs/draft_board.py": 100,
+  "NFL/03-pipeline/nflpipe/nba_tabs/fantasy.py": 100,
+  "NFL/03-pipeline/nflpipe/nba_tabs/matchup.py": 100,
+  "NFL/03-pipeline/nflpipe/nba_tabs/milestones.py": 100,
+  "NFL/03-pipeline/nflpipe/nba_tabs/player.py": 100,
+  "NFL/03-pipeline/nflpipe/nba_tabs/props.py": 100,
+  "NFL/03-pipeline/nflpipe/nba_tabs/props_team.py": 100,
+  "NFL/03-pipeline/nflpipe/nba_tabs/shared.py": 96,
+  "NFL/03-pipeline/nflpipe/nba_tabs/trends.py": 100,
+  "NFL/03-pipeline/nflpipe/one_screens.py": 98,
+  "NFL/03-pipeline/nflpipe/one_tables.py": 98,
+  "NFL/03-pipeline/nflpipe/one_workbook.py": 97,
+  "NFL/03-pipeline/nflpipe/palette.py": 100,
   "NFL/03-pipeline/nflpipe/publish.py": 96,
-  "NFL/03-pipeline/nflpipe/refresh_workbook.py": 95,
+  "NFL/03-pipeline/nflpipe/refresh_workbook.py": 96,
   "NFL/03-pipeline/nflpipe/resolve.py": 97,
+  "NFL/03-pipeline/nflpipe/rows.py": 100,
   "NFL/03-pipeline/nflpipe/run.py": 94,
   "NFL/03-pipeline/nflpipe/scoring.py": 100,
+  "NFL/03-pipeline/nflpipe/tab_names.py": 100,
   "NFL/03-pipeline/nflpipe/watchdog.py": 98,
   "NFL/03-pipeline/nflpipe/workbook_data.py": 96
  },
  "eslint": {},
  "gitleaks": {},
  "mypy": {
+  "NFL/03-pipeline/nflpipe/compare_sheet.py": {
+   "arg-type 07bc3861cc6c": 1,
+   "arg-type 0c12e4d27f91": 1,
+   "arg-type 42da8429a7c9": 1,
+   "arg-type 4b66e9da4cdb": 1,
+   "arg-type 5b2dcaa402b3": 1,
+   "arg-type a960298f3b6b": 1,
+   "arg-type cdcea2a7e87f": 1,
+   "arg-type f521f5954431": 1,
+   "arg-type ffca49f5cfbc": 1,
+   "assignment 2df28802790d": 1,
+   "misc 72d8dde4fd8f": 1,
+   "misc 751da8fc76ae": 1,
+   "operator 08936e49a3c0": 1,
+   "operator 0d01621698bc": 1,
+   "operator 2ffb51e853b9": 1,
+   "operator 4645374b4551": 1,
+   "operator 4f33864f9925": 1,
+   "operator 68d7748922dd": 1,
+   "operator acb117e843b2": 1,
+   "operator c9050cb50b9d": 1,
+   "operator cc146bd3c651": 1
+  },
   "NFL/03-pipeline/nflpipe/derive.py": {
    "arg-type d760c5fbc073": 1
   },
@@ -54,6 +101,15 @@
    "var-annotated 8f9f69a54e18": 1,
    "var-annotated d8ef0cb13d3b": 2
   },
+  "NFL/03-pipeline/nflpipe/google_sheet.py": {
+   "arg-type 77e82670cce8": 1,
+   "assignment 8f8ae28be75c": 1,
+   "index 034e93979cbd": 1,
+   "index 13a03192f18c": 1,
+   "index 6e1f9aa82271": 1,
+   "index c5c6ec3bc860": 1,
+   "var-annotated d009b77ec597": 1
+  },
   "NFL/03-pipeline/nflpipe/matchup.py": {
    "arg-type 9bf2fe38cdeb": 1,
    "assignment 2b86c2315ce6": 1,
@@ -73,6 +129,147 @@
    "operator ff36dde21f8c": 3,
    "var-annotated 448062098dae": 2,
    "var-annotated 746b49101b94": 2
+  },
+  "NFL/03-pipeline/nflpipe/nba_tabs/__init__.py": {
+   "union-attr 7f1ee3b83cd6": 1
+  },
+  "NFL/03-pipeline/nflpipe/nba_tabs/charts.py": {
+   "arg-type 9bd58acc2132": 1,
+   "union-attr 89c181e92606": 1
+  },
+  "NFL/03-pipeline/nflpipe/nba_tabs/fantasy.py": {
+   "arg-type 4a855795a224": 1,
+   "assignment 1ac12ef9b16a": 1,
+   "assignment 2a4f66b564ad": 1,
+   "assignment 91becbf493eb": 1,
+   "operator 4a855795a224": 1,
+   "var-annotated 84f424e86cba": 1
+  },
+  "NFL/03-pipeline/nflpipe/nba_tabs/matchup.py": {
+   "arg-type 20fa4d0212af": 1,
+   "arg-type 896e60e8d03d": 1,
+   "arg-type fe1d6e931bee": 1,
+   "list-item 25d3345b111b": 1,
+   "list-item 35a885970a39": 1,
+   "list-item 4cec8fc26af2": 1,
+   "list-item b716395a1a18": 1,
+   "var-annotated 71465bd9163d": 1,
+   "var-annotated 72eb9f91b1f8": 1,
+   "var-annotated ef66e181ca7b": 1
+  },
+  "NFL/03-pipeline/nflpipe/nba_tabs/milestones.py": {
+   "arg-type c7035e99c8a8": 1,
+   "arg-type e6f67a42582e": 1,
+   "assignment 058a25529d3e": 1,
+   "assignment 5f55983ceb2b": 1,
+   "assignment 673e0ebe788d": 1,
+   "assignment 9b10dea8e6da": 1,
+   "assignment c79ed5ff5dfc": 1,
+   "assignment d10865d324ff": 1,
+   "assignment dca9e675869a": 1,
+   "var-annotated 72aa3d12c2f6": 1
+  },
+  "NFL/03-pipeline/nflpipe/nba_tabs/props.py": {
+   "assignment 155b95e7c750": 1,
+   "assignment 832668c9ce48": 1,
+   "assignment 99bd4f60918d": 1,
+   "assignment d9ce1cb14410": 1,
+   "assignment dd391d166660": 1,
+   "assignment f529293f0d77": 1,
+   "assignment f96982b2e736": 1
+  },
+  "NFL/03-pipeline/nflpipe/nba_tabs/props_team.py": {
+   "assignment a9ed3b594c17": 1,
+   "var-annotated e38392a34a2e": 1
+  },
+  "NFL/03-pipeline/nflpipe/nba_tabs/shared.py": {
+   "arg-type e172ae0f2522": 1,
+   "arg-type f99a2072deb0": 1
+  },
+  "NFL/03-pipeline/nflpipe/nba_tabs/trends.py": {
+   "arg-type 1f526bd397b5": 1,
+   "arg-type ec14262e0ecc": 1,
+   "attr-defined 02a356b48a05": 1,
+   "attr-defined 56f53fb91960": 1,
+   "var-annotated ec14262e0ecc": 5
+  },
+  "NFL/03-pipeline/nflpipe/one_screens.py": {
+   "arg-type 0200a768c517": 1,
+   "arg-type 37a472a21c82": 2,
+   "arg-type 49231e72a527": 1,
+   "arg-type 4f88b65f2234": 1,
+   "arg-type 58951527e888": 1,
+   "arg-type 59dfaa0902ee": 1,
+   "arg-type 6eab1aff6b7b": 1,
+   "arg-type 7195a628fddf": 1,
+   "arg-type 9b4d8599bcdf": 1,
+   "arg-type e65950608f3d": 1,
+   "assignment 0fd740688106": 1,
+   "assignment 1de34d58cb3d": 1,
+   "assignment 282bf521f730": 1,
+   "assignment 31df28564ba5": 1,
+   "assignment 32c5f9124bc9": 1,
+   "assignment 3ab8a295e6b5": 1,
+   "assignment 71766d4979d8": 1,
+   "assignment 7c7710dc060c": 1,
+   "assignment 7f717459da46": 1,
+   "assignment 8d945d0b92fd": 1,
+   "assignment b476ad8da775": 1,
+   "assignment ba443668785f": 1,
+   "assignment bded2ac48764": 1,
+   "assignment d303dd528161": 1,
+   "assignment e44a23656932": 1,
+   "assignment e6a056184e44": 1,
+   "assignment e7531fc40469": 1,
+   "assignment eb7ebc7a1804": 1,
+   "assignment f07f33915339": 1,
+   "assignment f706ac55e4a5": 1,
+   "assignment fc2b94376f46": 1,
+   "attr-defined 0576242d3b08": 1,
+   "attr-defined 1b018afaab83": 2,
+   "attr-defined 31da6e7a780f": 1,
+   "attr-defined 365e33130a25": 1,
+   "attr-defined cbc0aa3f21a6": 2,
+   "attr-defined eb7ebc7a1804": 2,
+   "attr-defined efaf29c4cd80": 2,
+   "has-type bb94afbe932c": 1,
+   "index 54d659b421b2": 1,
+   "index 6aa3c87d9f2d": 1,
+   "index 8f1f316ef3e3": 1,
+   "misc 2d7380b3fc49": 1,
+   "misc 5ef7792757c5": 1,
+   "misc 8b88876dbf5c": 2,
+   "operator 1f57cbeff44c": 1,
+   "operator 23c07ea8f054": 1,
+   "operator 35025891761f": 1,
+   "operator 6b0fca29b28d": 1,
+   "operator 6eab1aff6b7b": 2,
+   "operator 89c7f64ad8f4": 1,
+   "operator cf8134fc6f2b": 1,
+   "return-value 03f83f98d512": 1,
+   "str-unpack e12bd1b4009c": 1,
+   "union-attr 4fdc88f810bc": 1,
+   "union-attr 706fe3bb710b": 1,
+   "union-attr 7f1ee3b83cd6": 1
+  },
+  "NFL/03-pipeline/nflpipe/one_tables.py": {
+   "index 43d9a39dc14f": 1,
+   "index 475a6c92789e": 1
+  },
+  "NFL/03-pipeline/nflpipe/one_workbook.py": {
+   "arg-type 1d89e6f478e4": 2,
+   "arg-type 42ab972d5542": 1,
+   "arg-type d345e3c08993": 1,
+   "arg-type de696008c96b": 1,
+   "assignment 6d8a93c59842": 2,
+   "assignment dc89c09d0279": 1,
+   "attr-defined 345e9391e2c1": 2,
+   "attr-defined 401117a4e6f8": 3,
+   "attr-defined b3e3ac909fb2": 1,
+   "index b4836e75c99e": 1,
+   "union-attr 036f2fc4c1f1": 1,
+   "union-attr 954486c3d2ef": 1,
+   "union-attr ee01d1b5036c": 1
   },
   "NFL/03-pipeline/nflpipe/resolve.py": {
    "arg-type 6b4354585e19": 1,
@@ -102,6 +299,18 @@
  "ruff": {
   "NFL/03-pipeline/nflpipe/__main__.py": {
    "C901 006faa322092": 1
+  },
+  "NFL/03-pipeline/nflpipe/compare_sheet.py": {
+   "B008 e2616cbc63aa": 1,
+   "B023 4fc94e96441e": 2,
+   "B023 b751b15721b5": 1,
+   "B905 22dbc1ca93b6": 1,
+   "B905 2e487b8a8895": 1,
+   "B905 878d897b9d4e": 1,
+   "B905 b77ab6d31e41": 1,
+   "C901 582153a51802": 1,
+   "C901 7b4c70819c66": 1,
+   "E741 2a22fb504d62": 1
   },
   "NFL/03-pipeline/nflpipe/config.py": {
    "C901 08085257ca57": 1,
@@ -162,6 +371,14 @@
    "PERF401 f1b6dc6767ef": 1,
    "RUF100 69ce01fc398b": 1
   },
+  "NFL/03-pipeline/nflpipe/google_sheet.py": {
+   "B023 06ea1e19203c": 1,
+   "B023 73cb05e7c89c": 1,
+   "C901 ff7ad4181edd": 1,
+   "PERF401 10425c653c11": 1,
+   "PLW2901 08801a3e439e": 1,
+   "PLW2901 fd9c14c525e6": 1
+  },
   "NFL/03-pipeline/nflpipe/http.py": {
    "PLW0603 cd119b3813ff": 1,
    "S310 5fdbb7149d01": 1,
@@ -184,10 +401,191 @@
    "C901 bb0658fefacd": 1,
    "PERF401 200167992688": 1
   },
+  "NFL/03-pipeline/nflpipe/nba_tabs/charts.py": {
+   "B023 00ed0dfbb5c9": 1,
+   "B905 5f827f150667": 1,
+   "C901 1de54bd96c40": 1
+  },
+  "NFL/03-pipeline/nflpipe/nba_tabs/draft.py": {
+   "B023 2d56a2f9c7e7": 2,
+   "B023 4dc7edbc0581": 1,
+   "B023 ad09a322e403": 1,
+   "B023 d6aa04401723": 1,
+   "F541 1af7c627728a": 1
+  },
+  "NFL/03-pipeline/nflpipe/nba_tabs/draft_board.py": {
+   "B023 77e03d6e2427": 2,
+   "B023 dd3961c61c64": 1,
+   "B023 e4474e5445db": 2
+  },
+  "NFL/03-pipeline/nflpipe/nba_tabs/fantasy.py": {
+   "B023 48621d2e45a3": 1,
+   "B023 902d9a4d0712": 1,
+   "B023 999c75d2892d": 1,
+   "B023 9ec4af4690a1": 1,
+   "B023 b500126455ca": 1,
+   "B023 cbe13abd8691": 1,
+   "F841 39011ef3d9de": 1
+  },
+  "NFL/03-pipeline/nflpipe/nba_tabs/matchup.py": {
+   "B007 7f4c1bfeac98": 1,
+   "B007 a2d468e5f927": 1,
+   "B007 dd18e53c2a78": 1,
+   "B023 224cacf19f1a": 2,
+   "B023 8c9aed4016f6": 1,
+   "B023 93d832287bf1": 2,
+   "B023 c5a263f8a0ef": 4,
+   "B023 fa77826de52f": 2,
+   "B023 fca11a5377c3": 1,
+   "B023 fd11b7e5f162": 4,
+   "B905 d84a23d0e58a": 1,
+   "C901 01ab25460c3e": 1,
+   "F841 9bc410932580": 1
+  },
+  "NFL/03-pipeline/nflpipe/nba_tabs/milestones.py": {
+   "B023 85af427f1b0a": 3,
+   "B023 918c0e794d42": 1,
+   "B023 de07de7a8015": 1,
+   "C901 a9fad1e344e1": 1,
+   "F401 22be6f901fac": 1,
+   "F841 3424ece362fe": 1,
+   "PLW2901 e2fdb1ab00f5": 1
+  },
+  "NFL/03-pipeline/nflpipe/nba_tabs/player.py": {
+   "B023 0832c5f0af95": 1,
+   "B023 52c5c6956f89": 1,
+   "B023 53096c3d2beb": 2,
+   "B023 6092559ecc85": 2,
+   "B023 bc24046f13c6": 5,
+   "B023 dc3b494f071f": 1,
+   "B023 e7aa59a3ff0b": 2,
+   "B023 ffa2defcc3ee": 1
+  },
+  "NFL/03-pipeline/nflpipe/nba_tabs/props.py": {
+   "B023 1eb8d22a43f4": 1,
+   "B023 4407f498dfe5": 2,
+   "B023 fae471c6c9fb": 1,
+   "B905 4d0023cfe04c": 1,
+   "F401 76e1accab227": 2,
+   "F401 b67d9b3a789f": 1,
+   "PLW2901 4aea0ea906fc": 1
+  },
+  "NFL/03-pipeline/nflpipe/nba_tabs/props_team.py": {
+   "B023 00656a0976a0": 2,
+   "B023 dbef26ed4080": 3,
+   "B905 fde2bf0e31ff": 1,
+   "F541 9cb2d357f78d": 1
+  },
+  "NFL/03-pipeline/nflpipe/nba_tabs/shared.py": {
+   "PLW2901 9b638b6ad511": 1
+  },
+  "NFL/03-pipeline/nflpipe/nba_tabs/trends.py": {
+   "B023 26ab4796c159": 2,
+   "B023 26e89c845bbb": 1,
+   "B023 29a84eaed82e": 2,
+   "B023 42e4f12fd95d": 2,
+   "B023 56f53fb91960": 1,
+   "B023 5e2b10b6c55f": 1,
+   "B023 99d4eedcbc2a": 1,
+   "B023 d40dd92c8fa8": 2,
+   "B023 f6bdbdd6cc9a": 1,
+   "B023 fe184e89a7b1": 1,
+   "B905 4be966812a97": 1,
+   "B905 868ae044179e": 1,
+   "F401 2f66b7980ace": 2,
+   "F401 880a7b2936aa": 2
+  },
+  "NFL/03-pipeline/nflpipe/one_screens.py": {
+   "B007 dbb98e208ce5": 1,
+   "B008 62d3c19edba7": 1,
+   "B008 9d435b8514f3": 1,
+   "B020 286bac4bf142": 1,
+   "B023 3067ee52c189": 2,
+   "B023 32c5f9124bc9": 1,
+   "B023 3ab5dd09ec2c": 3,
+   "B023 3ab8a295e6b5": 1,
+   "B023 51862e0bf613": 2,
+   "B023 55cbc3cfb309": 1,
+   "B023 59dfaa0902ee": 3,
+   "B023 66bf03ce3a39": 1,
+   "B023 68eb2f36633b": 2,
+   "B023 91f4e5d28a6c": 3,
+   "B023 95a91a9d3bc8": 1,
+   "B023 d7f87bcea925": 1,
+   "B023 ddfc69a7b0f9": 1,
+   "B023 ddfee732a4e6": 1,
+   "B023 ef36964a1640": 2,
+   "B023 f4a9f009b183": 2,
+   "B023 f8a8583aec48": 1,
+   "B905 0f3715e6dc8e": 1,
+   "B905 31df28564ba5": 1,
+   "B905 38b108fad252": 1,
+   "B905 3aac4c3ddd9b": 1,
+   "B905 4994dac37cd3": 1,
+   "B905 59c956c7913c": 1,
+   "B905 60a1a44855fc": 1,
+   "B905 62717a3e445e": 1,
+   "B905 6d21dd3c6a2d": 1,
+   "B905 85e83af4ef27": 1,
+   "B905 a2c0d2ea97bf": 1,
+   "B905 ba443668785f": 1,
+   "B905 bcda0d3f1d29": 1,
+   "B905 c19a10332ee0": 1,
+   "B905 c38e10871a51": 1,
+   "B905 cccb914066c7": 1,
+   "B905 d303dd528161": 1,
+   "B905 e12bd1b4009c": 1,
+   "B905 ea9fdc570ae4": 1,
+   "B905 ed51655b3ab0": 1,
+   "B905 f424ad1dcabe": 1,
+   "B905 fc3647ba78d4": 1,
+   "C901 57b566fdbd33": 1,
+   "C901 57e1b16aee2f": 1,
+   "C901 6f876baaf631": 1,
+   "C901 b693da2049d1": 1,
+   "C901 c5d619b05bda": 1,
+   "F541 30de74119787": 1,
+   "F541 32a54b00c2eb": 1,
+   "F841 594cb1268910": 1,
+   "PLW0108 29b393ee2625": 1,
+   "PLW2901 0822b4f89a3f": 1
+  },
+  "NFL/03-pipeline/nflpipe/one_tables.py": {
+   "B905 3de60c23c575": 1,
+   "B905 5eac74653fc8": 1,
+   "C901 a004528f33eb": 1,
+   "PLW2901 824fbe9b09c5": 1
+  },
+  "NFL/03-pipeline/nflpipe/one_workbook.py": {
+   "B023 513d781945b4": 1,
+   "B023 6efb00374808": 1,
+   "B905 2337ea3fa97c": 1,
+   "B905 45748c915cbe": 1,
+   "B905 626dc5cef695": 1,
+   "B905 7b7f9e1f4aa9": 1,
+   "B905 7e8b3f994f47": 1,
+   "B905 8b939265b994": 1,
+   "B905 90c690930b35": 1,
+   "B905 93d36a6a6262": 1,
+   "B905 bfc389fc1594": 1,
+   "B905 e2c131948088": 1,
+   "B905 f424ad1dcabe": 1,
+   "B905 f66ac366ecc5": 1,
+   "C901 2624cdd56fb5": 1,
+   "C901 39fd6ffff132": 1,
+   "C901 6cbf643d0b99": 1,
+   "F541 bd04aa961b90": 1,
+   "S608 c9c5f578d939": 1
+  },
+  "NFL/03-pipeline/nflpipe/palette.py": {
+   "B905 b2068607033f": 1
+  },
   "NFL/03-pipeline/nflpipe/publish.py": {
    "C901 c3ef6e6a721d": 1
   },
   "NFL/03-pipeline/nflpipe/refresh_workbook.py": {
+   "B008 c7b597389db5": 1,
+   "B905 dc09dfdd09b9": 1,
    "PLW2901 455a0bb7d964": 1,
    "RUF100 1ddbc722b2a4": 1,
    "S608 7add82dce348": 1
@@ -211,15 +609,157 @@
    "C901 05b0af0556aa": 1,
    "RUF100 51f317bc9ac6": 1
   },
+  "NFL/03-pipeline/tests/compare_oracle.py": {
+   "B905 2bb2c8e21146": 1,
+   "B905 5332ea827f65": 1,
+   "B905 a938f5669097": 1,
+   "B905 d15ac4868aee": 1,
+   "B905 e5e4ecbb5304": 1,
+   "C901 bb7d7bf057b1": 1
+  },
   "NFL/03-pipeline/tests/conftest.py": {
    "RUF100 d1e46d2ba7f7": 1
+  },
+  "NFL/03-pipeline/tests/mini_excel.py": {
+   "B007 76120345eeaf": 1,
+   "B023 5e6c27bd241b": 1,
+   "B905 0b3779b0e694": 1,
+   "B905 2bed03cca643": 1,
+   "C901 dcc79957cb92": 1,
+   "S314 20888fd5eee8": 1,
+   "S314 2eebb287b686": 1,
+   "S314 61f09404fc4a": 1,
+   "S314 63e9b208175d": 1,
+   "S314 f5db3848f3dc": 1
   },
   "NFL/03-pipeline/tests/miniverse.py": {
    "RUF100 85914658c8b5": 1
   },
+  "NFL/03-pipeline/tests/nba_draft_oracle.py": {
+   "B006 adeb3083abaa": 4,
+   "B905 1adb7e204450": 1,
+   "B905 65c8a4ecb559": 1,
+   "C901 9559556cbb6c": 1,
+   "C901 ad907f383887": 1,
+   "C901 adeb3083abaa": 1
+  },
+  "NFL/03-pipeline/tests/nba_fantasy_oracle.py": {
+   "C901 2cf03aec3c37": 1,
+   "C901 8629e59933bf": 1,
+   "PERF401 7f3a3521080d": 1
+  },
+  "NFL/03-pipeline/tests/nba_matchup_oracle.py": {
+   "B007 c8edbd49d76f": 1,
+   "B023 ba70ceadd7a2": 3,
+   "B905 168994092927": 1,
+   "B905 d3bf8ca5d189": 1,
+   "C901 2cf03aec3c37": 1
+  },
+  "NFL/03-pipeline/tests/nba_milestones_oracle.py": {
+   "B006 7498bf80f935": 2,
+   "B023 dd1caa5fb514": 4,
+   "B023 fc5fd97b6324": 2,
+   "B905 10fd424acccc": 1,
+   "B905 86c88ddb55fc": 1,
+   "B905 8976b39333de": 1
+  },
+  "NFL/03-pipeline/tests/nba_player_oracle.py": {
+   "B905 168994092927": 1,
+   "B905 3f1424ac7980": 1,
+   "C901 6992ce14d8fd": 1,
+   "C901 e8b8ee80177c": 1,
+   "E701 28f1b6e0c5ab": 1,
+   "E701 3427058a5ffd": 1,
+   "E701 35367158a862": 1,
+   "E701 373e4e82222c": 1,
+   "E701 3a8d30f52d95": 1,
+   "E701 3ab7f44bd068": 1,
+   "E701 3e472f936c7a": 1,
+   "E701 577c10edfabc": 1,
+   "E701 5bbbd3e8730e": 1,
+   "E701 81953debfaf0": 1,
+   "E701 83fd6944207a": 1,
+   "E701 a423146cae40": 1,
+   "E701 c3d45bd76bc8": 1,
+   "E701 d6afd83df4a5": 1,
+   "E701 f9747485ff44": 1
+  },
+  "NFL/03-pipeline/tests/nba_props_oracle.py": {
+   "B905 0fedf1021da9": 1,
+   "B905 e7c122764474": 1,
+   "C901 b16f2e5d7a76": 1
+  },
+  "NFL/03-pipeline/tests/nba_props_team_oracle.py": {
+   "B006 a83b5979229b": 1
+  },
+  "NFL/03-pipeline/tests/nba_trends_oracle.py": {
+   "B905 07dc8d51c1a6": 1,
+   "B905 4072d49f426b": 1,
+   "B905 c33fc0fff0a8": 1,
+   "B905 fab6629080a3": 1,
+   "C901 2f73fd0e4dd0": 1
+  },
+  "NFL/03-pipeline/tests/screens_oracle.py": {
+   "B023 31a539558991": 1,
+   "B905 22dfaa2d8869": 1,
+   "B905 2a10290032d9": 2,
+   "B905 333813ac2cfa": 1,
+   "B905 441aecba399a": 1,
+   "B905 545bb7826e65": 1,
+   "B905 61c3fdb6e5c5": 1,
+   "B905 64bee1e8c966": 1,
+   "B905 7d2acb395bf2": 1,
+   "B905 84fb4d8004fb": 1,
+   "B905 926fd965cb56": 1,
+   "B905 9c90d0cc5183": 1,
+   "B905 b01fbfb1a70a": 2,
+   "B905 bad23f230401": 1,
+   "B905 cf6118469c5b": 1,
+   "B905 d792e972d1dd": 1,
+   "B905 e3d4259fc532": 1,
+   "B905 f651145c29aa": 1,
+   "C901 0e5214c1f264": 1,
+   "C901 a81afd5c920e": 1,
+   "C901 cc915e596bf9": 1,
+   "E741 00d72c5cfa6a": 1,
+   "E741 6def85c0bd58": 1,
+   "E741 af868b968df9": 1,
+   "E741 cd694d43da35": 1
+  },
+  "NFL/03-pipeline/tests/test_compare_sheet.py": {
+   "B905 473528b9863e": 1,
+   "B905 6d5139ea6898": 1,
+   "S314 1bc7ed3c8c26": 1,
+   "S314 25ec2d799bb9": 1,
+   "S314 42494a98ffe9": 1,
+   "S314 581d28cc4b8a": 1,
+   "S314 623efd6af09e": 1,
+   "S314 682e9b117696": 2,
+   "S314 7b73660273d0": 1,
+   "S314 8018b603f335": 1,
+   "S314 80f31d199b05": 1,
+   "S314 8bee19034020": 2,
+   "S314 904f41229167": 1,
+   "S314 a05672c76029": 1,
+   "S314 b0099dd6908e": 2,
+   "S314 c8280f759027": 1,
+   "S314 cc0a456a8369": 1,
+   "S314 cfcea109bb49": 1,
+   "S314 d1c1c35dab68": 1,
+   "S314 db88cdf902b2": 1,
+   "S314 ee559db2182d": 1,
+   "S314 f317d99d9e6d": 1,
+   "S314 f74b4263b564": 2,
+   "S314 ffdfcc703658": 2,
+   "S318 5fbe7ff055cc": 1,
+   "S608 fa713737c78d": 1
+  },
   "NFL/03-pipeline/tests/test_evidence.py": {
    "B905 3ab3ed9785e2": 1,
    "B905 fbab8b2c46ea": 1
+  },
+  "NFL/03-pipeline/tests/test_excel_columns.py": {
+   "C901 b24b24cea17a": 1
   },
   "NFL/03-pipeline/tests/test_export_xlsx.py": {
    "B007 7126b9c97a3e": 1,
@@ -247,6 +787,9 @@
    "S314 d94b33c1d351": 1,
    "S314 fbdc96d441df": 2
   },
+  "NFL/03-pipeline/tests/test_google_sheet.py": {
+   "B905 1801b73dcb2b": 1
+  },
   "NFL/03-pipeline/tests/test_matchup.py": {
    "B905 1d1455774ec0": 1,
    "B905 4a06f309b68c": 1,
@@ -273,6 +816,141 @@
    "B905 b677c39f0d69": 1,
    "S105 64e6218967fe": 1
   },
+  "NFL/03-pipeline/tests/test_nba_draft.py": {
+   "B006 4cf230045303": 4,
+   "B905 850a96564546": 1,
+   "S311 fc5f293741cd": 1
+  },
+  "NFL/03-pipeline/tests/test_nba_fantasy.py": {
+   "B023 0e996b83d658": 1,
+   "B023 e50914e3671f": 1,
+   "F811 20f64045f78e": 1,
+   "F811 2711103a58e8": 1,
+   "F811 41912e89ae66": 1,
+   "F811 5441e0cdd620": 2,
+   "F811 6779a2c431c5": 1,
+   "F811 80cda7b03fb0": 1,
+   "S311 2b475c902d42": 1,
+   "S311 47603b8a8118": 1
+  },
+  "NFL/03-pipeline/tests/test_nba_matchup.py": {
+   "B023 47c6420a3839": 1,
+   "B023 89e1d66b0d8b": 4,
+   "B023 ab5a680e3650": 1,
+   "B023 fc2949cf9af9": 1,
+   "B905 0c7d41b53071": 1,
+   "B905 315cc199f51d": 1,
+   "B905 ac9af0f8fdd1": 1,
+   "B905 c884bd8c0601": 1,
+   "C901 01cfba7ecf45": 1,
+   "E741 315cc199f51d": 1,
+   "F811 381b10b3d304": 1,
+   "F811 5441e0cdd620": 2,
+   "F811 c5f9b8cac0e5": 1,
+   "S311 d4779a2de765": 1
+  },
+  "NFL/03-pipeline/tests/test_nba_milestones.py": {
+   "B006 eaff1c618681": 2,
+   "B007 05023b859ebd": 5,
+   "B007 b71b111cac67": 1,
+   "B023 7212ddafcc1a": 2,
+   "B905 657da8058033": 1,
+   "B905 b71b111cac67": 1,
+   "DTZ011 f4597af56dc7": 1,
+   "S110 1a6b4d4afc20": 1,
+   "S311 10d79aa2c1a9": 1,
+   "S311 47603b8a8118": 1
+  },
+  "NFL/03-pipeline/tests/test_nba_player.py": {
+   "B905 3cf5dbc9a32c": 1,
+   "B905 3f99cc87d19d": 1,
+   "B905 619475957748": 1,
+   "C901 4c22c96f498e": 1,
+   "F811 eaa6e9201fce": 2,
+   "S311 04e6264e70e2": 1,
+   "S311 84fe292c120f": 1,
+   "S311 ced88f79690c": 1
+  },
+  "NFL/03-pipeline/tests/test_nba_props.py": {
+   "B023 0d075f938540": 2,
+   "B023 bd04b652eeb7": 2,
+   "B023 ca1f231da7e8": 1,
+   "B905 3747a776e1dc": 1,
+   "B905 5eaf3e52f0c0": 1,
+   "B905 d62556a50254": 1,
+   "C901 9f7e38fe445c": 1,
+   "DTZ011 ed6c10312ff5": 1,
+   "F811 5441e0cdd620": 2,
+   "S110 1a6b4d4afc20": 1,
+   "S311 47603b8a8118": 1,
+   "S311 f50275c2bc1f": 1
+  },
+  "NFL/03-pipeline/tests/test_nba_props_team.py": {
+   "B006 552796eb07b1": 1,
+   "B007 89e744d0486c": 1,
+   "B905 657da8058033": 1,
+   "B905 d48957553757": 1,
+   "DTZ011 1ba34a7ccda7": 1,
+   "PLW0108 a68b96cd0919": 1,
+   "S110 1a6b4d4afc20": 1,
+   "S311 47603b8a8118": 1
+  },
+  "NFL/03-pipeline/tests/test_nba_trends.py": {
+   "B905 68549828fbf9": 1,
+   "B905 7cd414b2604f": 1,
+   "B905 f7c35240a8d3": 1,
+   "B905 fec7dea5077d": 1,
+   "F811 eaa6e9201fce": 2,
+   "PLW3301 2c32bf861cff": 1,
+   "S311 41df13e3edae": 1,
+   "S311 46280baa58ee": 1,
+   "S311 cf0607e3bb66": 1
+  },
+  "NFL/03-pipeline/tests/test_one_look.py": {
+   "B023 9eaee139ae49": 2,
+   "DTZ007 bbdcf1198031": 1
+  },
+  "NFL/03-pipeline/tests/test_one_rows.py": {
+   "B007 6cf71462516d": 1,
+   "F811 15849cfd97f5": 2,
+   "F811 769e00918a90": 2,
+   "F811 b422e13c2317": 2,
+   "F811 f7cc8d3502b0": 1,
+   "F811 fcc76dd4e746": 3
+  },
+  "NFL/03-pipeline/tests/test_one_screens.py": {
+   "B023 59f136e11c8f": 1,
+   "B023 783d13683b25": 2,
+   "B023 93c035041cc0": 1,
+   "B023 b80b4d8c5cae": 2,
+   "B023 c68f6719c7e5": 1,
+   "B023 d700c0ee7128": 2,
+   "B023 fd05d9e1bdea": 4,
+   "C901 e851bc92777f": 1,
+   "C901 ea8215317519": 1,
+   "DTZ011 cabdeacb0ac3": 1,
+   "PERF401 6ec4fd6e4ad2": 1,
+   "PLW0108 2d77116fa95c": 1,
+   "S311 521e081c565d": 1,
+   "S314 96482eb90c37": 1,
+   "S314 c077ea7b8a5c": 1
+  },
+  "NFL/03-pipeline/tests/test_one_workbook.py": {
+   "B007 87a673c72952": 1,
+   "B023 1bd30d3cfd45": 1,
+   "B023 69fbdd035cda": 1,
+   "B905 37ce2ef90bfb": 1,
+   "B905 4e6846034345": 1,
+   "B905 5703274c1b93": 1,
+   "B905 97305c7d843a": 1,
+   "B905 bacc3d59c678": 1,
+   "B905 e32343414873": 1,
+   "S311 2ba7e741fc6c": 1,
+   "S314 0f2daa7f1f54": 1,
+   "S314 21282714d311": 1,
+   "S314 3351bb707934": 1,
+   "S314 9f7cbac1ac0d": 1
+  },
   "NFL/03-pipeline/tests/test_qa_1006.py": {
    "B007 d8428c6e5f36": 1,
    "F401 2e873b526672": 1,
@@ -290,14 +968,14 @@
    "S108 7da2dabb166b": 1,
    "S318 0e0ea89b8544": 1,
    "S318 4711a94bce4d": 1,
+   "S318 4e9302599acc": 1,
    "S318 5451c94e7037": 1,
+   "S318 69648cbe2325": 1,
    "S318 6e301a34cf87": 1,
    "S318 8a13aa2bd486": 1,
    "S318 934d2d509f8e": 1,
    "S318 965360ad4e57": 2,
-   "S318 98a8032caa10": 1,
    "S318 9e29942ddc87": 1,
-   "S318 aae28a8cbb4a": 1,
    "S318 fdf99d20617b": 1
   },
   "NFL/03-pipeline/tests/test_workflows.py": {
