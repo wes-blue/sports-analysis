@@ -1,6 +1,6 @@
 # NBA workbook
 
-Builds [`NBA-Analysis-1.007.00.xlsx`](../../30-Deliverables/NBA-Analysis-1.007.00.xlsx). The workbook ships without data. **Data > Refresh All** loads the published files.
+Builds [`NBA-Analysis-1.007.01.xlsx`](../../30-Deliverables/NBA-Analysis-1.007.01.xlsx). The workbook ships without data. **Data > Refresh All** loads the published files.
 
 To use the workbook, see its Start sheet or [the project page](../../README.md#the-workbook).
 
@@ -31,6 +31,11 @@ A name must not equal the name of a table, or Excel rejects the file. A test che
 - When the cell holds more than the name, the sheet shows the name it understood.
 - The formulas have names (`NameKey`, `NearestName`, `PlaceOfName`) and work only in array formulas. Written out in each cell, they would make the file much larger. An error in one of them counts as "no name".
 
+**Moving names.** Excel turns a reference into `#REF!` when somebody drags a name onto that cell, or cuts and pastes it there. So on Fantasy and Draft no formula names a yellow cell for a name directly: it takes the cell out of a wider range. Excel changes such a range only when the moved cells cover one of its sides completely.
+
+- Fantasy: the block "as typed" on the hidden sheet FantasyCalc reads all yellow cells. Every other formula, the queries and the list at "After dropping" use that block. An empty yellow cell is an empty text there, not a blank: `COUNTIF` finds that text in a list with unused cells.
+- `broken_by` in `tests/links.py` applies Excel's rules to every reference in the file, and the tests of both sheets use it.
+
 **Fantasy scoring.** The Fantasy sheet offers the published sets and **My own points** in the yellow cell above the points you type there. Start shows the choice, with a link to it.
 
 - The queries read the typed points at every Refresh All and multiply them with the statistics. The result is the column `fp_My own points_pg` (`fp_My own points` for single games, `now_fp_My own points` and so on for the totals in `PlayerHistory`), which every sheet finds like a published one.
@@ -45,7 +50,6 @@ A name must not equal the name of a table, or Excel rejects the file. A test che
 
 - The hidden sheet DraftCalc keeps apart what depends on the data, on the ranking and on the names. The ranked players stand there once, best first. A typed name only changes who is gone, and the lists count on from there.
 - A short name ("Jokic", "J Brown", "Giannis") is looked up in a small list of name parts, only for these yellow cells. If it fits several players, it means the one of them who is among the 200 best by the expected points, otherwise the cell turns red.
-- No formula names a yellow cell of the two areas directly: Excel would turn the reference into `#REF!` when somebody cuts and pastes a name. A test checks it.
 - The four other Draft sheets read named ranges of DraftCalc, and nothing refers to them, so each can be deleted.
 - A conditional format or a dropdown must not hold `):` or `:INDEX(`: Excel may repair the file and drop the rule. `test_package.py` refuses it.
 
@@ -70,6 +74,8 @@ From this folder:
 python -m pip install -r requirements-dev.txt
 ```
 
+Use exactly these versions. Another version of XlsxWriter writes a slightly different file, and the test of the delivered workbook fails.
+
 ```bash
 PYTHONPATH=src python -m nbaworkbook
 ```
@@ -92,7 +98,7 @@ The tests need Node.js and LibreOffice. GitHub runs them on every pull request t
 | `test_tonight.py` | The same for Tonight, in both layouts, with 33 days, filters and data sheets: also a day with 15 games, one game, teams without a player, neutral sites, your own points, a player who changed teams, days gone by, no games at all, and yellow cells that are empty or full of mistakes. The same numbers as on Props, Matchup Props and Matchup |
 | `test_milestones.py`, `test_tonight_milestones.py` | The same for the steps of these two sheets, with every mark and message, also when somebody sorted `PlayerGames` or it is empty. The left part of Tonight Milestones equals Tonight |
 | `test_excel_columns.py` | No function gets a whole column where Excel would calculate one row only. LibreOffice hides that mistake |
-| `test_fantasy.py` | Every lineup, drop and suggestion equals the separate calculation in `league.py`, for 24 teams: no players, 16 players, only centers, own points, unknown names, days outside the season, and random teams. The yellow cells of older versions can be pasted in. |
+| `test_fantasy.py` | Every lineup, drop and suggestion equals the separate calculation in `league.py`, for 24 teams: no players, 16 players, only centers, own points, unknown names, days outside the season, and random teams. The yellow cells of older versions can be pasted in, and a moved cell breaks no formula. |
 | `test_draft.py`, `test_draft_views.py` | The same for the five Draft sheets, with invented drafts: short, unclear, unknown and repeated names, every ranking, October before the first game, wrong yellow cells, and sheets deleted |
 | `test_workbook.py` | The tab colors, the texts before the first refresh, room for every value on the data sheets, and marks there that follow filters and sorting |
 | `test_package.py` | The file is complete, and holds no data and no personal details |

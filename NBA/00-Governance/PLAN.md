@@ -14,7 +14,7 @@ Approved by the owner: Stages 1 to 5 on 2026-12-25 and 26, Stages 6 to 8 on 2026
 | 7 | New Props and Fantasy sheets: workbook 1.001.00 holds 6 and 7 | Done, passed the owner's Excel test on 2026-12-26 |
 | 8 | New Matchup Props sheet: workbook 1.002.03 | Done. 1.002.00 listed wrong players in Excel, 1.002.01 the right ones, 1.002.02 and 1.002.03 are easier to read |
 | 9 | Six ideas from the NFL project and the owner: workbook 1.003.00. Then five extras and the Tonight sheet: workbook 1.004.00. Then the Milestones sheet: workbook 1.005.00. Then Tonight Milestones: workbook 1.006.00 | 9A to 9E done: 1.005.00 passed the owner's Excel test on 2026-12-30. 9F is built and reviewed, the owner has not reported on it |
-| 10 | Five Draft sheets: workbook 1.007.00. Then the new season in October 2027 | 10A done: Draft passed the owner's Excel test on 2026-12-31 |
+| 10 | Five Draft sheets: workbook 1.007.00. Names on Fantasy can be moved: workbook 1.007.01. Then the new season in October 2027 | 10A done: Draft passed the owner's Excel test on 2026-12-31. 10B waits for the owner's Excel test |
 
 ## Stage 1. Foundation: done
 
@@ -234,12 +234,15 @@ All sheets stay. The owner saw each of the six as a picture, before and after, a
 - Calculated for the schedule of 2026-27, 10 places in the lineup and everybody healthy: one pair of teammates costs about 2 games a season, two groups of three about 13. So a teammate who is about 1 point per game better is worth it.
 - Independent review, then the owner's Excel test. *Done when: every list and mark matches its separate calculation, a name shows its effect at once, and Refresh All works in the owner's Excel.*
 
-**10B. New season**
+**10B. Fantasy, moving names: workbook 1.007.01**
+- Asked for by the owner on 2027-01-01. Names that were dragged, or cut and pasted, broke the formulas of the sheet, as Excel then changes them. Now they read every yellow cell in a way that avoids this, as Draft does. The sheet looks the same.
+- *Done when: no formula changes when a yellow cell is moved, every number matches its separate calculation, and the owner has moved names in Excel.*
+
+**10C. New season**
 - Watch the change to 2027-28 in October, and the Draft sheets before the first game.
 
 **Later, if the owner asks**
 - Positions as ESPN's fantasy game has them, several per player. The source has one of guard, forward and center. This needs a new source. On 2026-12-31 the owner chose to keep one position.
-- Fantasy: names that are cut and pasted (not copied) break the sheet's formulas, as Excel then changes them. Draft reads its yellow cells in a way that avoids this.
 - Category leagues.
 
 ## Who does the work

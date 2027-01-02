@@ -128,12 +128,14 @@ class Page:
             room = {"num_format": "@_)"} if side == "right" else {}
             self.write(row, c, content, self.fmt(bg_color=color, font_color="white", bold=True, align=side, **edge, **room, **more))
 
-    def pick(self, name: str, row: int, col: int, value, source=None, message: str = "", last: int | None = None, least: float = 0, refuse: bool = True, most: int | None = None, **more) -> None:
+    def pick(self, name: str, row: int, col: int, value, source=None, message: str = "", last: int | None = None, least: float = 0, refuse: bool = True, most: int | None = None, named: bool = True, **more) -> None:
         """A yellow cell, known to the formulas by its name, with a list to pick from. Without a source: a number from `least` up,
         or a whole one from `least` to `most`.
         `more`: for its look. `refuse`: Excel takes only what is in the list. Not for names of players: names.py also finds those spelled another way.
+        `named`: not for a cell that the formulas read by way of another one, which then has the name, see PICKS in fantasy.py.
         A number stays a number: in a cell with the text format, Excel would store even a picked one as text."""
-        self.name(name, row, col)
+        if named:
+            self.name(name, row, col)
         numbers = not source or isinstance(value, int) or isinstance(source, list) and any(isinstance(one, int) for one in source)
         look = {"bg_color": INPUT, "border": 1, "border_color": INPUT_EDGE, "bold": True, **more}
         self.write(row, col, self.book.picks.get(name, value),

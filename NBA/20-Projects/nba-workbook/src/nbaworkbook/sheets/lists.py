@@ -38,7 +38,8 @@ def shared_values(scoring: list[str]) -> list[Value]:
         Value("SeasonLabel", '=IFERROR(INDEX(Seasons[season_label],MATCH(1,Seasons[is_current],0)),"This season")', "This season"),
         Value("GamesThrough", '=IF(COUNT(Status[data_through])=0,"","Games through "&TEXT(INDEX(Status[data_through],1),"mmm d, yyyy"))'),
         Value("TeamsPlayed", '=COUNTIFS(TeamSeasons[season],CurrentSeason,TeamSeasons[season_type],"REG",TeamSeasons[team],"<>LEAGUE")', 0),
-        Value("ScoringName", "=IF(COUNTIF(ScoringList,ScoringPick)>0,ScoringPick,INDEX(ScoringList,1))", scoring[0]),
+        # Empty: looks for 0, because the unused cells of the list hold an empty text as well
+        Value("ScoringName", '=IF(COUNTIF(ScoringList,IF(ScoringPick="",0,ScoringPick))>0,ScoringPick,INDEX(ScoringList,1))', scoring[0]),
         Value("ScoringKey", '="fp_"&ScoringName&"_pg"', f"fp_{scoring[0]}_pg"),
     ]
 
