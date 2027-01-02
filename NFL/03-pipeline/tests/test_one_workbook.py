@@ -662,8 +662,10 @@ def test_checks_names_old_tables_and_missing_games(small, config, tmp_path, monk
     """The state after a refresh in which only some queries worked, and a past game that has no score and one team's statistics."""
     openpyxl = pytest.importorskip("openpyxl")
     at = {n: i for i, n in enumerate(small.names)}
-    season, week = small.about["data_season"], small.about["data_week"]
-    game = next(g for g in small.schedule if (g["season"], g["week"], g["home"]) == (season, week, "KC") or (g["season"], g["week"], g["away"]) == (season, week, "KC"))
+    season = small.about["data_season"]
+    week = max(v[at["week"]] for v in small.games if v[at["season"]] == season)     # the last one that one of the four teams has played
+    with_rows = {v[at["team"]] for v in small.games if (v[at["season"]], v[at["week"]]) == (season, week)}
+    game = next(g for g in small.schedule if (g["season"], g["week"]) == (season, week) and g["home"] in with_rows and g["home_score"] not in (None, ""))     # played already
     open_game = small._replace(
         games=[v for v in small.games if (v[at["season"]], v[at["week"]], v[at["team"]]) != (season, week, game["home"])],
         schedule=[{**g, "away_score": None, "home_score": None} if g is game else g for g in small.schedule])

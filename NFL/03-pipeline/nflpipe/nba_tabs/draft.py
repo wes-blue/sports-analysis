@@ -6,10 +6,16 @@ Both tabs read the hidden sheet ``Draft Day calc``. The reader may delete either
 - **Lead**: points a game above the last starter at the position. The last starter is the player that fills the last lineup slot of
   the league: with 10 teams and one quarterback each, number 10.
 - **Lead to expect**: the lead of the season, with the season before at half weight and ``STEADY`` average games on top, so a short hot
-  streak counts little. For QB, RB, WR and TE about all of that came back a year later, for a D/ST and a kicker only a part: ``KEEPS``.
+  streak counts little; not for a player below the last starter, who would look better with fewer games. For QB, RB, WR and TE about all of that came back a year later, for a D/ST and a kicker only a part: ``KEEPS``.
 - **Draft value**: the lead to expect times the games to expect: ``GAMES``.
 - **Worth to my team**: the draft value for an open slot; ``BENCH`` of it on the bench. A second D/ST covers the bye week: worth 0, so it
   comes before every player who would weaken the team.
+- **Starters first**: as long as a slot for a QB, RB, WR, TE or FLEX is open, a D/ST, a kicker and the bench come after everybody who fills one.
+- **Balance**: of RB and WR, the position with more players beyond its own slots counts for less on the bench: ``CROWDED`` of the value,
+  and ``BEHIND`` points less if the value is not above 0.
+- **Picks that are not typed**: my own players show how far the draft is at least. What is missing then are picks of the others; as many of
+  the best players left count as gone. At a position without FLEX, and at TE, the others first take one player for each of their slots, and
+  the rest only after all other players: ``LATER`` keeps them apart.
 
 The constants were measured with the league rules over the seasons 2017 to 2026, and whole drafts were replayed with them (D-080).
 """
@@ -24,11 +30,13 @@ MINE, ACROSS, DOWN, POOL, OWN = 18, 6, 36, 1000, 12      # my players; columns a
 TAKEN = ACROSS * DOWN                                    # enough for 14 teams with 16 players
 SPOTS, PICKS, BEST = 12, 30, 10                          # rows of My lineup, rounds at most, players under Take now
 OLD, STEADY, BENCH = 0.5, 3, 0.3
+CROWDED, BEHIND = 0.15, 10
+LATER = 5000                                             # more than any draft value
 KEEPS = {"DST": 0.27, "K": 0.55}
 GAMES = {"DST": 17}
 EACH = 14                                                # games of any other player
 NP = len(POSITIONS)
-DST, K = (next(n for n, (code, *_) in enumerate(POSITIONS, 1) if code == x) for x in ("DST", "K"))
+DST, K, RB, WR = (next(n for n, (code, *_) in enumerate(POSITIONS, 1) if code == x) for x in ("DST", "K", "RB", "WR"))
 SLOTS = (("QB", 1), ("RB", 2), ("WR", 2), ("TE", 1), ("DST", 1), ("K", 1), ("FLEX", 1), ("BENCH", 7))       # the positions in their order, then the others
 LABEL = {"DST": "D/ST", "BENCH": "Bench", "FLEX": "FLEX: RB, WR, TE"}
 STEP = 1000000                                           # keeps the positions apart in one list of numbers
@@ -70,6 +78,7 @@ def _choose(n: str, texts) -> str:
 
 
 POSITION = [label for _, label, *_ in POSITIONS]
+NOT_TYPED = '"◄ "&nbd_lost&" picks of the other teams are not typed: the "&nbd_lost&" best players left count as gone. "'
 
 
 def calculate(page: Page) -> Sheet:
@@ -148,9 +157,11 @@ def _values(page: Page, s: Sheet) -> None:
         f'=IF({s("name", r)}="","",IF({s("p", r)}=0,"",IF({s("own", r)}=0,IF({s("n1", r)}=0,"",{s("a1", r)}),IF({mine("oout", r)}=1,"",IF({mine("opts", r)}<>"",{mine("opts", r)},IF({s("n1", r)}=0,"",{s("a1", r)}))))))'))
     keeps = "CHOOSE({0}," + ",".join(f"{KEEPS.get(code, 1):g}" for code, *_ in POSITIONS) + ")"
     times = "CHOOSE({0}," + ",".join(str(GAMES.get(code, EACH)) for code, *_ in POSITIONS) + ")"
+    s.add("sum", "Points above the last starter, all games", rows, lambda i, r: (
+        f'=IF({s("n1", r)}=0,0,({s("a1", r)}-{at("line1", r)})*{s("n1", r)}+{OLD}*({s("a0", r)}-{at("line0", r)})*{s("n0", r)})'))
     s.add("lead", "Lead to expect: points a game above the last starter", rows, lambda i, r: (
         f'=IF({s("pts", r)}="","",IF({s("own", r)}>0,IF({mine("opts", r)}<>"",ROUND({s("pts", r)}-{at("line1", r)},4),{{0}}),{{0}}))'.replace("{0}", (
-            f'ROUND((({s("a1", r)}-{at("line1", r)})*{s("n1", r)}+{OLD}*({s("a0", r)}-{at("line0", r)})*{s("n0", r)})/({s("n1", r)}+{OLD}*{s("n0", r)}+{STEADY})*{keeps.replace("{0}", s("p", r))},4)'))))
+            f'ROUND({s("sum", r)}/({s("n1", r)}+{OLD}*{s("n0", r)}+IF(AND({s("sum", r)}<0,{s("p", r)}<>{DST},{s("p", r)}<>{K}),0,{STEADY}))*{keeps.replace("{0}", s("p", r))},4)'))))
     s.add("val", "Draft value: points in a season", rows, lambda i, r: f'=IF({s("lead", r)}="","",ROUND({s("lead", r)}*{times.replace("{0}", s("p", r))},2))')
     s.add("place", "Place at the position", rows, lambda i, r: f'=IF({s("val", r)}="","",1+COUNTIFS({s["p"].area},{s("p", r)},{s["val"].area},">"&{s("val", r)}))')
     # The list to pick from: the new names first, then A to Z
@@ -183,10 +194,14 @@ def _mine(page: Page, s: Sheet) -> None:
     s.add("have", "My players by position", NP, lambda i, r: f'=COUNTIF({s["mp"].area},{i + 1})')
     page.value("nbd_fopen", f'=nbd_flex-COUNTIF({s["in"].area},2)', "FLEX slots still open")
     page.value("nbd_open", f'=SUM({s["slots"].area})-SUM({s["filled"].area})+nbd_fopen', "Slots still open")
-    # 1 an own slot, 2 FLEX, 3 bench, 4 a second D/ST for the bye week, 0 no more of this position
+    page.value("nbd_core", "=nbd_open-" + "-".join(f'({s["slots"].at(p + 2)}-{s["filled"].at(p + 2)})' for p in (DST, K)), "The same without D/ST and K")
+    # 1 an own slot, 2 FLEX, 3 bench, 4 a second D/ST for the bye week, 5 bench but there are more of them than of the other of RB and WR,
+    # 0 no more of this position
+    extra = lambda p: f'{s["have"].at(p + 2)}-{s["slots"].at(p + 2)}'
+    bench = lambda p, other: f'IF(AND({s["slots"].at(other + 2)}>0,{extra(p)}>{extra(other)}),5,3)'
     s.add("need", "What the next one fills", NP, lambda i, r: (
         f'=IF({s("filled", r)}<{s("slots", r)},1,' + (f"IF(nbd_fopen>0,2,{{0}}))" if i + 1 in FLEXIBLE else "{0})").replace("{0}", (
-            "3" if i + 1 in (2, 3) else "0" if i + 1 == K else f'IF(AND({s("slots", r)}>0,{s("have", r)}<={s("slots", r)}),{4 if i + 1 == DST else 3},0)'))))
+            bench(i + 1, RB + WR - i - 1) if i + 1 in (RB, WR) else "0" if i + 1 == K else f'IF(AND({s("slots", r)}>0,{s("have", r)}<={s("slots", r)}),{4 if i + 1 == DST else 3},0)'))))
     # The slots one below the other: QB, RB ... TE, FLEX, D/ST, K
     order = (1, 2, 3, 4, 7, DST, K)
     size = lambda p: "nbd_flex" if p == 7 else s["slots"].at(p + 2)
@@ -200,19 +215,25 @@ def _board(page: Page, s: Sheet) -> None:
     s.add("left", "Order of those who are left: draft value, then A to Z", POOL + OWN, lambda i, r: (
         f'=IF({s("val", r)}="","",IF(COUNTIF({s["mine"].area},{i + 1})+COUNTIF({s["others"].area},{i + 1})>0,"",ROUND({s("val", r)}-{i + 1}/{STEP},6)))'))
     s.add("rank", "Place among them", POOL + OWN, lambda i, r: f'=IF({s("left", r)}="","",1+COUNTIF({s["left"].area},">"&{s("left", r)}))')
+    s.add("goes", "Order in which the others are expected to take them", POOL + OWN, lambda i, r: (
+        f'=IF({s("left", r)}="","",IF(AND({s("p", r)}<>{RB},{s("p", r)}<>{WR},{s("place", r)}>(nbd_teams-1)*INDEX({s["slots"].area},{s("p", r)})),{s("left", r)}-{LATER},{s("left", r)}))'))
+    s.add("turn", "Place in that order", POOL + OWN, lambda i, r: f'=IF({s("goes", r)}="","",1+COUNTIF({s["goes"].area},">"&{s("goes", r)}))')
     s.add("allq", "The order, by position", POOL + OWN, lambda i, r: f'=IF({s("left", r)}="","",{STEP}*({NP + 1}-{s("p", r)})+{s("left", r)})')
 
 
 def _picks(page: Page, s: Sheet) -> None:
-    page.value("nbd_now", "=nbd_m+nbd_o+1", "Number of the pick being made")
-    page.value("nbd_round", "=INT((nbd_now-1)/nbd_teams)+1", "Its round")
+    page.value("nbd_typed", "=nbd_m+nbd_o", "Picks that are typed")
     s.add("my", "My picks by round", PICKS, lambda i, r: f"=IF({i + 1}>nbd_rounds,\"\",{i}*nbd_teams+" + ("IF(nbd_snake=1,nbd_teams+1-nbd_place,nbd_place))" if i % 2 else "nbd_place)"))
     after = lambda x: f'COUNTIF({s["my"].area},"<"&{x})+1'
+    page.value("nbd_now", f'=MAX(nbd_typed,IF(nbd_m=0,0,N(INDEX({s["my"].area},MIN(nbd_m,nbd_rounds)))))+1', "Number of the pick being made: at least the one after my last player")
+    page.value("nbd_round", "=INT((nbd_now-1)/nbd_teams)+1", "Its round")
+    page.value("nbd_lost", "=nbd_now-1-nbd_typed", "Picks of the others that are not typed")
     page.value("nbd_turn", f'=IF(nbd_m>=nbd_rounds,0,IFERROR(SMALL({s["my"].area},{after("nbd_now")}),0))', "My next pick, or the one being made (0 = none)")
     page.value("nbd_later", f'=IF(nbd_turn=0,0,IFERROR(SMALL({s["my"].area},{after("nbd_turn+1")}),0))', "My pick after that (0 = none)")
     page.value("nbd_due", f'=COUNTIF({s["my"].area},"<"&nbd_now)', "Players I should have by now")
     page.value("nbd_before", "=IF(nbd_turn=0,0,nbd_turn-nbd_now)", "Picks of the others before my turn")
-    page.value("nbd_until", "=IF(nbd_later=0,nbd_before,nbd_later-nbd_now)", "Picks before my turn after that, mine included")
+    page.value("nbd_away", "=nbd_lost+nbd_before", "Players who are gone at my turn and not typed: the best ones")
+    page.value("nbd_until", "=IF(nbd_later=0,nbd_away,nbd_lost+nbd_later-nbd_now)", "The same at my turn after that, mine included")
     page.value("nbd_must", "=IF(nbd_rounds-nbd_m<=nbd_open,1,0)", "Every pick that is left must fill a slot")
     page.value("nbd_ok", f'=AND(has_data,COUNT({s["left"].area})>0)', "There is something to show")
 
@@ -221,12 +242,13 @@ def _worth(page: Page, s: Sheet) -> None:
     rows = POOL + OWN
     s.add("fill", "What he fills on my team", rows, lambda i, r: f'=IF({s("left", r)}="",0,IF(nbd_m>=nbd_rounds,0,INDEX({s["need"].area},{s("p", r)})))')
     s.add("worth", "Worth to my team", rows, lambda i, r: (
-        f'=IF({s("fill", r)}=0,"",IF({s("fill", r)}<=2,{s("val", r)},IF({s("fill", r)}=4,0,IF({s("val", r)}>0,ROUND({BENCH}*{s("val", r)},2),{s("val", r)}))))'))
-    s.add("me", "Order for my team", rows, lambda i, r: f'=IF({s("fill", r)}=0,"",IF(AND(nbd_must=1,{s("fill", r)}>2),"",ROUND({s("worth", r)}-{i + 1}/{STEP},6)))')
-    s.add("now", "The same without those who will be gone before my turn", rows, lambda i, r: f'=IF({s("me", r)}="","",IF({s("rank", r)}<=nbd_before,"",{s("me", r)}))')
+        f'=IF({s("fill", r)}=0,"",IF({s("fill", r)}<=2,{s("val", r)},IF({s("fill", r)}=4,0,'
+        f'IF({s("val", r)}>0,ROUND(IF({s("fill", r)}=5,{CROWDED},{BENCH})*{s("val", r)},2),{s("val", r)}-IF({s("fill", r)}=5,{BEHIND},0)))))'))
+    s.add("me", "Order for my team", rows, lambda i, r: f'=IF({s("fill", r)}=0,"",IF(AND(nbd_must=1,{s("fill", r)}>2),"",ROUND({s("worth", r)}-IF(AND(nbd_core>0,OR({s("fill", r)}>2,{s("p", r)}={DST},{s("p", r)}={K})),{LATER},0)-IF({s("fill", r)}=4,{s("place", r)}/100,0)-{i + 1}/{STEP},6)))')
+    s.add("now", "The same without those who will be gone before my turn", rows, lambda i, r: f'=IF({s("me", r)}="","",IF({s("turn", r)}<=nbd_away,"",{s("me", r)}))')
     s.add("take", "Take now: row", BEST, lambda i, r: f'=IFERROR(MATCH(LARGE({s["now"].area},{i + 1}),{s["now"].area},0),0)')
-    for key, head, limit in (("b", "Left at my turn", "nbd_before"), ("l", "Left at my turn after that", "nbd_until")):
-        s.add(key + "q", f"{head}, by position", rows, lambda i, r, limit=limit: f'=IF({s("left", r)}="","",IF({s("rank", r)}<={limit},"",{STEP}*({NP + 1}-{s("p", r)})+{s("left", r)}))')
+    for key, head, limit in (("b", "Left at my turn", "nbd_away"), ("l", "Left at my turn after that", "nbd_until")):
+        s.add(key + "q", f"{head}, by position", rows, lambda i, r, limit=limit: f'=IF({s("left", r)}="","",IF({s("turn", r)}<={limit},"",{STEP}*({NP + 1}-{s("p", r)})+{s("left", r)}))')
         s.add(key + "c", "Players", NP, lambda i, r, key=key: f'=COUNTIFS({s["p"].area},{i + 1},{s[key + "q"].area},">0")')
         for n in (1, 2, 3) if key == "b" else (1,):
             s.add(f"{key}{n}", f"Number {n}: row", NP, lambda i, r, key=key, n=n: (
@@ -236,8 +258,8 @@ def _worth(page: Page, s: Sheet) -> None:
 
 
 def fills(p: str, need: str) -> str:
-    """"QB starter", "FLEX", "bench", "for the bye week" or "enough"."""
-    return f'IF({need}=0,"enough",IF({need}=1,{_choose(p, POSITION)}&" starter",CHOOSE({need},"","FLEX","bench","for the bye week")))'
+    """"QB starter", "FLEX", "bench", "for the bye week", "bench, later" or "enough"."""
+    return f'IF({need}=0,"enough",IF({need}=1,{_choose(p, POSITION)}&" starter",CHOOSE({need},"","FLEX","bench","for the bye week","bench, later")))'
 
 
 # ---------------------------------------------------------------- the tab Draft Day
@@ -277,7 +299,7 @@ def _tiles(page: Page, s: Sheet) -> None:
     _tile(page, WAIT, WAIT, "Your team", 'nbd_m&" of "&nbd_rounds&" players"')
     _tile(page, GONE, LAST, "Lineup still open", 'IF(nbd_open<=0,"nothing: all slots are filled",' + "&".join(open_(p, label) for p, label in ((1, "QB"), (2, "RB"), (3, "WR"), (4, "TE"), (7, "FLEX"), (DST, "D/ST"), (K, "K"))) + ")")
     page.message(TILE + 2, NUM, ('IF(NOT(nbd_ok),"No players with games.",IF(nbd_m+nbd_o=0,"Before the draft: fill in Set once. Then type every player as soon as he is taken. Points: season "&g_base&", with your rules.",'
-                                 'IF(nbd_m<nbd_due,"◄ By this pick you should have "&nbd_due&" players, and My team has "&nbd_m&". Is one missing?",IF(nbd_m>nbd_due+IF(nbd_before=0,1,0),"◄ My team has more players than your turns so far. Is a player of the others missing?",""))))'))
+                                 'IF(nbd_m<nbd_due,"◄ By this pick you should have "&nbd_due&" players, and My team has "&nbd_m&". Is one missing?",IF(nbd_lost>0,' + NOT_TYPED + '&"In a real draft, type them.",""))))'))
 
 
 def _names(page: Page, first: int, last: int, left: int, right: int) -> None:
@@ -325,11 +347,11 @@ def _take(page: Page, s: Sheet) -> None:
         page.write(row, FILLS, shown(fills(of("p"), of("fill"))), page.fmt(**LOOK))
         page.write(row, AVG, shown(of("pts")), page.fmt(**LOOK, align="center", num_format="0.0"))
         page.write(row, WORTH, shown(of("worth")), page.fmt(**LOOK, bold=True, align="center", num_format="+0;-0;0"))
-        page.write(row, WAIT, shown(f'IF(nbd_later=0,"your last pick",IF({of("rank")}<=nbd_until,"likely gone next time","may still be there"))'), page.fmt(**LOOK))
+        page.write(row, WAIT, shown(f'IF(nbd_later=0,"your last pick",IF({of("turn")}<=nbd_until,"likely gone next time","may still be there"))'), page.fmt(**LOOK))
     page.table(TOP + 1, FIRST, FIRST + BEST - 1, N2, WAIT, (AVG, WAIT), closed=True)
     page.mark((FIRST, WHO, FIRST, WHO), f'=AND({cell(FIRST, WHO)}<>"",nbd_before=0)', True)
     page.write(FIRST + BEST, N2, "Points: a game, last season. Worth: points in a season above the last starter at his position, as far as such a lead usually lasts.", page.note)
-    page.write(FIRST + BEST + 1, N2, "A bench player counts for 30%. A second D/ST counts as 0: take one before your picks run out, because a week without one costs a lot.", page.note)
+    page.write(FIRST + BEST + 1, N2, "First the open QB, RB, WR, TE and FLEX; then D/ST, K and bench. Bench: 30% of the value, or 15% (\"bench, later\") to balance RB and WR.", page.note)
 
 
 def _by_position(page: Page, s: Sheet) -> None:
@@ -344,7 +366,7 @@ def _by_position(page: Page, s: Sheet) -> None:
         shown = lambda x: f'=IF(OR(NOT(nbd_ok),nbd_turn=0),"",{x})'
         page.write(line, N2, POSITION[i], page.fmt(**LOOK, bold=True, align="center"))
         page.write(line, WHO, shown(who("b1")), page.fmt(**LOOK, bold=True))
-        page.write(line, P2, shown(f'CHOOSE({s["need"].at(r)}+1,"enough","a starter","FLEX","bench","bye week")'), page.fmt(**LOOK), TEAM)
+        page.write(line, P2, shown(f'CHOOSE({s["need"].at(r)}+1,"enough","a starter","FLEX","bench","bye week","bench, later")'), page.fmt(**LOOK), TEAM)
         page.write(line, FILLS, shown(who("b2")), page.fmt(**LOOK), AVG)
         page.write(line, WORTH, shown(f'IF(nbd_later=0,"",{s["cost"].at(r)})'), page.fmt(**LOOK, align="center", num_format="0"))
         page.write(line, WAIT, shown(f'IF(nbd_later=0,"",{who("l1")})'), page.fmt(**LOOK))

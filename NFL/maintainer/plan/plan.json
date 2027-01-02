@@ -3024,7 +3024,7 @@
       "title": "Q-037: do the tabs Draft Day and Draft Board work in the owner's Excel, and which tabs does the owner delete?",
       "detail": "NFL-Analysis-4.003.00.20261231 is checked by tests and in LibreOffice only. Uncertain in Excel: the speed of an entry during a draft, the list of names, and the other tabs after a tab is deleted.",
       "rating": "Medium",
-      "response": "Sent in chat on 2026-12-31. Ask which tabs were deleted before the next version is made.",
+      "response": "Sent in chat on 2026-12-31. On 2027-01-01 the owner kept all tabs (D-083). A test draft on 2027-01-02 gave an unbalanced team; 4.003.01 fixes it (D-084).",
       "owner": "User",
       "target_version": "3.006",
       "status": "Open"

@@ -66,8 +66,9 @@ class Draft(TeamTruth):
                 continue
             p = m["p"]
             weight = m["n1"] + 0.5 * m["n0"]
-            m["lead"] = half_up(typed - lines["1", p], 4) if typed is not None else half_up(
-                ((m["a1"] - lines["1", p]) * m["n1"] + 0.5 * (m["a0"] - lines["0", p]) * m["n0"]) / (weight + 3) * KEEPS.get(p, 1), 4)
+            above = (m["a1"] - lines["1", p]) * m["n1"] + 0.5 * (m["a0"] - lines["0", p]) * m["n0"] if m["n1"] else 0
+            steady = 3 if above >= 0 or p in KEEPS else 0    # few games do not make a weak player better
+            m["lead"] = half_up(typed - lines["1", p], 4) if typed is not None else half_up(above / (weight + steady) * KEEPS.get(p, 1), 4)
             m["value"] = half_up(m["lead"] * GAMES.get(p, 14), 2)
         for p in ORDER:
             for m in (all_ := [m for m in men if m["p"] == p and m["value"] is not None]):
@@ -119,22 +120,33 @@ class Draft(TeamTruth):
             need[p] = "own" if open_[p] > 0 else "FLEX" if p in FLEXIBLE and open_["FLEX"] > 0 else "bench" if p in ("RB", "WR") else None
             if need[p] is None and p != "K" and 0 < slots[p] and have[p] <= slots[p]:
                 need[p] = "bye" if p == "D/ST" else "bench"
+        for p, other in (("RB", "WR"), ("WR", "RB")):        # the one with more players beyond its slots waits
+            if need[p] == "bench" and slots[other] and have[p] - slots[p] > have[other] - slots[other]:
+                need[p] = "later"
         # The picks
-        now, typed = len(mine) + len(others) + 1, len(mine)
+        typed = len(mine)
         turns = [r * teams + (teams + 1 - place if r % 2 and order == "Snake" else place) for r in range(rounds)]
+        now = max(len(mine) + len(others), turns[min(typed, rounds) - 1] if typed else 0) + 1
+        lost = now - 1 - len(mine) - len(others)             # picks of the others that nobody typed
         coming = [t for t in turns if t >= now] if typed < rounds else []
         turn, later = (coming + [0, 0])[:2]
         before = turn - now if turn else 0
-        until = later - now if later else before
+        until = lost + (later - now if later else before)
+        away = lost + before
         due = sum(t < now for t in turns)
         for n, m in enumerate(left, 1):
             m["rank"] = n
             what = need[m["p"]] if typed < rounds else None
             m["fills"] = what
-            m["worth"] = None if what is None else m["value"] if what in ("own", "FLEX") else 0 if what == "bye" else half_up(0.3 * m["value"], 2) if m["value"] > 0 else m["value"]
+            m["worth"] = None if what is None else m["value"] if what in ("own", "FLEX") else 0 if what == "bye" else half_up((0.15 if what == "later" else 0.3) * m["value"], 2) if m["value"] > 0 else m["value"] - 10 * (what == "later")
+        late = lambda m: m["p"] not in ("RB", "WR") and m["at"] > (teams - 1) * slots[m["p"]]      # the others do not need him as a starter
+        for n, m in enumerate(sorted(left, key=late), 1):
+            m["goes"] = n
         must = rounds - typed <= sum(open_.values())
-        for_me = sorted((m for m in left if m["fills"] and not (must and m["fills"] in ("bench", "bye"))), key=lambda m: (-m["worth"], m["place"]))
-        fills = lambda m: {"own": f"{m['p']} starter", "FLEX": "FLEX", "bench": "bench", "bye": "for the bye week", None: "enough"}[m["fills"]]
+        core = any(n > 0 for p, n in open_.items() if p not in ("D/ST", "K"))
+        starts = lambda m: m["fills"] in ("own", "FLEX") and m["p"] not in ("D/ST", "K")
+        for_me = sorted((m for m in left if m["fills"] and not (must and m["fills"] in ("bench", "later", "bye"))), key=lambda m: (core and not starts(m), (m["at"] / 100 if m["fills"] == "bye" else 0) - m["worth"], m["place"]))
+        fills = lambda m: {"own": f"{m['p']} starter", "FLEX": "FLEX", "bench": "bench", "bye": "for the bye week", "later": "bench, later", None: "enough"}[m["fills"]]
         tiles = {}
         if ok:
             tiles = {"now": f"{now} (round {(now - 1) // teams + 1})" if turn else "your team is complete",
@@ -142,21 +154,21 @@ class Draft(TeamTruth):
                      "later": f"pick {later} ({later - turn - 1} by others between)" if later else "none", "team": f"{typed} of {rounds} players"}
             free = [p for p in OPEN_ORDER if open_[p] > 0]
             day |= {"B4": tiles["now"], "G4": tiles["turn"], "J4": tiles["later"], "N4": tiles["team"], "P4": "".join(p + "  " for p in free) if sum(open_.values()) > 0 else "nothing: all slots are filled"}
-        day["B5"] = ("No players with games." if not ok else f"Before the draft: fill in Set once. Then type every player as soon as he is taken. Points: season {self.base}, with your rules." if now == 1
+        day["B5"] = ("No players with games." if not ok else f"Before the draft: fill in Set once. Then type every player as soon as he is taken. Points: season {self.base}, with your rules." if not mine and not others
                      else f"◄ By this pick you should have {due} players, and My team has {typed}. Is one missing?" if typed < due
-                     else "◄ My team has more players than your turns so far. Is a player of the others missing?" if typed > due + (not before) else "")
+                     else f"◄ {lost} picks of the other teams are not typed: the {lost} best players left count as gone. In a real draft, type them." if lost else "")
         # Take now
         day["G6"] = "1   " + ("Your team is complete" if not turn else "Take now: best for my team" if not before else f"Best for my team at your turn: pick {turn}")
-        for i, m in enumerate([m for m in for_me if m["rank"] > before][:10] if ok else []):
+        for i, m in enumerate([m for m in for_me if m["goes"] > away][:10] if ok else []):
             r = 8 + i
             day |= {f"H{r}": m["name"], f"I{r}": m["p"], f"J{r}": m["team"], f"K{r}": fills(m), f"L{r}": m["pts"], f"M{r}": m["worth"],
-                    f"N{r}": "your last pick" if not later else "likely gone next time" if m["rank"] <= until else "may still be there"}
+                    f"N{r}": "your last pick" if not later else "likely gone next time" if m["goes"] <= until else "may still be there"}
         # The positions
         for i, p in enumerate(ORDER if ok and turn else []):
             r = 23 + i
-            here, next_ = ([m for m in left if m["p"] == p and m["rank"] > limit] for limit in (before, until))
+            here, next_ = ([m for m in left if m["p"] == p and m["goes"] > limit] for limit in (away, until))
             name = lambda some, n: some[n]["name"] if len(some) > n else "-"
-            day |= {f"H{r}": name(here, 0), f"I{r}": {"own": "a starter", "FLEX": "FLEX", "bench": "bench", "bye": "bye week", None: "enough"}[need[p]], f"K{r}": name(here, 1)}
+            day |= {f"H{r}": name(here, 0), f"I{r}": {"own": "a starter", "FLEX": "FLEX", "bench": "bench", "bye": "bye week", "later": "bench, later", None: "enough"}[need[p]], f"K{r}": name(here, 1)}
             if later:
                 day[f"N{r}"] = name(next_, 0)
                 day[f"M{r}"] = half_up(here[0]["value"] - next_[0]["value"], 2) if here and next_ else ""

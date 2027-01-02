@@ -99,6 +99,30 @@ def test_the_whole_draft_gives_a_full_lineup(both):
         assert positions.count("K") == 1 and positions.count("D/ST") <= 2 and set(positions) == set(ORDER)
 
 
+        assert abs(positions.count("RB") - positions.count("WR")) <= 2
+
+
+@pytest.mark.parametrize("place", [1, 5, 10])
+def test_a_practice_draft_with_my_own_players_only(both, place):
+    """Nobody types the other teams. Every turn is the next one of my turns, the stars do not wait for me until the last rounds, and the team is balanced."""
+    both.tables("today")
+    truth, my = both.truth["today"], {}
+    for n in range(1, 17):
+        day = truth.tabs(my, place=place)[0]
+        assert day["N4"] == f"{n - 1} of 16 players"
+        my[n] = day["H8"]
+        if n in (1, 2, 9, 16):
+            assert both.look("today", my=my, place=place)[DAY]["B5"].startswith("◄ ") or place == n == 1
+    values = [next(m["value"] for m in truth.men if m["name"] == name) for name in my.values()]
+    assert max(values[7:]) < min(values[:3])
+    team = [next(m for m in truth.men if m["name"] == name) for name in my.values()]
+    assert min(m["n1"] + m["n0"] for m in team) >= 3 and min(m["pts"] for m in team) >= 5      # nobody is offered because he hardly played
+    count = [truth.tabs(my, place=place)[0][f"D{r}"] for r in range(8, 24)].count
+    order = [truth.tabs(my, place=place)[0][f"D{r}"] for r in range(8, 24)]
+    assert set(order[:7]) == {"QB", "RB", "WR", "TE"} and min(order[:7].count("RB"), order[:7].count("WR")) >= 2      # a whole lineup first
+    assert abs(count("RB") - count("WR")) <= 1 and count("QB") <= 2 and count("TE") <= 2 and count("K") == 1
+
+
 # ---------------------------------------------------------------- 2. wrong and own entries
 def test_wrong_names(both):
     both.tables("today")

@@ -92,7 +92,7 @@ def _list(page: Page, s: Sheet, d: _Shared) -> None:
     for i, text in enumerate((
         "Points: a game. Lead: points a game above the last starter at the position. With 10 teams and one QB each, that is QB number 10.",
         "Value: points in a season above the last starter, as far as such a lead usually lasts: the season before counts half, and few games count little.",
-        "Worth: the value for an open slot of my team, 30% of it on the bench. The data has no injuries, trades or retirements: use Own entries.")):
+        "Worth: the value for an open slot of my team, 30% of it on the bench, 15% at RB or WR if I have more extra players there. The data has no injuries, trades or retirements: use Own entries.")):
         page.write(end + i, NUM, text, page.note)
 
 
