@@ -2,7 +2,7 @@
 
 Rewritten at the end of every session. One page at most.
 
-**Updated:** 2027-01-01
+**Updated:** 2027-01-02
 
 ## State
 
@@ -46,8 +46,9 @@ Rewritten at the end of every session. One page at most.
 ## Still unproven
 
 - New games in the morning. The source has them at about 12:30 UTC. With GitHub's timer alone they came between 17:17 and 21:47 UTC, whether it had three starts a day or six. GitHub's documents neither forbid nor promise a workflow that starts itself.
-- The trial of the clock: 14 mornings with games. Compare the time of the commit "NBA data through" with 13:30 UTC. Keep the clock if at least 12 are earlier, never two clocks wait at once, and a stopped clock comes back within a day. Do not count mornings with a GitHub outage. Otherwise remove it and offer the owner a timer in their Google account (Apps Script, needs a key).
-- First morning of the trial, 2027-01-01: the source changed its files from 12:25 to 12:28 UTC, the clock started the update at 12:33 and the 9 games were on `main` at 12:34 (7:34 am Eastern). No alert. From 09:54 to 09:58 UTC two clocks waited, because the hourly timer that brings back a stopped clock had started one; the older one then ended by itself, as planned. The words "never two clocks wait at once" do not allow that, so the owner decides whether a short overlap counts.
+- The trial of the clock: 14 mornings with games. Compare the time of the commit "NBA data through" with 13:30 UTC. Keep the clock if at least 12 are earlier, two clocks never wait together for a whole round of 30 minutes, and a stopped clock comes back within a day. Do not count mornings with a GitHub outage. Otherwise remove it and offer the owner a timer in their Google account (Apps Script, needs a key).
+- First morning of the trial, 2027-01-01: the source changed its files from 12:25 to 12:28 UTC, the clock started the update at 12:33 and the 9 games were on `main` at 12:34 (7:34 am Eastern). No alert.
+- Short overlaps are fine, the owner decided on 2027-01-02. The hourly timer that brings back a stopped clock sometimes starts a second one, three times on the first day: for 4, 9 and just under 30 minutes. Each time the older one ended by itself.
 
 ## Good to know
 
