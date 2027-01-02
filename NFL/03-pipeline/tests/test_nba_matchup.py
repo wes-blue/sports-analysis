@@ -152,8 +152,17 @@ def test_thirty_three_pairs_of_any_two_teams(made, worlds):
     assert {t for p in pairs for t in p} == set(NAMES) and truth.end == max(made.grids[TAB].cells) - 1
 
 
-@pytest.mark.parametrize("world", ["odd games", "week 1", "week 3", "playoffs", "before week 1", "no coming games"])
+@pytest.mark.parametrize("world", ["week 1", "week 3", "before week 1"])
+def test_first_weeks_of_the_year(made, worlds, world):
+    another_time(made, worlds, world)
+
+
+@pytest.mark.parametrize("world", ["odd games", "playoffs", "no coming games"])
 def test_other_times_of_the_year(made, worlds, world):
+    another_time(made, worlds, world)
+
+
+def another_time(made, worlds, world):
     truth = worlds(world)[1]
     for u in truth.upcoming[:7]:
         look(made, worlds, world, game=u["game"])

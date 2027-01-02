@@ -48,14 +48,16 @@ jobs:
       matrix:
         python-version: ["3.11", "3.13"]
         # The workbook tests are slow, so they run beside the others, each group well below the time limit. "rest" is everything that no
-        # other group names. "matchup 2" is all of its file except what "matchup 1" names, so a new test there always runs.
+        # other group names. "matchup 2" is all of its file except what the other three name, so a new test there always runs.
         tests:
           - { group: rest, files: "--ignore-glob=*/test_one_*.py --ignore-glob=*/test_nba_*.py" }
           - { group: workbook, files: "tests/test_one_*.py" }
           - { group: nba a-d, files: "tests/test_nba_[a-d]*.py" }
           - { group: nba e-f, files: "tests/test_nba_[e-f]*.py" }
-          - { group: nba matchup 1, files: "tests/test_nba_matchup.py::test_other_times_of_the_year tests/test_nba_matchup.py::test_thirty_three_pairs_of_any_two_teams" }
-          - { group: nba matchup 2, files: "tests/test_nba_matchup.py --deselect=tests/test_nba_matchup.py::test_other_times_of_the_year --deselect=tests/test_nba_matchup.py::test_thirty_three_pairs_of_any_two_teams" }
+          - { group: nba matchup 1, files: "tests/test_nba_matchup.py::test_thirty_three_pairs_of_any_two_teams" }
+          - { group: nba matchup 2, files: "tests/test_nba_matchup.py --deselect=tests/test_nba_matchup.py::test_other_times_of_the_year --deselect=tests/test_nba_matchup.py::test_first_weeks_of_the_year --deselect=tests/test_nba_matchup.py::test_thirty_three_pairs_of_any_two_teams" }
+          - { group: nba matchup 3, files: "tests/test_nba_matchup.py::test_other_times_of_the_year" }
+          - { group: nba matchup 4, files: "tests/test_nba_matchup.py::test_first_weeks_of_the_year" }
           - { group: nba g-o, files: "tests/test_nba_[g-o]*.py --deselect=tests/test_nba_matchup.py" }
           - { group: nba p-z, files: "tests/test_nba_[p-z]*.py" }
     name: pytest (${{ matrix.python-version }}, ${{ matrix.tests.group }})
